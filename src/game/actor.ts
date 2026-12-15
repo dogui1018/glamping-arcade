@@ -1,25 +1,24 @@
 import * as Phaser from 'phaser'
-import { CHAR_W } from './constants'
-import { AVATAR_FEET_Y, AVATAR_W } from '@/avatar/render'
-import { AVATAR_FRAME_H, AVATAR_FRAME_W, AVATAR_TEX_SCALE } from '@/avatar/texture'
+import { CHAR_H } from './constants'
+import { FEET_Y, FRAME_H, FRAME_W } from '@/avatar/compose'
 
 export type Facing = 'down' | 'left' | 'right' | 'up'
 const FACING_ORDER: Facing[] = ['down', 'left', 'right', 'up']
 
 /** 텍스처 → 맵에 보이는 크기 */
-export const AVATAR_SCALE = CHAR_W / AVATAR_W / AVATAR_TEX_SCALE
-export const AVATAR_ORIGIN_Y = (AVATAR_FEET_Y * AVATAR_TEX_SCALE) / AVATAR_FRAME_H
+export const AVATAR_SCALE = CHAR_H / FRAME_H
+export const AVATAR_ORIGIN_Y = FEET_Y
 
 /** 아바타 이미지를 스프라이트시트 텍스처와 걷기 애니메이션으로 한 번만 등록해요. */
 export function ensureAvatar(scene: Phaser.Scene, key: string, img: HTMLImageElement) {
   if (!scene.textures.exists(key)) {
-    scene.textures.addSpriteSheet(key, img, { frameWidth: AVATAR_FRAME_W, frameHeight: AVATAR_FRAME_H })
+    scene.textures.addSpriteSheet(key, img, { frameWidth: FRAME_W, frameHeight: FRAME_H })
   }
   FACING_ORDER.forEach((f, i) => {
     const base = i * 3
     const anim = `${key}-walk-${f}`
     if (!scene.anims.exists(anim)) {
-      scene.anims.create({ key: anim, frames: scene.anims.generateFrameNumbers(key, { frames: [base + 1, base, base + 2, base] }), frameRate: 8, repeat: -1 })
+      scene.anims.create({ key: anim, frames: scene.anims.generateFrameNumbers(key, { frames: [base + 1, base, base + 2, base] }), frameRate: 6, repeat: -1 })
     }
   })
 }

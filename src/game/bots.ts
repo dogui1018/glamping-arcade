@@ -40,7 +40,7 @@ export class RemoteActor {
       s.setFrame(idleFrame(this.facing))
     }
     s.setDepth(s.y)
-    this.tag.setPosition(s.x, s.y - 32)
+    this.tag.setPosition(s.x, s.y - 46)
   }
 }
 

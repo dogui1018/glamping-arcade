@@ -2,25 +2,26 @@
 
 import { useState, type ReactNode } from 'react'
 import { css, cx } from 'styled-system/css'
-import { ACCESSORIES, BROWS, CLOTH_COLORS, EYE_COLORS, EYES, HAIR_COLORS, HAIR_STYLES, HATS, MOUTHS, SKINS, TOPS, randomAvatar } from '@/avatar/options'
-import type { AvatarConfig, Facing } from '@/avatar/types'
+import { CHIBI } from '@/avatar/chibiManifest'
+import { randomAvatar } from '@/avatar/options'
+import type { AvatarConfig } from '@/avatar/types'
 import { AvatarPreview } from './AvatarPreview'
 
-type Tab = 'face' | 'hair' | 'hat' | 'outfit'
-const TABS: Record<Tab, string> = { face: '얼굴', hair: '머리', hat: '모자·소품', outfit: '옷' }
-const FACINGS: Facing[] = ['down', 'left', 'up', 'right']
+type Tab = 'face' | 'hair' | 'outfit'
+const TABS: Record<Tab, string> = { face: '얼굴', hair: '머리', outfit: '옷' }
+const THUMB = '/game/chibi/thumb'
 
-const chip = css({
-  textStyle: 'caption',
-  paddingInline: '3',
-  paddingBlock: '1',
+const tile = css({
+  bg: 'bg.panelAlt',
   borderWidth: 'thin',
   borderStyle: 'solid',
-  borderColor: 'fg.muted',
-  bg: 'bg.panelAlt',
+  borderColor: 'transparent',
   cursor: 'pointer',
-  whiteSpace: 'nowrap',
-  '&[aria-pressed=true]': { borderColor: 'accent.spark', color: 'accent.spark', bg: 'bg.panel' },
+  padding: '1',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  '&[aria-pressed=true]': { borderColor: 'accent.spark', bg: 'bg.panel', outline: '2px solid var(--colors-accent-spark)', outlineOffset: '-2px' },
 })
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -32,71 +33,74 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function Options<K extends string>({ options, value, onPick }: { options: Record<K, string>; value: K; onPick: (k: K) => void }) {
+/** 썸네일 선택지. none을 주면 맨 앞에 '없음' */
+function Thumbs({ kind, ids, value, onPick, none, w = 52, h = 52 }: { kind: string; ids: readonly number[]; value: number; onPick: (v: number) => void; none?: string; w?: number; h?: number }) {
   return (
     <>
-      {(Object.keys(options) as K[]).map((k) => (
-        <button key={k} type="button" aria-pressed={value === k} className={chip} onClick={() => onPick(k)}>
-          {options[k]}
+      {none && (
+        <button type="button" aria-pressed={value === 0} className={cx(tile, css({ textStyle: 'caption' }))} style={{ width: w + 10, height: h + 10 }} onClick={() => onPick(0)}>
+          {none}
+        </button>
+      )}
+      {ids.map((id) => (
+        <button key={id} type="button" aria-label={`${kind} ${id}`} aria-pressed={value === id} className={tile} onClick={() => onPick(id)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${THUMB}/${kind}/${id}.png`} alt="" width={w} height={h} loading="lazy" />
         </button>
       ))}
     </>
   )
 }
 
-function Swatches({ colors, value, onPick, allowNone }: { colors: string[]; value: string; onPick: (c: string) => void; allowNone?: boolean }) {
+function Swatches<V extends string | number>({ items, value, onPick }: { items: { value: V; hex: string }[]; value: V; onPick: (v: V) => void }) {
   return (
     <>
-      {allowNone && (
-        <button type="button" aria-pressed={value === ''} className={chip} onClick={() => onPick('')}>
-          없음
-        </button>
-      )}
-      {colors.map((c) => (
+      {items.map((it) => (
         <button
-          key={c}
+          key={String(it.value)}
           type="button"
-          aria-label={c}
-          aria-pressed={value === c}
-          onClick={() => onPick(c)}
+          aria-label={it.hex}
+          aria-pressed={value === it.value}
+          onClick={() => onPick(it.value)}
           className={css({
             width: '28px',
             height: '28px',
+            borderRadius: '50%',
             borderWidth: 'thin',
             borderStyle: 'solid',
             borderColor: 'fg.muted',
             cursor: 'pointer',
-            '&[aria-pressed=true]': { borderColor: 'accent.spark', outline: '2px solid var(--colors-accent-spark)', outlineOffset: '1px' },
+            '&[aria-pressed=true]': { outline: '2px solid var(--colors-accent-spark)', outlineOffset: '2px' },
           })}
-          style={{ background: c }}
+          style={{ background: it.hex }}
         />
       ))}
     </>
   )
 }
 
-/** H-03 캐릭터 꾸미기. 가로 화면 기준: 왼쪽 미리보기, 오른쪽 선택지. */
+const skinSwatches = CHIBI.skin.map((v) => ({ value: v as number, hex: (CHIBI.skinHex as Record<string, string>)[v] }))
+const pupilSwatches = CHIBI.pupil.map((v) => ({ value: v as number, hex: (CHIBI.pupilHex as Record<string, string>)[v] }))
+const hairSwatches = CHIBI.hairColors.map((c) => ({ value: c.suffix as string, hex: c.hex }))
+
+/** H-03 캐릭터 꾸미기. 가로 화면: 왼쪽 미리보기, 오른쪽 선택지 */
 export function AvatarEditor({ value, onChange, footer }: { value: AvatarConfig; onChange: (a: AvatarConfig) => void; footer?: ReactNode }) {
   const [tab, setTab] = useState<Tab>('face')
-  const [facing, setFacing] = useState(0)
+  const [flip, setFlip] = useState(false)
   const set = <K extends keyof AvatarConfig>(k: K, v: AvatarConfig[K]) => onChange({ ...value, [k]: v })
-  const turn = (d: number) => setFacing((f) => (f + d + 4) % 4)
 
   return (
-    <div className={css({ display: 'grid', gridTemplateColumns: 'minmax(200px, 260px) 1fr', gap: '6', alignItems: 'stretch', flex: 1, minHeight: 0 })}>
+    <div className={css({ display: 'grid', gridTemplateColumns: 'minmax(200px, 250px) 1fr', gap: '6', alignItems: 'stretch', flex: 1, minHeight: 0 })}>
       <div className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2', minHeight: 0 })}>
-        <div className={css({ bg: 'bg.panelAlt', borderWidth: 'thick', borderStyle: 'solid', borderColor: 'fg.default', boxShadow: 'pixel', paddingInline: '4' })}>
-          <AvatarPreview avatar={value} facing={FACINGS[facing]} walk size={104} />
+        <div className={css({ bg: 'bg.panelAlt', borderWidth: 'thick', borderStyle: 'solid', borderColor: 'fg.default', boxShadow: 'pixel', paddingInline: '6', paddingTop: '2', width: '100%' })}>
+          <AvatarPreview avatar={value} flip={flip} walk height={150} />
         </div>
         <div className={css({ display: 'flex', gap: '2' })}>
-          <button type="button" className={chip} onClick={() => turn(-1)} aria-label="왼쪽으로 돌리기">
-            ◀
+          <button type="button" className={cx(tile, css({ textStyle: 'caption', paddingInline: '3' }))} onClick={() => setFlip((f) => !f)} aria-label="좌우 돌려보기">
+            ◀▶
           </button>
-          <button type="button" className={chip} onClick={() => onChange(randomAvatar())}>
+          <button type="button" className={cx(tile, css({ textStyle: 'caption', paddingInline: '3' }))} onClick={() => onChange(randomAvatar())}>
             랜덤
-          </button>
-          <button type="button" className={chip} onClick={() => turn(1)} aria-label="오른쪽으로 돌리기">
-            ▶
           </button>
         </div>
         {footer}
@@ -111,10 +115,17 @@ export function AvatarEditor({ value, onChange, footer }: { value: AvatarConfig;
               type="button"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={cx(
-                css({ textStyle: 'body', paddingInline: '4', paddingBlock: '1', cursor: 'pointer', color: 'fg.muted', borderBottomWidth: 'thick', borderBottomStyle: 'solid', borderColor: 'transparent' }),
-                css({ '&[aria-selected=true]': { color: 'accent.fire', borderColor: 'accent.fire' } }),
-              )}
+              className={css({
+                textStyle: 'body',
+                paddingInline: '4',
+                paddingBlock: '1',
+                cursor: 'pointer',
+                color: 'fg.muted',
+                borderBottomWidth: 'thick',
+                borderBottomStyle: 'solid',
+                borderColor: 'transparent',
+                '&[aria-selected=true]': { color: 'accent.fire', borderColor: 'accent.fire' },
+              })}
             >
               {TABS[t]}
             </button>
@@ -125,65 +136,53 @@ export function AvatarEditor({ value, onChange, footer }: { value: AvatarConfig;
           {tab === 'face' && (
             <>
               <Row label="피부">
-                <Options options={Object.fromEntries(Object.entries(SKINS).map(([k, v]) => [k, v.label])) as Record<AvatarConfig['skin'], string>} value={value.skin} onPick={(k) => set('skin', k)} />
-              </Row>
-              <Row label="눈">
-                <Options options={EYES} value={value.eyes} onPick={(k) => set('eyes', k)} />
+                <Swatches items={skinSwatches} value={value.skin} onPick={(v) => set('skin', v)} />
               </Row>
               <Row label="눈동자 색">
-                <Swatches colors={EYE_COLORS} value={value.eyeColor} onPick={(c) => set('eyeColor', c)} />
+                <Swatches items={pupilSwatches} value={value.pupil} onPick={(v) => set('pupil', v)} />
+              </Row>
+              <Row label="눈매">
+                <Thumbs kind="lash" ids={CHIBI.lash} value={value.lash} onPick={(v) => set('lash', v)} w={62} h={50} />
               </Row>
               <Row label="눈썹">
-                <Options options={BROWS} value={value.brows} onPick={(k) => set('brows', k)} />
+                <Thumbs kind="brow" ids={CHIBI.brow} value={value.brow} onPick={(v) => set('brow', v)} w={62} h={50} />
               </Row>
               <Row label="입">
-                <Options options={MOUTHS} value={value.mouth} onPick={(k) => set('mouth', k)} />
+                <Thumbs kind="mouth" ids={CHIBI.mouth} value={value.mouth} onPick={(v) => set('mouth', v)} w={62} h={50} />
               </Row>
             </>
           )}
           {tab === 'hair' && (
             <>
+              <Row label="머리색">
+                <Swatches items={hairSwatches} value={value.hairColor} onPick={(v) => set('hairColor', v)} />
+              </Row>
               <Row label="머리 모양">
-                <Options options={HAIR_STYLES} value={value.hairStyle} onPick={(k) => set('hairStyle', k)} />
+                <Thumbs kind="hair" ids={CHIBI.hair} value={value.hair} onPick={(v) => set('hair', v)} />
               </Row>
-              <Row label="머리 색">
-                <Swatches colors={HAIR_COLORS} value={value.hairColor} onPick={(c) => set('hairColor', c)} />
+              <Row label="앞머리">
+                <Thumbs kind="bangs" ids={CHIBI.bangs} value={value.bangs} onPick={(v) => set('bangs', v)} />
               </Row>
-            </>
-          )}
-          {tab === 'hat' && (
-            <>
-              <Row label="모자·후드">
-                <Options options={HATS} value={value.hat} onPick={(k) => set('hat', k)} />
-              </Row>
-              <Row label="모자 색 (포니테일 끈 색도 같이 바뀌어요)">
-                <Swatches colors={CLOTH_COLORS} value={value.hatColor} onPick={(c) => set('hatColor', c)} />
-              </Row>
-              <Row label="소품">
-                <Options options={ACCESSORIES} value={value.accessory} onPick={(k) => set('accessory', k)} />
-              </Row>
-              <Row label="소품 색">
-                <Swatches colors={['#2b2238', '#c8413a', '#f4ecdc', '#3b5bc4', '#ff7a3d', '#ffcf4d']} value={value.accessoryColor} onPick={(c) => set('accessoryColor', c)} />
+              <Row label="땋은 머리·포니테일">
+                <Thumbs kind="bonus" ids={CHIBI.bonus} value={value.bonus} onPick={(v) => set('bonus', v)} none="없음" />
               </Row>
             </>
           )}
           {tab === 'outfit' && (
             <>
+              <Row label="원피스 (고르면 상의·하의 대신 입어요)">
+                <Thumbs kind="dress" ids={CHIBI.dress} value={value.dress} onPick={(v) => set('dress', v)} none="안 입기" w={50} h={60} />
+              </Row>
               <Row label="상의">
-                <Options options={TOPS} value={value.top} onPick={(k) => set('top', k)} />
+                <Thumbs kind="top" ids={CHIBI.top} value={value.dress ? -1 : value.top} onPick={(v) => onChange({ ...value, top: v, dress: 0 })} w={50} h={60} />
               </Row>
-              <Row label="상의 색">
-                <Swatches colors={CLOTH_COLORS} value={value.topColor} onPick={(c) => set('topColor', c)} />
+              <Row label="하의">
+                <Thumbs kind="bottom" ids={CHIBI.bottom} value={value.dress ? -1 : value.bottom} onPick={(v) => onChange({ ...value, bottom: v, dress: 0 })} w={50} h={60} />
               </Row>
-              <Row label="목도리">
-                <Swatches colors={CLOTH_COLORS} value={value.scarfColor} onPick={(c) => set('scarfColor', c)} allowNone />
+              <Row label="신발">
+                <Thumbs kind="shoes" ids={CHIBI.shoes} value={value.shoes} onPick={(v) => set('shoes', v)} w={50} h={60} />
               </Row>
-              <Row label="바지 색">
-                <Swatches colors={['#2e3456', '#2b2b3a', '#6b4a32', '#3b5bc4', '#98a3b8', '#5b8a42']} value={value.pantsColor} onPick={(c) => set('pantsColor', c)} />
-              </Row>
-              <Row label="신발 색">
-                <Swatches colors={['#6b4a32', '#2b2b3a', '#f4ecdc', '#ff4d6d', '#ffcf4d', '#3fae72']} value={value.shoesColor} onPick={(c) => set('shoesColor', c)} />
-              </Row>
+              <p className={css({ textStyle: 'caption', color: 'fg.muted' })}>캐릭터 그림: “Build a character [REWORKED]” by MaelleMarylloup</p>
             </>
           )}
         </div>

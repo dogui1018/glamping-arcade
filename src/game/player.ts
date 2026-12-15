@@ -1,8 +1,7 @@
 import * as Phaser from 'phaser'
 import { SPEED } from './constants'
 import { AVATAR_ORIGIN_Y, AVATAR_SCALE, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
-import { AVATAR_FEET_Y } from '@/avatar/render'
-import { AVATAR_FRAME_W, AVATAR_TEX_SCALE } from '@/avatar/texture'
+import { FEET_Y, FRAME_H, FRAME_W } from '@/avatar/compose'
 import { gameStore } from './store'
 
 /** 내 캐릭터: 조이스틱(또는 키보드)으로 움직이고, 창이 열려 있으면 멈춰요. */
@@ -19,7 +18,7 @@ export class LocalPlayer {
     // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요 (크기는 텍스처 픽셀 기준)
     const bw = 12 / AVATAR_SCALE
     const bh = 6 / AVATAR_SCALE
-    this.sprite.body.setSize(bw, bh).setOffset((AVATAR_FRAME_W - bw) / 2, AVATAR_FEET_Y * AVATAR_TEX_SCALE - bh)
+    this.sprite.body.setSize(bw, bh).setOffset((FRAME_W - bw) / 2, FEET_Y * FRAME_H - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
 
@@ -61,7 +60,7 @@ export class LocalPlayer {
       this.sprite.setFrame(idleFrame(this.facing))
     }
     this.sprite.setDepth(this.sprite.y)
-    this.tag.setPosition(this.sprite.x, this.sprite.y - 32)
+    this.tag.setPosition(this.sprite.x, this.sprite.y - 46)
     this.light?.setPosition(this.sprite.x, this.sprite.y - 4)
   }
 }

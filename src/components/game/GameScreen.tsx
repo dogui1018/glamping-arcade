@@ -6,6 +6,8 @@ import { useSession, useSessionHydrated } from '@/stores/session'
 import { css } from 'styled-system/css'
 import { DialogBox } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
+import { useMemo } from 'react'
+import { normalizeAvatar } from '@/avatar/options'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
@@ -29,6 +31,7 @@ export function GameScreen({ code }: { code: string }) {
 }
 
 function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
+  const me = useMemo(() => ({ nickname: profile.nickname, avatar: normalizeAvatar(profile.avatar) }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
 
@@ -37,7 +40,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       className={css({ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', bg: 'bg.night' })}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <GameCanvas me={profile} />
+      <GameCanvas me={me} />
       <HudBar roomName={`ROOM ${code}`} sealed={0} />
       <Joystick />
       <ActionButtons />

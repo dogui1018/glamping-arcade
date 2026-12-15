@@ -6,6 +6,5 @@ export const SPEED = 64 // px/s, 초당 4칸
 export const INTERACT_RADIUS = TILE * 1.5
 export const NET_RATE_HZ = 10
 
-/** ZEP 권장 48x64 / 타일 32px와 같은 비율: 타일 16px 맵에서 캐릭터는 24x32로 보여요 */
-export const CHAR_W = 24
-export const CHAR_H = 32
+/** 치비 캐릭터가 맵에서 보이는 키 (타일 16px 기준 약 2.75칸) */
+export const CHAR_H = 44

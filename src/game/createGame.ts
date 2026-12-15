@@ -3,7 +3,7 @@ import { CampScene } from './scenes/CampScene'
 import { RoadScene } from './scenes/RoadScene'
 import { gameStore } from './store'
 import { avatarKey, randomAvatar } from '@/avatar/options'
-import { avatarSheetImage } from '@/avatar/texture'
+import { avatarSheetImage } from '@/avatar/compose'
 import type { AvatarConfig } from '@/avatar/types'
 
 export type Actor = { key: string; nickname: string; image: HTMLImageElement }
