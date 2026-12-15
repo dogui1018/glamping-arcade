@@ -2,23 +2,22 @@ import * as Phaser from 'phaser'
 import { CampScene } from './scenes/CampScene'
 import { RoadScene } from './scenes/RoadScene'
 import { gameStore } from './store'
-import { avatarKey, randomAvatar } from '@/avatar/options'
-import { avatarSheetImage } from '@/avatar/compose'
-import type { AvatarConfig } from '@/avatar/types'
+import { CHAR_IDS } from './actor'
 
-export type Actor = { key: string; nickname: string; image: HTMLImageElement }
+/** key: 캐릭터 그림 id (public/game/dm/char_<id>.png) */
+export type Actor = { key: string; nickname: string }
 export type GameActors = { me: Actor; bots: Actor[] }
 
-async function prepare(nickname: string, avatar: AvatarConfig): Promise<Actor> {
-  return { key: avatarKey(avatar), nickname, image: await avatarSheetImage(avatar) }
-}
-
-/** GameCanvas에서만 동적 import 해요 (Phaser는 브라우저 전용). 아바타 그림을 먼저 만든 뒤 게임을 켜요. */
-export async function createGame(parent: HTMLElement, me: { nickname: string; avatar: AvatarConfig }) {
+/** GameCanvas에서만 동적 import 해요 (Phaser는 브라우저 전용). */
+export async function createGame(parent: HTMLElement, me: { nickname: string; character?: string }) {
+  const pick = (i: number) => CHAR_IDS[i % CHAR_IDS.length]
   const actors: GameActors = {
-    me: await prepare(me.nickname, me.avatar),
-    // 프로토타입 가짜 친구 (M2에서 실시간 접속자로 바뀌어요)
-    bots: await Promise.all([prepare('마시멜로', randomAvatar(7)), prepare('눈사람', randomAvatar(2027))]),
+    me: { key: me.character && CHAR_IDS.includes(me.character as never) ? me.character : pick(0), nickname: me.nickname },
+    // 프로토타입 가짜 친구 (M2에서 실시간 접속자로 바뀌어요). 친구 그림이 오면 각자 다른 캐릭터가 돼요.
+    bots: [
+      { key: pick(1), nickname: '마시멜로' },
+      { key: pick(2), nickname: '눈사람' },
+    ],
   }
   const game = new Phaser.Game({
     type: Phaser.AUTO,
