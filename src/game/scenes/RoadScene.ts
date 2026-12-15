@@ -3,7 +3,7 @@ import { TILE } from '../constants'
 import { BLOCKING, buildRoadMap } from '../campMap'
 import { gameStore } from '../store'
 import { LocalPlayer, pixelZoom } from '../player'
-import type { PlayerInfo } from './CampScene'
+import type { GameActors } from '../createGame'
 
 /** 프로토타입용 가짜 추억. M4에서 봉인이 풀린 실제 사진과 글로 바꿔요. */
 const SAMPLE = [
@@ -28,7 +28,7 @@ export class RoadScene extends Phaser.Scene {
 
   create() {
     this.leaving = false
-    const info: PlayerInfo = this.registry.get('player')
+    const actors: GameActors = this.registry.get('actors')
     const zoom = pixelZoom(this)
     const { map: data, width, height } = buildRoadMap(SAMPLE.length)
     const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE })
@@ -58,7 +58,7 @@ export class RoadScene extends Phaser.Scene {
     this.add.rectangle(this.stageX, 6.5 * TILE, 3 * TILE, 5 * TILE, 0xff7a3d, 0.25).setDepth(1)
     label(this.stageX, 4 * TILE, 'RESULT', '#FFD15C')
 
-    this.player = new LocalPlayer(this, info.charIndex, info.nickname, 2.5 * TILE, 6.5 * TILE, zoom)
+    this.player = new LocalPlayer(this, actors.me.key, actors.me.nickname, 2.5 * TILE, 6.5 * TILE, zoom)
     this.physics.add.collider(this.player.sprite, ground)
 
     const cam = this.cameras.main

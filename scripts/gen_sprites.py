@@ -192,72 +192,7 @@ obj("sign", [
     "......KKKK......", ".....KKKKKK.....", "................", "................"],
     {"K": hexc("#5a4030"), "C": CRE, "P": hexc("#2e2a52"), "Y": SPARK, "G": hexc("#4fbf7a")})
 
-# ---------- 캐릭터 8종: 16x16, 아래/왼/오른/위 x (서기, 걸음A, 걸음B) ----------
-HEAD_DOWN = ["................", ".....HHHHHH.....", "....HHHHHHHH....", "....HSSSSSSH....",
-             "....SSSSSSSS....", "....SKSSSSKS....", "....SSSSSSSS....", ".....SSSSSS....."]
-HEAD_UP = ["................", ".....HHHHHH.....", "....HHHHHHHH....", "....HHHHHHHH....",
-           "....HHHHHHHH....", "....HHHHHHHH....", "....HHHHHHHH....", ".....HHHHHH....."]
-HEAD_LEFT = ["................", ".....HHHHHH.....", "....HHHHHHHH....", "....SSSSSHHH....",
-             "....SSSSSSHH....", "....SKSSSSHH....", "....SSSSSSSH....", ".....SSSSSS....."]
-BODY = ["....OOOOOOOO....", "...SOOOOOOOOS...", "...SOOOOOOOOS...", "....OOOOOOOO....", "....PPPPPPPP...."]
-LEGS = {
-    0: ["....PP....PP....", "....FF....FF....", "................"],
-    1: ["....PP....PP....", "....FF....PP....", "..........FF...."],
-    2: ["....PP....PP....", "....PP....FF....", "....FF.........."],
-}
-HATS = {
-    "beanie": ["......BB........", ".....BBBBBB.....", "....BBBBBBBB...."],
-    "cap": ["................", ".....BBBBBB.....", "....BBBBBBBBBB.."],
-    "ribbon": ["..........BB....", ".....HHHHHBBB...", "....HHHHHHHH...."],
-    "none": None,
-}
-CHARS = [  # 이름, 머리, 옷, 바지, 모자, 모자색
-    ("캠퍼", "#3a2a1e", "#ff7a3d", "#2e2a52", "beanie", "#ffd15c"),
-    ("숲지기", "#1a1a1a", "#4fbf7a", "#3a2a1e", "cap", "#2e6a4a"),
-    ("밤하늘", "#2b2b6a", "#5cc8ff", "#14122b", "none", None),
-    ("마시멜로", "#f4e9d2", "#f4e9d2", "#9c93b8", "beanie", "#ff4d6d"),
-    ("불꽃", "#c0392b", "#ff4d6d", "#2e2a52", "none", None),
-    ("별똥별", "#ffd15c", "#6a3fb0", "#14122b", "ribbon", "#ffd15c"),
-    ("눈사람", "#5a4030", "#ffffff", "#5cc8ff", "beanie", "#5cc8ff"),
-    ("장작", "#3a2a1e", "#7a5a3e", "#3a2a1e", "cap", "#ff7a3d"),
-]
-
-
-def frame(direction, step, hair, outfit, pants, hat, hatc):
-    head = {"down": HEAD_DOWN, "up": HEAD_UP, "left": HEAD_LEFT}[direction]
-    rows = [list(r) for r in head + BODY + LEGS[step]]
-    if HATS[hat]:
-        for y, r in enumerate(HATS[hat]):
-            for x, ch in enumerate(r):
-                if ch != ".":
-                    rows[y][x] = ch
-    cmap = {"H": hexc(hair), "S": hexc("#f2c9a0"), "K": hexc("#14122b"), "O": hexc(outfit),
-            "P": hexc(pants), "F": hexc("#1a1428"), "B": hexc(hatc) if hatc else T}
-    img = Image.new("RGBA", (16, 16), T)
-    paint(img, 0, 0, ["".join(r) for r in rows], cmap)
-    # 밤 배경에서 보이도록 1px 어두운 외곽선
-    out = img.copy()
-    for y in range(16):
-        for x in range(16):
-            if img.getpixel((x, y))[3] == 0 and any(
-                0 <= x + dx < 16 and 0 <= y + dy < 16 and img.getpixel((x + dx, y + dy))[3]
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                out.putpixel((x, y), hexc("#0b0a18"))
-    return out
-
-
-sheet = Image.new("RGBA", (16 * 12, 16 * len(CHARS)), T)
-for i, (_, hair, outfit, pants, hat, hatc) in enumerate(CHARS):
-    col = 0
-    for d in ("down", "left", "right", "up"):
-        for step in (0, 1, 2):
-            src = "left" if d == "right" else d
-            f = frame(src, step, hair, outfit, pants, hat, hatc)
-            if d == "right":
-                f = f.transpose(Image.FLIP_LEFT_RIGHT)
-            sheet.paste(f, (col * 16, i * 16))
-            col += 1
-sheet.save(OUT / "characters.png")
+# 캐릭터는 src/avatar/render.ts에서 브라우저가 직접 그려요 (커스터마이즈).
 
 # 캠프파이어는 기존 public/sprites/campfire.png(4프레임)를 같이 써요.
 print("wrote", sorted(p.name for p in OUT.iterdir()))
