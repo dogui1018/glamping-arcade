@@ -3,17 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "panda codegen && next dev",
+    "build": "panda codegen && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prepare": "panda codegen",
+    "typecheck": "panda codegen && next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "galmuri": "^2.40.3",
     "next": "16.5.1",
+    "qrcode.react": "^4.2.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@pandacss/dev": "^2.7.0",
+    "@pandacss/preset-base": "2.7.0",
+    "@pandacss/preset-panda": "2.7.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

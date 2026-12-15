@@ -1,69 +1,41 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from 'next/link'
+import { css } from 'styled-system/css'
+import { pixelButton } from 'styled-system/recipes'
+import { PixelButton } from '@/components/ui'
 
+/** H-01 시작 (타이틀) */
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    <main
+      data-screen="H-01"
+      className={css({
+        maxWidth: 'screen',
+        marginInline: 'auto',
+        minHeight: '100dvh',
+        padding: '6',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: '8',
+        textAlign: 'center',
+      })}
+    >
+      <div>
+        <p className={css({ textStyle: 'caption', color: 'accent.spark' })}>NEW YEAR 2027</p>
+        <h1 className={css({ textStyle: 'hero', color: 'accent.fire' })}>
+          글램핑
+          <br />
+          오락실
+        </h1>
+      </div>
+      <p className={css({ textStyle: 'title', animation: 'blink 1s steps(2) infinite' })}>PRESS START</p>
+      <div className={css({ display: 'flex', flexDirection: 'column', gap: '4', width: '100%' })}>
+        <PixelButton block>방 코드로 입장</PixelButton>
+        <Link href="/new" className={pixelButton({ variant: 'secondary', block: true })}>
+          방 만들기
+        </Link>
+      </div>
+    </main>
+  )
 }

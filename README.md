@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 글램핑 오락실 2027
 
-## Getting Started
+새해 글램핑(1/1–1/2)에서 친구들이 사진과 글을 남기고, 헤어질 때 레트로 게임 엔딩처럼 함께 돌려보는 브라우저 웹이에요.
 
-First, run the development server:
+- 화면정의서 · 디자인 토큰: https://claude.ai/artifact/Q5hg8tYXfPLVxzzHHF2cUR
+- 스택: Next.js App Router, TypeScript, Panda CSS, Zustand, Supabase, Vercel
+
+## 시작하기
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local   # Supabase 키 입력
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세요.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 폴더 구조
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/              # 라우트. 화면 ID별 페이지 (H, M, G, E, A)
+  components/ui/    # 공통 픽셀 컴포넌트
+  lib/              # Supabase 클라이언트
+  stores/           # Zustand (기기 토큰, 소리 설정)
+  fonts/            # Galmuri (SIL OFL 1.1)
+panda.config.ts     # 디자인 토큰
+supabase/           # DB 스키마
+```
 
-## Learn More
+## 작업 규칙
 
-To learn more about Next.js, take a look at the following resources:
+- 브랜치: `feat/M-01-capture`처럼 화면 ID를 붙여요.
+- 커밋: `feat(M-01): 사진 압축 후 업로드`
+- PR마다 CI(lint, typecheck, build)가 돌아요.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 폰트
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[Galmuri](https://github.com/quiple/galmuri) by Lee Minseo, SIL Open Font License 1.1.
