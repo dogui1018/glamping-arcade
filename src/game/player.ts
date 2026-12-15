@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser'
 import { SPEED } from './constants'
-import { ensureCharacterAnims, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { AVATAR_ORIGIN_Y, AVATAR_SCALE, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { FEET_Y, FRAME_H, FRAME_W } from '@/avatar/compose'
 import { gameStore } from './store'
 
 /** 내 캐릭터: 조이스틱(또는 키보드)으로 움직이고, 창이 열려 있으면 멈춰요. */
@@ -11,12 +12,13 @@ export class LocalPlayer {
   private facing: Facing = 'down'
   private keys?: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>
 
-  constructor(private scene: Phaser.Scene, private charIndex: number, name: string, x: number, y: number, zoom: number) {
-    ensureCharacterAnims(scene, charIndex)
-    this.sprite = scene.physics.add.sprite(x, y, 'characters', idleFrame(charIndex, 'down'))
-    this.sprite.setOrigin(0.5, 0.85)
-    // 발밑만 충돌하게 해서 나무 앞을 자연스럽게 지나가요
-    this.sprite.body.setSize(10, 6).setOffset(3, 10)
+  constructor(private scene: Phaser.Scene, private texKey: string, name: string, x: number, y: number, zoom: number) {
+    this.sprite = scene.physics.add.sprite(x, y, texKey, idleFrame('down'))
+    this.sprite.setOrigin(0.5, AVATAR_ORIGIN_Y).setScale(AVATAR_SCALE)
+    // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요 (크기는 텍스처 픽셀 기준)
+    const bw = 12 / AVATAR_SCALE
+    const bh = 6 / AVATAR_SCALE
+    this.sprite.body.setSize(bw, bh).setOffset((FRAME_W - bw) / 2, FEET_Y * FRAME_H - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
 
@@ -52,13 +54,13 @@ export class LocalPlayer {
     const moving = Math.hypot(x, y) > 0.15
     if (moving) {
       this.facing = facingFrom(x, y, this.facing)
-      this.sprite.anims.play(`c${this.charIndex}-walk-${this.facing}`, true)
+      this.sprite.anims.play(`${this.texKey}-walk-${this.facing}`, true)
     } else {
       this.sprite.anims.stop()
-      this.sprite.setFrame(idleFrame(this.charIndex, this.facing))
+      this.sprite.setFrame(idleFrame(this.facing))
     }
     this.sprite.setDepth(this.sprite.y)
-    this.tag.setPosition(this.sprite.x, this.sprite.y - 14)
+    this.tag.setPosition(this.sprite.x, this.sprite.y - 46)
     this.light?.setPosition(this.sprite.x, this.sprite.y - 4)
   }
 }

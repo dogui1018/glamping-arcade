@@ -1,9 +1,13 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { useSession, useSessionHydrated } from '@/stores/session'
 import { css } from 'styled-system/css'
 import { DialogBox } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
+import { useMemo } from 'react'
+import { normalizeAvatar } from '@/avatar/options'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
@@ -12,8 +16,22 @@ import { SpotWindow } from './SpotWindow'
 import { RotateOverlay } from './RotateOverlay'
 
 /** W-01 게임 화면: Phaser 캔버스 위에 React 조작 UI를 겹쳐요. */
-export function GameScreen({ code, charIndex, nickname }: { code: string; charIndex: number; nickname: string }) {
-  const player = useMemo(() => ({ charIndex, nickname }), [charIndex, nickname])
+export function GameScreen({ code }: { code: string }) {
+  const hydrated = useSessionHydrated()
+  const profile = useSession((s) => s.profile)
+  const router = useRouter()
+
+  // 캐릭터를 아직 안 만들었으면 꾸미기 화면(H-03)으로
+  useEffect(() => {
+    if (hydrated && !profile) router.replace(`/r/${code}/join`)
+  }, [hydrated, profile, code, router])
+
+  if (!hydrated || !profile) return null
+  return <GameView code={code} profile={profile} />
+}
+
+function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
+  const me = useMemo(() => ({ nickname: profile.nickname, avatar: normalizeAvatar(profile.avatar) }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
 
@@ -22,7 +40,7 @@ export function GameScreen({ code, charIndex, nickname }: { code: string; charIn
       className={css({ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', bg: 'bg.night' })}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <GameCanvas player={player} />
+      <GameCanvas me={me} />
       <HudBar roomName={`ROOM ${code}`} sealed={0} />
       <Joystick />
       <ActionButtons />

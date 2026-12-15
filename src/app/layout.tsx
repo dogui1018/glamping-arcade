@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className={`${galmuri11.variable} ${galmuri11Bold.variable} ${galmuri14.variable}`}>
-      <body className="scanline">
+      <body>
         {children}
         <ToastViewport />
       </body>
