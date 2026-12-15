@@ -14,7 +14,7 @@ export class RemoteActor {
 
   constructor(private scene: Phaser.Scene, public charIndex: number, name: string, x: number, y: number, zoom: number) {
     ensureCharacterAnims(scene, charIndex)
-    this.sprite = scene.add.sprite(x, y, 'characters', idleFrame(charIndex, 'down')).setOrigin(0.5, 0.85)
+    this.sprite = scene.add.sprite(x, y, 'characters', idleFrame(charIndex, 'down')).setOrigin(0.5, 30 / 32)
     this.tag = makeNameTag(scene, name, zoom, false)
     this.target.set(x, y)
   }
@@ -41,7 +41,7 @@ export class RemoteActor {
       s.setFrame(idleFrame(this.charIndex, this.facing))
     }
     s.setDepth(s.y)
-    this.tag.setPosition(s.x, s.y - 14)
+    this.tag.setPosition(s.x, s.y - 32)
   }
 }
 

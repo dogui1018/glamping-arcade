@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser'
-import { INTERACT_RADIUS, MAP_H, MAP_W, TILE } from '../constants'
+import { CHAR_H, CHAR_W, INTERACT_RADIUS, MAP_H, MAP_W, TILE } from '../constants'
 import { BLOCKING, buildCampMap } from '../campMap'
 import { SPOTS, type SpotId } from '../spots'
 import { gameStore } from '../store'
@@ -24,7 +24,7 @@ export class CampScene extends Phaser.Scene {
 
   preload() {
     this.load.image('tiles', '/game/tiles.png')
-    this.load.spritesheet('characters', '/game/characters.png', { frameWidth: 16, frameHeight: 16 })
+    this.load.spritesheet('characters', '/game/characters.png', { frameWidth: CHAR_W, frameHeight: CHAR_H })
     this.load.spritesheet('campfire', '/sprites/campfire.png', { frameWidth: 16, frameHeight: 16 })
     this.load.spritesheet('gate', '/game/gate.png', { frameWidth: 32, frameHeight: 32 })
     for (const k of ['tent', 'photo', 'arcade', 'board', 'sign']) this.load.image(k, `/game/${k}.png`)

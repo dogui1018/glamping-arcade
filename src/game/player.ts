@@ -14,9 +14,9 @@ export class LocalPlayer {
   constructor(private scene: Phaser.Scene, private charIndex: number, name: string, x: number, y: number, zoom: number) {
     ensureCharacterAnims(scene, charIndex)
     this.sprite = scene.physics.add.sprite(x, y, 'characters', idleFrame(charIndex, 'down'))
-    this.sprite.setOrigin(0.5, 0.85)
-    // 발밑만 충돌하게 해서 나무 앞을 자연스럽게 지나가요
-    this.sprite.body.setSize(10, 6).setOffset(3, 10)
+    this.sprite.setOrigin(0.5, 30 / 32)
+    // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요
+    this.sprite.body.setSize(12, 6).setOffset(6, 24)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
 
@@ -58,7 +58,7 @@ export class LocalPlayer {
       this.sprite.setFrame(idleFrame(this.charIndex, this.facing))
     }
     this.sprite.setDepth(this.sprite.y)
-    this.tag.setPosition(this.sprite.x, this.sprite.y - 14)
+    this.tag.setPosition(this.sprite.x, this.sprite.y - 32)
     this.light?.setPosition(this.sprite.x, this.sprite.y - 4)
   }
 }
