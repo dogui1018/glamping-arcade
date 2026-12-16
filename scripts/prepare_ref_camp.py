@@ -4,7 +4,7 @@ AI로 뽑은 캠프 그림(레퍼런스 배경)을 게임용으로 나눠요.
   python3 scripts/prepare_ref_camp.py <원본 png>
 
 원본은 저장소 밖에서 따로 보관해요 (README '맵·캐릭터 그림'). 결과:
-  public/game/ref/camp_bg.png      320x180로 정리한 배경 (칸마다 가운데 색의 중앙값이라 픽셀이 또렷해요)
+  public/game/ref/camp_bg.jpg      원본 해상도 배경 (게임에서 월드 320x180 크기로 줄여 매끄럽게 그려요)
   public/game/ref/camp_walk.png    걸을 수 있는 곳 (흰색)
   public/game/ref/occ_<이름>.png    캐릭터를 가릴 물체 조각
   src/game/refCamp.ts              조각 위치와 발 위치, 스팟, 불빛, 전구 위치
@@ -36,7 +36,12 @@ for j in range(H):
     for i in range(W):
         x0 = int(xs[i] + 1.2); x1 = max(x0 + 1, int(xs[i + 1] - 1.2))
         bg[j, i] = np.median(src[y0:y1, x0:x1].reshape(-1, 3), axis=0)
-Image.fromarray(bg).save(OUT / 'camp_bg.png')
+# 화면에는 원본 해상도 그대로 깔아요 (픽셀 확대 없이 매끄럽게). 320x180은 좌표·마스크 계산용이에요.
+full = Image.open(sys.argv[1]).convert('RGB')
+FW, FH = full.size
+K = FW / W  # 원본 px / 월드 px
+full.save(OUT / 'camp_bg.jpg', quality=90)
+fullarr = np.array(full)
 
 
 def raster(shapes):
@@ -87,9 +92,13 @@ for name, shapes in L.OCCLUDERS.items():
     edge = sub & ~ndimage.binary_erosion(sub, iterations=2)
     sub = sub & ~(edge & ground_flood(x0, y0, x1, y1))
     ys2, xs2 = np.nonzero(sub)
-    rgba = np.dstack([bg[y0:y1, x0:x1], np.where(sub, 255, 0).astype(np.uint8)])
+    # 낮은 해상도 마스크를 원본 크기로 키우고 가장자리를 부드럽게 해서 원본에서 오려요
+    X0, Y0, X1, Y1 = round(x0 * K), round(y0 * K), round(x1 * K), round(y1 * K)
+    m_hi = Image.fromarray(np.where(sub, 255, 0).astype(np.uint8)).resize((X1 - X0, Y1 - Y0), Image.BILINEAR)
+    alpha = np.clip((np.array(m_hi).astype(int) - 64) * 2, 0, 255).astype(np.uint8)
+    rgba = np.dstack([fullarr[Y0:Y1, X0:X1], alpha])
     Image.fromarray(rgba, 'RGBA').save(OUT / f'occ_{name}.png')
-    sprites.append({'key': f'occ_{name}', 'x': int(x0), 'y': int(y0), 'foot': int(y0 + ys2.max() + 1)})
+    sprites.append({'key': f'occ_{name}', 'x': round(X0 / K, 2), 'y': round(Y0 / K, 2), 'foot': int(y0 + ys2.max() + 1)})
 
 # 4) 반짝일 전구: 화면 위쪽의 밝은 따뜻한 점
 f = bg.astype(int)
@@ -103,6 +112,8 @@ bulbs = [[round(float(c[1]), 1), round(float(c[0]), 1)] for c, s in zip(centers,
 
 data = {
     'world': [W, H],
+    # 그림 1px = 월드 1/K px
+    'artScale': round(1 / K, 5),
     'sprites': sprites,
     'spots': L.SPOTS,
     'spawn': L.SPAWN,

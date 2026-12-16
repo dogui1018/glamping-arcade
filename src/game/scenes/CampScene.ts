@@ -45,7 +45,7 @@ export class CampScene extends Phaser.Scene {
     this.load.image('tiles', '/game/tiles.png')
     this.load.image('sign', '/game/sign.png')
 
-    this.load.image('camp_bg', `${REF}/camp_bg.png`)
+    this.load.image('camp_bg', `${REF}/camp_bg.jpg`)
     this.load.image('camp_walk', `${REF}/camp_walk.png`)
     for (const s of REF_CAMP.sprites) this.load.image(s.key, `${REF}/${s.key}.png`)
     const actors: GameActors = this.registry.get('actors')
@@ -79,13 +79,15 @@ export class CampScene extends Phaser.Scene {
     this.leaving = false
     const actors: GameActors = this.registry.get('actors')
     for (const a of [actors.me, ...actors.bots]) ensureAnims(this, a.key)
-    for (const k of ['tiles', 'sign', 'camp_bg', ...REF_CAMP.sprites.map((s) => s.key)]) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)
+    // 추억의 길 타일만 픽셀 그대로, 캠프 배경은 원본 해상도를 매끄럽게 줄여 그려요
+    for (const k of ['tiles', 'sign']) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)
     this.readWalkMap()
     const zoom = coverZoom(this, WORLD_W, WORLD_H)
 
     // 배경 한 장 + 캐릭터를 가릴 물체만 같은 그림에서 오려 다시 세워요 (발 위치로 앞뒤 정렬)
-    this.add.image(0, 0, 'camp_bg').setOrigin(0).setDepth(-10)
-    for (const s of REF_CAMP.sprites) this.add.image(s.x, s.y, s.key).setOrigin(0).setDepth(s.foot)
+    const art = REF_CAMP.artScale
+    this.add.image(0, 0, 'camp_bg').setOrigin(0).setScale(art).setDepth(-10)
+    for (const s of REF_CAMP.sprites) this.add.image(s.x, s.y, s.key).setOrigin(0).setScale(art).setDepth(s.foot)
 
     // 살아 있는 빛: 전구 반짝임, 캠프파이어 일렁임, 하늘 폭죽
     for (const [bx, by] of REF_CAMP.bulbs) {
@@ -141,9 +143,10 @@ export class CampScene extends Phaser.Scene {
   /** 새해 폭죽: 하늘 오른쪽 위에서 몇 초마다 한 번씩 */
   private startFireworks() {
     if (!this.textures.exists('spark')) {
+      // 부드러운 동그란 불꽃 알갱이 (가운데가 밝고 가장자리는 흐리게)
       const g = this.make.graphics({}, false)
-      g.fillStyle(0xffffff).fillRect(0, 0, 2, 2)
-      g.generateTexture('spark', 2, 2)
+      for (let r = 4; r >= 1; r--) g.fillStyle(0xffffff, 0.25 + (4 - r) * 0.25).fillCircle(4, 4, r)
+      g.generateTexture('spark', 8, 8)
       g.destroy()
     }
     const burst = () => {
@@ -154,6 +157,7 @@ export class CampScene extends Phaser.Scene {
         speed: { min: 18, max: 34 },
         angle: { min: 0, max: 360 },
         lifespan: 1100,
+        scale: { start: 0.35, end: 0.1 },
         alpha: { start: 1, end: 0 },
         gravityY: 12,
         tint: color,

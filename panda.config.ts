@@ -65,7 +65,7 @@ export default defineConfig({
       textRendering: 'optimizeSpeed',
       wordBreak: 'keep-all',
     },
-    img: { imageRendering: 'pixelated' },
+    img: { imageRendering: 'auto' },
   },
 
   theme: {
