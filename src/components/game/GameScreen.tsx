@@ -8,6 +8,7 @@ import { DialogBox } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { useMemo } from 'react'
 import { isCharId } from '@/game/characters'
+import { memoryStore, useMemories } from '@/memories/local'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
@@ -35,19 +36,40 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
   const me = useMemo(() => ({ nickname: profile.nickname, character: profile.character }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
+  const sealed = useMemories((s) => s.items.length)
+  useEffect(() => {
+    memoryStore.getState().load(code)
+  }, [code])
 
   return (
     <div
-      className={css({ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', bg: 'bg.night' })}
+      className={css({
+        position: 'fixed',
+        inset: 0,
+        overflow: 'hidden',
+        touchAction: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        bg: 'bg.night',
+      })}
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameCanvas me={me} />
-      <HudBar roomName={`ROOM ${code}`} sealed={0} />
+      <HudBar roomName={`ROOM ${code}`} sealed={sealed} />
       <Joystick />
       <ActionButtons />
 
       {dialog && (
-        <div className={css({ position: 'absolute', left: '50%', bottom: '4', transform: 'translateX(-50%)', width: 'min(520px, 52vw)', zIndex: 25 })}>
+        <div
+          className={css({
+            position: 'absolute',
+            left: '50%',
+            bottom: '4',
+            transform: 'translateX(-50%)',
+            width: 'min(520px, 52vw)',
+            zIndex: 25,
+          })}
+        >
           <DialogBox speaker={dialog.speaker} text={dialog.text} />
         </div>
       )}
@@ -69,7 +91,15 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
             cursor: 'pointer',
           })}
         >
-          <span className={css({ textStyle: 'hero', color: 'accent.spark', animation: 'blink 1s steps(2) infinite' })}>STAGE CLEAR!</span>
+          <span
+            className={css({
+              textStyle: 'hero',
+              color: 'accent.spark',
+              animation: 'blink 1s steps(2) infinite',
+            })}
+          >
+            STAGE CLEAR!
+          </span>
           <span className={css({ textStyle: 'title' })}>출구 게이트로 모여주세요</span>
           <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>화면을 누르면 계속</span>
         </button>

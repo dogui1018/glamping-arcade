@@ -1,29 +1,29 @@
-"use client";
+'use client'
 
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { useSyncExternalStore } from "react";
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { useSyncExternalStore } from 'react'
 
 /** 방별 입장 정보. 로그인 대신 기기 토큰으로 사람을 구분해요. */
 type RoomSession = {
-  memberId: string;
-  nickname: string;
-  deviceToken: string;
-  isAdmin: boolean;
-};
+  memberId: string
+  nickname: string
+  deviceToken: string
+  isAdmin: boolean
+}
 
 /** 입장 화면(H-03)에서 고른 내 캐릭터. 방이 바뀌어도 그대로 써요. character: 캐릭터 그림 id */
-export type Profile = { nickname: string; character: string };
+export type Profile = { nickname: string; character: string }
 
 type SessionState = {
-  rooms: Record<string, RoomSession>;
-  profile: Profile | null;
-  setProfile: (p: Profile) => void;
-  soundOn: boolean;
-  setRoom: (code: string, session: RoomSession) => void;
-  leaveRoom: (code: string) => void;
-  toggleSound: () => void;
-};
+  rooms: Record<string, RoomSession>
+  profile: Profile | null
+  setProfile: (p: Profile) => void
+  soundOn: boolean
+  setRoom: (code: string, session: RoomSession) => void
+  leaveRoom: (code: string) => void
+  toggleSound: () => void
+}
 
 export const useSession = create<SessionState>()(
   persist(
@@ -32,31 +32,29 @@ export const useSession = create<SessionState>()(
       profile: null,
       setProfile: (profile) => set({ profile }),
       soundOn: true,
-      setRoom: (code, session) =>
-        set((s) => ({ rooms: { ...s.rooms, [code]: session } })),
+      setRoom: (code, session) => set((s) => ({ rooms: { ...s.rooms, [code]: session } })),
       leaveRoom: (code) =>
         set((s) => {
-          const rest = { ...s.rooms };
-          delete rest[code];
-          return { rooms: rest };
+          const rest = { ...s.rooms }
+          delete rest[code]
+          return { rooms: rest }
         }),
       toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
     }),
     {
-      name: "glamping-arcade-session",
+      name: 'glamping-arcade-session',
       version: 1,
       // v0은 치비 꾸미기 설정(avatar)을 저장했어요. 닉네임만 살리고 캐릭터는 다시 고르게 해요.
       migrate: (old, version) => {
         const s = old as Partial<SessionState> & {
-          profile?: { nickname?: string } | null;
-        };
-        if (version < 1 && s.profile)
-          s.profile = { nickname: s.profile.nickname ?? "", character: "" };
-        return s as SessionState;
+          profile?: { nickname?: string } | null
+        }
+        if (version < 1 && s.profile) s.profile = { nickname: s.profile.nickname ?? '', character: '' }
+        return s as SessionState
       },
     },
   ),
-);
+)
 
 /** localStorage에서 다 불러왔는지. 불러오기 전에는 profile이 null이라 잘못 이동하지 않게 기다려요. */
 export function useSessionHydrated() {
@@ -64,5 +62,5 @@ export function useSessionHydrated() {
     (cb) => useSession.persist.onFinishHydration(cb),
     () => useSession.persist.hasHydrated(),
     () => false,
-  );
+  )
 }
