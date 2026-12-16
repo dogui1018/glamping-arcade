@@ -1,11 +1,10 @@
 import * as Phaser from 'phaser'
 import { DM } from './dmManifest'
 
-export type Facing = 'down' | 'left' | 'right' | 'up'
-const FACING_ORDER: Facing[] = ['down', 'left', 'right', 'up']
+import { CHAR_IDS, FACINGS, type CharId, type Facing } from './characters'
 
-export type CharId = keyof typeof DM.chars
-export const CHAR_IDS = Object.keys(DM.chars) as CharId[]
+export type { Facing }
+const FACING_ORDER: readonly Facing[] = FACINGS
 
 /** 그림은 게임 크기의 2배 해상도로 만들어 두고 절반으로 줄여서 그려요 */
 export const ART_SCALE = 1 / DM.map.res

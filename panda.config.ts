@@ -122,11 +122,6 @@ export default defineConfig({
       // PixelSprite: --sprite-end까지 배경을 밀어서 프레임을 넘겨요
       sprite: { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: 'var(--sprite-end) 0' } },
       // 치비 걷기: 게임 시트의 서기/걸음A/서기/걸음B와 같은 순서
-      chibiWalk: {
-        '0%': { transform: 'translateY(-2%) rotate(-4deg)' },
-        '25%, 75%': { transform: 'none' },
-        '50%': { transform: 'translateY(-2%) rotate(4deg)' },
-      },
       rotatePhone: { '0%, 30%': { transform: 'rotate(0deg)' }, '60%, 100%': { transform: 'rotate(-90deg)' } },
       shake: {
         '0%, 100%': { transform: 'translate(0, 0)' },

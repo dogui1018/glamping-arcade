@@ -2,10 +2,9 @@
 
 import { useEffect, useRef } from 'react'
 import { css } from 'styled-system/css'
-import type { AvatarConfig } from '@/avatar/types'
 
 /** Phaser 게임을 붙이고 떼는 래퍼. Phaser는 브라우저에서만 불러와요. */
-export function GameCanvas({ me }: { me: { nickname: string; avatar: AvatarConfig } }) {
+export function GameCanvas({ me }: { me: { nickname: string; character: string } }) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

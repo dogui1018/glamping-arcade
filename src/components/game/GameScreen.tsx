@@ -7,7 +7,7 @@ import { css } from 'styled-system/css'
 import { DialogBox } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { useMemo } from 'react'
-import { normalizeAvatar } from '@/avatar/options'
+import { isCharId } from '@/game/characters'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
@@ -21,17 +21,18 @@ export function GameScreen({ code }: { code: string }) {
   const profile = useSession((s) => s.profile)
   const router = useRouter()
 
-  // 캐릭터를 아직 안 만들었으면 꾸미기 화면(H-03)으로
+  // 캐릭터를 아직 안 골랐으면 입장 화면(H-03)으로
+  const ready = !!profile && isCharId(profile.character) && profile.nickname.length > 0
   useEffect(() => {
-    if (hydrated && !profile) router.replace(`/r/${code}/join`)
-  }, [hydrated, profile, code, router])
+    if (hydrated && !ready) router.replace(`/r/${code}/join`)
+  }, [hydrated, ready, code, router])
 
-  if (!hydrated || !profile) return null
+  if (!hydrated || !profile || !ready) return null
   return <GameView code={code} profile={profile} />
 }
 
 function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
-  const me = useMemo(() => ({ nickname: profile.nickname, avatar: normalizeAvatar(profile.avatar) }), [profile])
+  const me = useMemo(() => ({ nickname: profile.nickname, character: profile.character }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
 

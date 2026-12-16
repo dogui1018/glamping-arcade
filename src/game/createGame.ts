@@ -2,7 +2,7 @@ import * as Phaser from 'phaser'
 import { CampScene } from './scenes/CampScene'
 import { RoadScene } from './scenes/RoadScene'
 import { gameStore } from './store'
-import { CHAR_IDS } from './actor'
+import { CHAR_IDS, isCharId } from './characters'
 
 /** key: 캐릭터 그림 id (public/game/dm/char_<id>.png) */
 export type Actor = { key: string; nickname: string }
@@ -12,7 +12,7 @@ export type GameActors = { me: Actor; bots: Actor[] }
 export async function createGame(parent: HTMLElement, me: { nickname: string; character?: string }) {
   const pick = (i: number) => CHAR_IDS[i % CHAR_IDS.length]
   const actors: GameActors = {
-    me: { key: me.character && CHAR_IDS.includes(me.character as never) ? me.character : pick(0), nickname: me.nickname },
+    me: { key: isCharId(me.character) ? me.character : pick(0), nickname: me.nickname },
     // 프로토타입 가짜 친구 (M2에서 실시간 접속자로 바뀌어요). 친구 그림이 오면 각자 다른 캐릭터가 돼요.
     bots: [
       { key: pick(1), nickname: '마시멜로' },
