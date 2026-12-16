@@ -9,6 +9,8 @@ export class LocalPlayer {
   tag: Phaser.GameObjects.Text
   light?: Phaser.GameObjects.Light
   private facing: Facing = 'down'
+  /** 발이 설 수 있는 곳인지 (없으면 물리 충돌만) */
+  canWalk?: (x: number, y: number) => boolean
   private keys?: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>
 
   constructor(private scene: Phaser.Scene, private texKey: string, name: string, x: number, y: number, zoom: number) {
@@ -53,7 +55,17 @@ export class LocalPlayer {
     if (Math.abs(x) >= Math.abs(y)) y = 0
     else x = 0
 
-    this.sprite.setVelocity(x * SPEED, y * SPEED)
+    let vx = x * SPEED
+    let vy = y * SPEED
+    // 걸을 수 있는 곳 지도: 다음 걸음의 발 양끝이 막히면 그 방향으로는 멈춰요
+    if (this.canWalk && (vx || vy)) {
+      const dt = this.scene.game.loop.delta / 1000
+      const { x: px, y: py } = this.sprite
+      const ok = (fx: number, fy: number) => this.canWalk!(fx - 3, fy) && this.canWalk!(fx + 3, fy)
+      if (vx && !ok(px + vx * dt + Math.sign(vx), py)) vx = 0
+      if (vy && !ok(px, py + vy * dt + Math.sign(vy))) vy = 0
+    }
+    this.sprite.setVelocity(vx, vy)
     const moving = Math.hypot(x, y) > 0.15
     if (moving) {
       this.facing = facingFrom(x, y, this.facing)

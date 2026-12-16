@@ -15,6 +15,13 @@ pnpm dev
 
 Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세요.
 
+## 캠프 배경 (필수, 저장소에 없음)
+
+캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에서 관리해요.
+
+1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`(gitignore)에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
+2. 걸을 수 있는 땅, 장애물 발밑, 가림 물체, 스팟, 불빛 위치는 `art/ref_camp/layout.py` 에서 고쳐요.
+
 ## 맵·캐릭터 그림 (필수, 저장소에 없음)
 
 맵, 소품, 캐릭터, 이모트는 Dreamina AI로 만든 그림이에요 (AI 생성 그림). 원본과 가공본 모두 저장소 밖에서 따로 관리해요.
