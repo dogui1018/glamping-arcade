@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession, useSessionHydrated } from '@/stores/session'
 import { css } from 'styled-system/css'
-import { DialogBox } from '@/components/ui'
+import { DialogBox, PixelButton, SceneScreen } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { useMemo } from 'react'
 import { isCharId } from '@/game/characters'
@@ -75,38 +75,42 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       )}
 
       {stageClear && (
-        <button
-          type="button"
-          onClick={() => gameStore.getState().dismissStageClear()}
-          className={css({
-            position: 'absolute',
-            inset: 0,
-            zIndex: 50,
-            bg: 'rgba(20,18,43,0.85)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '4',
-            cursor: 'pointer',
-          })}
-        >
-          <span
-            className={css({
-              textStyle: 'hero',
-              color: 'accent.spark',
-              animation: 'blink 1s steps(2) infinite',
-            })}
+        <div className={css({ position: 'absolute', inset: 0, zIndex: 50, bg: 'rgba(10,8,30,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3' })}>
+          <SceneScreen
+            scene="scene_newyear"
+            onBack={() => gameStore.getState().dismissStageClear()}
+            text={'2027년 새해가 밝았어요! 함께 불꽃놀이를 감상해요!'}
+            aside={
+              <PixelButton onClick={() => gameStore.getState().dismissStageClear()} className={css({ fontSize: '15px' })}>
+                추억 보러 가기
+              </PixelButton>
+            }
           >
-            STAGE CLEAR!
-          </span>
-          <span className={css({ textStyle: 'title' })}>출구 게이트로 모여주세요</span>
-          <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>화면을 누르면 계속</span>
-        </button>
+            <Confetti />
+          </SceneScreen>
+        </div>
       )}
 
       <SpotWindow />
       <RotateOverlay />
+    </div>
+  )
+}
+
+/** 새해 화면 위로 떨어지는 색종이 (시트의 연출 요소) */
+function Confetti() {
+  return (
+    <div aria-hidden className={css({ position: 'absolute', inset: '-20% -10% 0', pointerEvents: 'none', overflow: 'hidden' })}>
+      {['fx_confetti', 'fx_confetti2', 'fx_confetti', 'fx_confetti2'].map((k, i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={i}
+          src={`/game/ui/${k}.png`}
+          alt=""
+          className={css({ position: 'absolute', width: '22%', animation: 'confettiFall 3.2s linear infinite' })}
+          style={{ left: `${8 + i * 22}%`, animationDelay: `${i * 0.8}s` }}
+        />
+      ))}
     </div>
   )
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { css } from 'styled-system/css'
 import { PixelButton } from './PixelButton'
+import { frameStyle } from './Frame'
 
 type Props = {
   open: boolean
@@ -32,17 +33,13 @@ export function Modal({ open, title, children, confirmLabel = 'OK', cancelLabel 
       ref={ref}
       onClose={onClose}
       aria-labelledby="modal-title"
+      style={frameStyle('dialog')}
       className={css({
         margin: 'auto',
         width: 'calc(100% - 32px)',
         maxWidth: '360px',
-        bg: 'bg.panel',
-        color: 'fg.default',
-        borderWidth: 'thick',
-        borderStyle: 'solid',
-        borderColor: danger ? 'status.danger' : 'fg.default',
-        boxShadow: 'pixel',
-        padding: '6',
+        color: 'cream',
+        padding: '4',
         '&::backdrop': { background: 'rgba(0, 0, 0, 0.7)' },
       })}
     >

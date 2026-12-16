@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css, cx } from 'styled-system/css'
-import { PixelButton, PixelInput } from '@/components/ui'
+import { PixelButton, PixelInput, frameStyle } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import { CHAR_IDS, ROSTER_SIZE, charName, isCharId, type CharId, type Facing } from '@/game/characters'
 import { useSession, useSessionHydrated } from '@/stores/session'
@@ -75,11 +75,9 @@ function JoinForm({ code }: { code: string }) {
         {/* 미리보기 */}
         <section
           aria-label="미리보기"
+          style={frameStyle('dialog')}
           className={css({
             position: 'relative',
-            borderWidth: 'thick',
-            borderColor: 'cream',
-            bg: 'night.800',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -129,11 +127,9 @@ function JoinForm({ code }: { code: string }) {
                   role="radio"
                   aria-checked={character === id}
                   onClick={() => setCharacter(id)}
+                  style={frameStyle(character === id ? 'gold' : 'purple', 0.6)}
                   className={cx(
                     css({
-                      borderWidth: 'thick',
-                      borderColor: 'lilac',
-                      bg: 'night.700',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',

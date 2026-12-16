@@ -15,6 +15,14 @@ pnpm dev
 
 Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세요.
 
+## UI 디자인 조각 (필수, 저장소에 없음)
+
+버튼, 대화창, 말풍선, 아이콘, 아이템, 효과, 화면 목업(카라반 내부·모닥불·게임기·새해 카운트다운)은 UI 디자인 시트 4장에서 오려 써요.
+
+1. 시트 4장을 한 폴더에 `sheet_controls.jpg`, `sheet_items.jpg`, `sheet_main.png`, `sheet_countdown.jpg` 이름으로 모아요.
+2. `python3 scripts/prepare_ui.py <폴더>` → `public/game/ui/`(gitignore)와 `src/ui/uiAssets.ts`가 생겨요. 오릴 위치는 `art/ui/pieces.py`.
+3. 판 모양 조각(대화창, 버튼, 말풍선)은 `Frame`/`frameStyle`(9-slice)로 늘려 써요.
+
 ## 캠프 배경 (필수, 저장소에 없음)
 
 캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에서 관리해요.
