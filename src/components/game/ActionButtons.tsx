@@ -3,20 +3,19 @@
 import { css, cx } from 'styled-system/css'
 import { gameStore, useGameStore } from '@/game/store'
 import { SPOTS } from '@/game/spots'
+import { frameStyle } from '@/components/ui'
 
 const round = css({
-  width: '64px',
-  height: '64px',
-  borderRadius: '50%',
-  borderWidth: 'thick',
-  borderStyle: 'solid',
-  borderColor: 'fg.default',
-  boxShadow: 'pixel',
-  textStyle: 'title',
+  width: '60px',
+  height: '56px',
+  fontFamily: 'title',
+  fontSize: '22px',
+  color: 'cream',
+  textShadow: '0 2px 0 #14122B',
   touchAction: 'none',
   userSelect: 'none',
   cursor: 'pointer',
-  _active: { transform: 'translate(4px, 4px)', boxShadow: 'none' },
+  _active: { transform: 'translateY(3px)', filter: 'brightness(0.9)' },
 })
 
 /** 오른손 A(상호작용)·B(닫기) 버튼과, 스팟 근처에서 뜨는 안내(SpotPrompt) */
@@ -34,30 +33,27 @@ export function ActionButtons() {
       {hot && (
         <div
           role="status"
+          style={frameStyle('bubble', 0.45)}
           className={css({
             alignSelf: 'center',
-            bg: 'bg.panel',
-            borderWidth: 'thin',
-            borderStyle: 'solid',
-            borderColor: 'accent.spark',
-            color: 'accent.spark',
-            textStyle: 'caption',
-            paddingInline: '3',
-            paddingBlock: '1',
+            color: 'spark',
+            fontFamily: 'title',
+            fontSize: '14px',
+            paddingInline: '2',
             whiteSpace: 'nowrap',
           })}
         >
           A: {spot.prompt}
         </div>
       )}
-      <button type="button" aria-label="B 닫기" className={cx(round, css({ bg: 'bg.panel', color: 'fg.default', marginBottom: '0' }))} onPointerDown={() => gameStore.getState().pressB()}>
+      <button type="button" aria-label="B 닫기" className={round} style={frameStyle('purple', 0.6)} onPointerDown={() => gameStore.getState().pressB()}>
         B
       </button>
       <button
         type="button"
         aria-label="A 상호작용"
         className={cx(round, css({ marginBottom: '6' }))}
-        style={{ background: hot ? 'var(--colors-accent-fire)' : 'var(--colors-bg-panel-alt)', color: hot ? 'var(--colors-bg-night)' : 'var(--colors-fg-default)' }}
+        style={frameStyle(hot ? 'gold' : 'purple', 0.6)}
         onPointerDown={() => gameStore.getState().pressA()}
       >
         A

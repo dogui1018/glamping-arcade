@@ -1,19 +1,29 @@
 import * as Phaser from 'phaser'
 import { CHAR_H } from './constants'
-import { FEET_Y, FRAME_H, FRAME_W } from '@/avatar/compose'
 
 export type Facing = 'down' | 'left' | 'right' | 'up'
-const FACING_ORDER: Facing[] = ['down', 'left', 'right', 'up']
+const FACING_ORDER: readonly Facing[] = ['down', 'left', 'right', 'up']
 
-/** 텍스처 → 맵에 보이는 크기 */
-export const AVATAR_SCALE = CHAR_H / FRAME_H
-export const AVATAR_ORIGIN_Y = FEET_Y
+/** 캐릭터 시트 정보 (브라우저에서 꾸미기대로 그린 시트, createGame이 등록해요) */
+export type CharMeta = { frameW: number; frameH: number; feetY: number; /** 텍스처 → 월드 배율 */ scale: number }
+const metas = new Map<string, CharMeta>()
 
-/** 아바타 이미지를 스프라이트시트 텍스처와 걷기 애니메이션으로 한 번만 등록해요. */
-export function ensureAvatar(scene: Phaser.Scene, key: string, img: HTMLImageElement) {
-  if (!scene.textures.exists(key)) {
-    scene.textures.addSpriteSheet(key, img, { frameWidth: FRAME_W, frameHeight: FRAME_H })
-  }
+export function setCharMeta(key: string, m: Omit<CharMeta, 'scale'> & { bodyH: number }) {
+  metas.set(key, { frameW: m.frameW, frameH: m.frameH, feetY: m.feetY, scale: CHAR_H / m.bodyH })
+}
+
+export function charMeta(key: string): CharMeta {
+  return metas.get(key) ?? { frameW: 64, frameH: 96, feetY: 0.95, scale: 0.3 }
+}
+
+/** 시트(캔버스)를 텍스처로 한 번만 등록해요. 칸 순서: 정면, 왼쪽, 오른쪽, 뒤 × [서기, 걸음A, 걸음B] */
+export function addCharacterTexture(scene: Phaser.Scene, key: string, sheet: HTMLCanvasElement) {
+  if (scene.textures.exists(key)) return
+  const m = charMeta(key)
+  scene.textures.addSpriteSheet(key, sheet as unknown as HTMLImageElement, { frameWidth: m.frameW, frameHeight: m.frameH })
+}
+
+export function ensureAnims(scene: Phaser.Scene, key: string) {
   FACING_ORDER.forEach((f, i) => {
     const base = i * 3
     const anim = `${key}-walk-${f}`
@@ -32,13 +42,16 @@ export function facingFrom(dx: number, dy: number, prev: Facing): Facing {
   return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'
 }
 
+/** 캐릭터 머리 위 (이름표 자리) */
+export const TAG_OFFSET_Y = CHAR_H + 5
+
 /** 닉네임 이름표. 카메라 확대와 상관없이 글자가 선명하게 보이도록 해상도를 올려요. */
 export function makeNameTag(scene: Phaser.Scene, name: string, zoom: number, mine: boolean) {
-  const family = getComputedStyle(document.body).getPropertyValue('--font-galmuri11').trim() || 'monospace'
+  const family = "'Noto Sans KR', sans-serif"
   return scene.add
     .text(0, 0, name, {
       fontFamily: family,
-      fontSize: '11px',
+      fontSize: '10px',
       color: mine ? '#FFD15C' : '#F4E9D2',
       backgroundColor: 'rgba(20,18,43,0.75)',
       padding: { x: 3, y: 1 },

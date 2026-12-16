@@ -11,8 +11,12 @@
     "typecheck": "panda codegen && next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/noto-sans-kr": "^5.3.2",
     "@supabase/supabase-js": "^2.120.0",
+    "browser-image-compression": "^2.0.2",
     "galmuri": "^2.40.3",
+    "idb-keyval": "^6.3.0",
     "next": "16.5.1",
     "phaser": "^4.3.0",
     "qrcode.react": "^4.2.0",
