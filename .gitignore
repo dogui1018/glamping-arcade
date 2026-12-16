@@ -44,3 +44,4 @@ next-env.d.ts
 styled-system
 public/game/dm/
 public/game/ref/
+__pycache__/
