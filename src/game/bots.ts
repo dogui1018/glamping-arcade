@@ -27,7 +27,7 @@ export class RemoteActor {
     const dx = this.target.x - s.x
     const dy = this.target.y - s.y
     const dist = Math.hypot(dx, dy)
-    const step = 64 * dt
+    const step = 36 * dt
     if (dist > 1) {
       // 내 캐릭터처럼 상하좌우로만: 가로를 먼저 맞추고 세로로 가요 (ㄱ자)
       const mx = Math.abs(dx) > 1 ? Math.sign(dx) * Math.min(step, Math.abs(dx)) : 0
@@ -45,9 +45,9 @@ export class RemoteActor {
   }
 }
 
-/** 맵 길 위 지점 (월드 px) */
+/** 카라반 캠프 길 위 지점 (월드 px) */
 const WAYPOINTS = [
-  [320, 205], [250, 150], [160, 140], [250, 150], [400, 150], [480, 140], [400, 150], [320, 230], [210, 235], [140, 285], [210, 235], [430, 245], [500, 290], [430, 245],
+  [140, 142], [100, 142], [100, 120], [140, 112], [180, 112], [230, 100], [230, 124], [182, 142], [250, 142], [250, 124], [200, 124], [80, 150],
 ].map(([x, y]) => ({ x, y }))
 
 /** 프로토타입 가짜 친구들. keys: [텍스처 키, 닉네임] */

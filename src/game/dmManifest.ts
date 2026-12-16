@@ -88,9 +88,9 @@ export const DM = {
   },
   "chars": {
     "dogook": {
-      "frameW": 49,
-      "frameH": 93,
-      "feetY": 0.9785
+      "frameW": 30,
+      "frameH": 56,
+      "feetY": 0.9643
     }
   },
   "emotes": [

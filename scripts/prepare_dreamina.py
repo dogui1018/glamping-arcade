@@ -116,7 +116,7 @@ for file, (rows, names) in PROPS.items():
         manifest['props'][name] = {'w': img.width, 'h': img.height}
 
 # ---------- 캐릭터 ----------
-CHAR_H = 44  # 월드 px (src/game/constants.ts 와 같아요)
+CHAR_H = 26  # 월드 px (src/game/constants.ts 와 같아요)
 for walk in sorted(SRC.glob('char_*_walk.jpg')):
     cid = walk.stem[len('char_'):-len('_walk')]
     rgb = load(walk.name)

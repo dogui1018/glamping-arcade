@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser'
 import { DM } from './dmManifest'
+import { CHAR_H } from './constants'
 
 import { CHAR_IDS, FACINGS, type CharId, type Facing } from './characters'
 
@@ -43,7 +44,7 @@ export function facingFrom(dx: number, dy: number, prev: Facing): Facing {
 }
 
 /** 캐릭터 머리 위 (이름표 자리) */
-export const TAG_OFFSET_Y = 52
+export const TAG_OFFSET_Y = CHAR_H + 5
 
 /** 닉네임 이름표. 카메라 확대와 상관없이 글자가 선명하게 보이도록 해상도를 올려요. */
 export function makeNameTag(scene: Phaser.Scene, name: string, zoom: number, mine: boolean) {
@@ -51,7 +52,7 @@ export function makeNameTag(scene: Phaser.Scene, name: string, zoom: number, min
   return scene.add
     .text(0, 0, name, {
       fontFamily: family,
-      fontSize: '11px',
+      fontSize: '10px',
       color: mine ? '#FFD15C' : '#F4E9D2',
       backgroundColor: 'rgba(20,18,43,0.75)',
       padding: { x: 3, y: 1 },

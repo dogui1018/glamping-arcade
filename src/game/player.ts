@@ -16,8 +16,8 @@ export class LocalPlayer {
     const m = charMeta(texKey)
     this.sprite.setOrigin(0.5, m.feetY).setScale(ART_SCALE)
     // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요 (크기는 텍스처 픽셀 기준)
-    const bw = 14 / ART_SCALE
-    const bh = 6 / ART_SCALE
+    const bw = 9 / ART_SCALE
+    const bh = 4 / ART_SCALE
     this.sprite.body.setSize(bw, bh).setOffset((m.frameW - bw) / 2, m.feetY * m.frameH - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
@@ -71,4 +71,9 @@ export class LocalPlayer {
 /** 화면 높이에 맞는 정수배 확대 (픽셀이 뭉개지지 않게) */
 export function pixelZoom(scene: Phaser.Scene) {
   return Phaser.Math.Clamp(Math.floor(scene.scale.height / 150), 2, 4)
+}
+
+/** 맵이 화면을 빈틈없이 채우는 확대. 남는 쪽은 캐릭터를 따라 조금씩 움직여요. */
+export function coverZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
+  return Math.max(scene.scale.width / worldW, scene.scale.height / worldH)
 }
