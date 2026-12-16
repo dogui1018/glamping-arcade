@@ -29,10 +29,12 @@ export class RemoteActor {
     const dist = Math.hypot(dx, dy)
     const step = 64 * dt
     if (dist > 1) {
-      const k = Math.min(1, step / dist)
-      s.x += dx * k
-      s.y += dy * k
-      this.facing = facingFrom(dx, dy, this.facing)
+      // 내 캐릭터처럼 상하좌우로만: 가로를 먼저 맞추고 세로로 가요 (ㄱ자)
+      const mx = Math.abs(dx) > 1 ? Math.sign(dx) * Math.min(step, Math.abs(dx)) : 0
+      const my = mx === 0 ? Math.sign(dy) * Math.min(step, Math.abs(dy)) : 0
+      s.x += mx
+      s.y += my
+      this.facing = facingFrom(mx, my, this.facing)
       s.anims.play(`${this.texKey}-walk-${this.facing}`, true)
     } else {
       s.anims.stop()

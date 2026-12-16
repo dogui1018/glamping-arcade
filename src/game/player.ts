@@ -49,6 +49,9 @@ export class LocalPlayer {
     }
     const blocked = st.openSpot !== null || st.stageClear
     if (blocked) x = y = 0
+    // 대각선 없이 상하좌우로만: 더 많이 기운 축 하나만 남겨요 (세기는 유지)
+    if (Math.abs(x) >= Math.abs(y)) y = 0
+    else x = 0
 
     this.sprite.setVelocity(x * SPEED, y * SPEED)
     const moving = Math.hypot(x, y) > 0.15
