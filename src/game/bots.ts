@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser'
-import { ART_SCALE, TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
 
 /**
  * 프로토타입용 가짜 친구. 산책로 위 지점을 오가요.
@@ -12,7 +12,7 @@ export class RemoteActor {
   private facing: Facing = 'down'
 
   constructor(private scene: Phaser.Scene, public texKey: string, name: string, x: number, y: number, zoom: number) {
-    this.sprite = scene.add.sprite(x, y, texKey, idleFrame('down')).setOrigin(0.5, charMeta(texKey).feetY).setScale(ART_SCALE)
+    this.sprite = scene.add.sprite(x, y, texKey, idleFrame('down')).setOrigin(0.5, charMeta(texKey).feetY).setScale(charMeta(texKey).scale)
     this.tag = makeNameTag(scene, name, zoom, false)
     this.target.set(x, y)
   }

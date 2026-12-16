@@ -4,7 +4,7 @@ import { SPOTS, type SpotId } from '../spots'
 import { gameStore } from '../store'
 import { LocalPlayer, coverZoom } from '../player'
 import { RemoteActor, spawnBots } from '../bots'
-import { ensureAnims, loadCharacter } from '../actor'
+import { addCharacterTexture, ensureAnims } from '../actor'
 import { REF_CAMP } from '../refCamp'
 import type { GameActors } from '../createGame'
 
@@ -48,8 +48,6 @@ export class CampScene extends Phaser.Scene {
     this.load.image('camp_bg', `${REF}/camp_bg.jpg`)
     this.load.image('camp_walk', `${REF}/camp_walk.png`)
     for (const s of REF_CAMP.sprites) this.load.image(s.key, `${REF}/${s.key}.png`)
-    const actors: GameActors = this.registry.get('actors')
-    for (const key of new Set([actors.me.key, ...actors.bots.map((b) => b.key)])) loadCharacter(this, key)
   }
 
   /** 걸을 수 있는 곳 지도(흰색)를 한 번 읽어 둬요 */
@@ -78,7 +76,10 @@ export class CampScene extends Phaser.Scene {
   create() {
     this.leaving = false
     const actors: GameActors = this.registry.get('actors')
-    for (const a of [actors.me, ...actors.bots]) ensureAnims(this, a.key)
+    for (const a of [actors.me, ...actors.bots]) {
+      addCharacterTexture(this, a.key, a.sheet)
+      ensureAnims(this, a.key)
+    }
     // 추억의 길 타일만 픽셀 그대로, 캠프 배경은 원본 해상도를 매끄럽게 줄여 그려요
     for (const k of ['tiles', 'sign']) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)
     this.readWalkMap()
@@ -105,7 +106,7 @@ export class CampScene extends Phaser.Scene {
     this.tweens.add({ targets: this.exitGlow, alpha: 0.15, duration: 500, yoyo: true, repeat: -1, ease: 'Stepped' })
 
     // 스팟 위 "!" 표시
-    const family = getComputedStyle(document.body).getPropertyValue('--font-galmuri11-bold').trim() || 'monospace'
+    const family = "'Jua', sans-serif"
     for (const s of SPOTS) {
       const mark = this.add
         .text(s.x, s.y - 34, '!', { fontFamily: family, fontSize: '18px', color: '#FFD15C', stroke: '#14122B', strokeThickness: 4, resolution: zoom * devicePixelRatio })

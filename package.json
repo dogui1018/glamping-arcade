@@ -11,6 +11,8 @@
     "typecheck": "panda codegen && next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/noto-sans-kr": "^5.3.2",
     "@supabase/supabase-js": "^2.120.0",
     "browser-image-compression": "^2.0.2",
     "galmuri": "^2.40.3",

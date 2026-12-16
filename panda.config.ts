@@ -61,8 +61,7 @@ export default defineConfig({
       fontFamily: 'body',
       fontSize: '14px',
       lineHeight: '1.6',
-      WebkitFontSmoothing: 'none',
-      textRendering: 'optimizeSpeed',
+      WebkitFontSmoothing: 'antialiased',
       wordBreak: 'keep-all',
     },
     img: { imageRendering: 'auto' },
@@ -82,9 +81,10 @@ export default defineConfig({
         black: { value: '#000000' },
       },
       fonts: {
-        body: { value: 'var(--font-galmuri14), monospace' },
-        caption: { value: 'var(--font-galmuri11), monospace' },
-        title: { value: 'var(--font-galmuri11-bold), monospace' },
+        body: { value: "'Noto Sans KR', sans-serif" },
+        caption: { value: "'Noto Sans KR', sans-serif" },
+        title: { value: "'Jua', 'Noto Sans KR', sans-serif" },
+        mono: { value: "ui-monospace, 'SFMono-Regular', monospace" },
       },
       // 4px 그리드
       spacing: {
@@ -131,6 +131,7 @@ export default defineConfig({
       sprite: { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: 'var(--sprite-end) 0' } },
       // 치비 걷기: 게임 시트의 서기/걸음A/서기/걸음B와 같은 순서
       confettiFall: { '0%': { transform: 'translateY(-40%)', opacity: 0 }, '15%': { opacity: 1 }, '100%': { transform: 'translateY(160%)', opacity: 0 } },
+      partyBob: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
       rotatePhone: { '0%, 30%': { transform: 'rotate(0deg)' }, '60%, 100%': { transform: 'rotate(-90deg)' } },
       shake: {
         '0%, 100%': { transform: 'translate(0, 0)' },

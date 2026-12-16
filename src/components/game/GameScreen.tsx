@@ -7,7 +7,7 @@ import { css } from 'styled-system/css'
 import { DialogBox, PixelButton, SceneScreen } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { useMemo } from 'react'
-import { isCharId } from '@/game/characters'
+import { isPartyId } from '@/characters/look'
 import { memoryStore, useMemories } from '@/memories/local'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
@@ -23,7 +23,7 @@ export function GameScreen({ code }: { code: string }) {
   const router = useRouter()
 
   // 캐릭터를 아직 안 골랐으면 입장 화면(H-03)으로
-  const ready = !!profile && isCharId(profile.character) && profile.nickname.length > 0
+  const ready = !!profile && isPartyId(profile.character) && profile.nickname.length > 0
   useEffect(() => {
     if (hydrated && !ready) router.replace(`/r/${code}/join`)
   }, [hydrated, ready, code, router])
@@ -33,7 +33,7 @@ export function GameScreen({ code }: { code: string }) {
 }
 
 function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
-  const me = useMemo(() => ({ nickname: profile.nickname, character: profile.character }), [profile])
+  const me = useMemo(() => ({ nickname: profile.nickname, character: profile.character, look: profile.look }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
   const sealed = useMemories((s) => s.items.length)

@@ -30,12 +30,13 @@ Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세
 1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`(gitignore)에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
 2. 걸을 수 있는 땅, 장애물 발밑, 가림 물체, 스팟, 불빛 위치는 `art/ref_camp/layout.py` 에서 고쳐요.
 
-## 맵·캐릭터 그림 (필수, 저장소에 없음)
+## 4인 파티 캐릭터 (필수, 저장소에 없음)
 
-맵, 소품, 캐릭터, 이모트는 Dreamina AI로 만든 그림이에요 (AI 생성 그림). 원본과 가공본 모두 저장소 밖에서 따로 관리해요.
+캐릭터는 '4인 파티 캐릭터 시트'(남2·여2)에서 오려 쓰고, 꾸미기(머리·옷·스카프 색, 파티모자, 안경, 볼터치, 소품)는 브라우저에서 그려요.
 
-1. 원본 jpg들을 한 폴더에 모아요 (파일 이름은 `scripts/prepare_dreamina.py` 맨 위 설명 참고).
-2. `python3 scripts/prepare_dreamina.py <원본 폴더>` → `public/game/dm/`(gitignore)에 게임용 PNG가 생기고, `src/game/dmManifest.ts`(크기 정보)가 갱신돼요.
+1. 시트를 UI 시트와 같은 폴더에 `sheet_party.jpg` 이름으로 둬요.
+2. `python3 scripts/prepare_chars.py <폴더>` → `public/game/chars/`(gitignore)에 캐릭터, 색 바꿀 부위 지도, 액세서리가 생기고 `src/characters/partyData.ts`가 갱신돼요. 오릴 위치와 부위 규칙은 `art/chars/party.py`.
+3. 꾸미기 설정은 `src/characters/look.ts`, 그리기는 `src/characters/compose.ts`.
 
 ## 폴더 구조
 
@@ -58,4 +59,4 @@ supabase/           # DB 스키마
 
 ## 폰트
 
-[Galmuri](https://github.com/quiple/galmuri) by Lee Minseo, SIL Open Font License 1.1.
+[Jua](https://fonts.google.com/specimen/Jua)(제목), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR)(본문), 둘 다 SIL Open Font License 1.1. `@fontsource` 패키지로 넣어서 외부 요청이 없어요.

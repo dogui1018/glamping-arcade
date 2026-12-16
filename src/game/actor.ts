@@ -1,27 +1,26 @@
 import * as Phaser from 'phaser'
-import { DM } from './dmManifest'
 import { CHAR_H } from './constants'
 
-import { CHAR_IDS, FACINGS, type CharId, type Facing } from './characters'
+export type Facing = 'down' | 'left' | 'right' | 'up'
+const FACING_ORDER: readonly Facing[] = ['down', 'left', 'right', 'up']
 
-export type { Facing }
-const FACING_ORDER: readonly Facing[] = FACINGS
+/** 캐릭터 시트 정보 (브라우저에서 꾸미기대로 그린 시트, createGame이 등록해요) */
+export type CharMeta = { frameW: number; frameH: number; feetY: number; /** 텍스처 → 월드 배율 */ scale: number }
+const metas = new Map<string, CharMeta>()
 
-/** 그림은 게임 크기의 2배 해상도로 만들어 두고 절반으로 줄여서 그려요 */
-export const ART_SCALE = 1 / DM.map.res
-
-export function charMeta(key: string) {
-  return DM.chars[key as CharId] ?? DM.chars[CHAR_IDS[0]]
+export function setCharMeta(key: string, m: Omit<CharMeta, 'scale'> & { bodyH: number }) {
+  metas.set(key, { frameW: m.frameW, frameH: m.frameH, feetY: m.feetY, scale: CHAR_H / m.bodyH })
 }
 
-export function charUrl(key: string) {
-  return `/game/dm/char_${key}.png`
+export function charMeta(key: string): CharMeta {
+  return metas.get(key) ?? { frameW: 64, frameH: 96, feetY: 0.95, scale: 0.3 }
 }
 
-/** 캐릭터 시트: 정면, 왼쪽, 오른쪽, 뒷면 순서로 [서기, 걸음A, 걸음B] 3칸씩 */
-export function loadCharacter(scene: Phaser.Scene, key: string) {
+/** 시트(캔버스)를 텍스처로 한 번만 등록해요. 칸 순서: 정면, 왼쪽, 오른쪽, 뒤 × [서기, 걸음A, 걸음B] */
+export function addCharacterTexture(scene: Phaser.Scene, key: string, sheet: HTMLCanvasElement) {
+  if (scene.textures.exists(key)) return
   const m = charMeta(key)
-  scene.load.spritesheet(key, charUrl(key), { frameWidth: m.frameW, frameHeight: m.frameH })
+  scene.textures.addSpriteSheet(key, sheet as unknown as HTMLImageElement, { frameWidth: m.frameW, frameHeight: m.frameH })
 }
 
 export function ensureAnims(scene: Phaser.Scene, key: string) {
@@ -48,7 +47,7 @@ export const TAG_OFFSET_Y = CHAR_H + 5
 
 /** 닉네임 이름표. 카메라 확대와 상관없이 글자가 선명하게 보이도록 해상도를 올려요. */
 export function makeNameTag(scene: Phaser.Scene, name: string, zoom: number, mine: boolean) {
-  const family = getComputedStyle(document.body).getPropertyValue('--font-galmuri11').trim() || 'monospace'
+  const family = "'Noto Sans KR', sans-serif"
   return scene.add
     .text(0, 0, name, {
       fontFamily: family,

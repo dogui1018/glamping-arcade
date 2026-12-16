@@ -12,8 +12,9 @@ type RoomSession = {
   isAdmin: boolean
 }
 
-/** 입장 화면(H-03)에서 고른 내 캐릭터. 방이 바뀌어도 그대로 써요. character: 캐릭터 그림 id */
-export type Profile = { nickname: string; character: string }
+/** 입장 화면(H-03, 파티 커스터마이징)에서 고른 내 캐릭터. 방이 바뀌어도 그대로 써요.
+ *  character: 4인 파티 자리(p1~p4), look: 꾸미기 설정 (src/characters/look.ts) */
+export type Profile = { nickname: string; character: string; look?: unknown }
 
 type SessionState = {
   rooms: Record<string, RoomSession>

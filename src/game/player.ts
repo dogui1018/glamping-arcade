@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser'
 import { SPEED } from './constants'
-import { ART_SCALE, TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
 import { gameStore } from './store'
 
 /** 내 캐릭터: 조이스틱(또는 키보드)으로 움직이고, 창이 열려 있으면 멈춰요. */
@@ -16,10 +16,10 @@ export class LocalPlayer {
   constructor(private scene: Phaser.Scene, private texKey: string, name: string, x: number, y: number, zoom: number) {
     this.sprite = scene.physics.add.sprite(x, y, texKey, idleFrame('down'))
     const m = charMeta(texKey)
-    this.sprite.setOrigin(0.5, m.feetY).setScale(ART_SCALE)
+    this.sprite.setOrigin(0.5, m.feetY).setScale(m.scale)
     // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요 (크기는 텍스처 픽셀 기준)
-    const bw = 9 / ART_SCALE
-    const bh = 4 / ART_SCALE
+    const bw = 9 / m.scale
+    const bh = 4 / m.scale
     this.sprite.body.setSize(bw, bh).setOffset((m.frameW - bw) / 2, m.feetY * m.frameH - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)

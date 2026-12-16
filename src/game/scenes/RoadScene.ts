@@ -36,7 +36,7 @@ export class RoadScene extends Phaser.Scene {
     ground.setCollision([...BLOCKING])
     this.physics.world.setBounds(0, 0, width * TILE, height * TILE)
 
-    const family = getComputedStyle(document.body).getPropertyValue('--font-galmuri11').trim() || 'monospace'
+    const family = "'Noto Sans KR', sans-serif"
     const label = (x: number, y: number, text: string, color = '#F4E9D2') =>
       this.add
         .text(x, y, text, { fontFamily: family, fontSize: '11px', color, resolution: zoom * devicePixelRatio })
