@@ -3,13 +3,18 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { useSyncExternalStore } from 'react'
-import type { AvatarConfig } from '@/avatar/types'
 
 /** 방별 입장 정보. 로그인 대신 기기 토큰으로 사람을 구분해요. */
-type RoomSession = { memberId: string; nickname: string; deviceToken: string; isAdmin: boolean }
+type RoomSession = {
+  memberId: string
+  nickname: string
+  deviceToken: string
+  isAdmin: boolean
+}
 
-/** 꾸미기 화면(H-03)에서 만든 내 캐릭터. 방이 바뀌어도 그대로 써요. */
-export type Profile = { nickname: string; avatar: AvatarConfig }
+/** 입장 화면(H-03, 파티 커스터마이징)에서 고른 내 캐릭터. 방이 바뀌어도 그대로 써요.
+ *  character: 4인 파티 자리(p1~p4), look: 꾸미기 설정 (src/characters/look.ts) */
+export type Profile = { nickname: string; character: string; look?: unknown }
 
 type SessionState = {
   rooms: Record<string, RoomSession>
@@ -37,7 +42,18 @@ export const useSession = create<SessionState>()(
         }),
       toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
     }),
-    { name: 'glamping-arcade-session' },
+    {
+      name: 'glamping-arcade-session',
+      version: 1,
+      // v0은 치비 꾸미기 설정(avatar)을 저장했어요. 닉네임만 살리고 캐릭터는 다시 고르게 해요.
+      migrate: (old, version) => {
+        const s = old as Partial<SessionState> & {
+          profile?: { nickname?: string } | null
+        }
+        if (version < 1 && s.profile) s.profile = { nickname: s.profile.nickname ?? '', character: '' }
+        return s as SessionState
+      },
+    },
   ),
 )
 

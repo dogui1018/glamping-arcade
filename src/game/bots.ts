@@ -1,6 +1,5 @@
 import * as Phaser from 'phaser'
-import { TILE } from './constants'
-import { AVATAR_ORIGIN_Y, AVATAR_SCALE, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
 
 /**
  * 프로토타입용 가짜 친구. 산책로 위 지점을 오가요.
@@ -13,7 +12,7 @@ export class RemoteActor {
   private facing: Facing = 'down'
 
   constructor(private scene: Phaser.Scene, public texKey: string, name: string, x: number, y: number, zoom: number) {
-    this.sprite = scene.add.sprite(x, y, texKey, idleFrame('down')).setOrigin(0.5, AVATAR_ORIGIN_Y).setScale(AVATAR_SCALE)
+    this.sprite = scene.add.sprite(x, y, texKey, idleFrame('down')).setOrigin(0.5, charMeta(texKey).feetY).setScale(charMeta(texKey).scale)
     this.tag = makeNameTag(scene, name, zoom, false)
     this.target.set(x, y)
   }
@@ -28,25 +27,28 @@ export class RemoteActor {
     const dx = this.target.x - s.x
     const dy = this.target.y - s.y
     const dist = Math.hypot(dx, dy)
-    const step = 64 * dt
+    const step = 36 * dt
     if (dist > 1) {
-      const k = Math.min(1, step / dist)
-      s.x += dx * k
-      s.y += dy * k
-      this.facing = facingFrom(dx, dy, this.facing)
+      // 내 캐릭터처럼 상하좌우로만: 가로를 먼저 맞추고 세로로 가요 (ㄱ자)
+      const mx = Math.abs(dx) > 1 ? Math.sign(dx) * Math.min(step, Math.abs(dx)) : 0
+      const my = mx === 0 ? Math.sign(dy) * Math.min(step, Math.abs(dy)) : 0
+      s.x += mx
+      s.y += my
+      this.facing = facingFrom(mx, my, this.facing)
       s.anims.play(`${this.texKey}-walk-${this.facing}`, true)
     } else {
       s.anims.stop()
       s.setFrame(idleFrame(this.facing))
     }
     s.setDepth(s.y)
-    this.tag.setPosition(s.x, s.y - 46)
+    this.tag.setPosition(s.x, s.y - TAG_OFFSET_Y)
   }
 }
 
+/** 캠프 풀밭 위 지점 (월드 px) */
 const WAYPOINTS = [
-  [20, 12], [12, 11], [9, 9], [9, 11], [27, 11], [31, 9], [31, 11], [20, 13], [9, 15], [9, 13], [30, 13], [34, 16], [34, 13],
-].map(([x, y]) => ({ x: x * TILE + 8, y: y * TILE + 8 }))
+  [100, 126], [100, 162], [150, 166], [210, 172], [250, 150], [244, 136], [176, 138], [172, 126], [60, 126], [60, 136], [150, 166], [100, 162],
+].map(([x, y]) => ({ x, y }))
 
 /** 프로토타입 가짜 친구들. keys: [텍스처 키, 닉네임] */
 export function spawnBots(scene: Phaser.Scene, zoom: number, keys: [string, string][]) {

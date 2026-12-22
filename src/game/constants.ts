@@ -2,9 +2,12 @@
 export const TILE = 16
 export const MAP_W = 40
 export const MAP_H = 24
-export const SPEED = 64 // px/s, 초당 4칸
-export const INTERACT_RADIUS = TILE * 1.5
+/** 캠프 맵 그림 크기 (월드 px = pixelcore 아트 px) */
+export const WORLD_W = 320
+export const WORLD_H = 180
+export const SPEED = 40 // 월드 px/s
+export const INTERACT_RADIUS = 18
 export const NET_RATE_HZ = 10
 
-/** 치비 캐릭터가 맵에서 보이는 키 (타일 16px 기준 약 2.75칸) */
-export const CHAR_H = 44
+/** 캐릭터가 맵에서 보이는 키 (월드 px). 카라반 앞면이 약 1.6배 */
+export const CHAR_H = 26

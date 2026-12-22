@@ -1,7 +1,6 @@
 import * as Phaser from 'phaser'
 import { SPEED } from './constants'
-import { AVATAR_ORIGIN_Y, AVATAR_SCALE, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
-import { FEET_Y, FRAME_H, FRAME_W } from '@/avatar/compose'
+import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
 import { gameStore } from './store'
 
 /** 내 캐릭터: 조이스틱(또는 키보드)으로 움직이고, 창이 열려 있으면 멈춰요. */
@@ -10,15 +9,18 @@ export class LocalPlayer {
   tag: Phaser.GameObjects.Text
   light?: Phaser.GameObjects.Light
   private facing: Facing = 'down'
+  /** 발이 설 수 있는 곳인지 (없으면 물리 충돌만) */
+  canWalk?: (x: number, y: number) => boolean
   private keys?: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>
 
   constructor(private scene: Phaser.Scene, private texKey: string, name: string, x: number, y: number, zoom: number) {
     this.sprite = scene.physics.add.sprite(x, y, texKey, idleFrame('down'))
-    this.sprite.setOrigin(0.5, AVATAR_ORIGIN_Y).setScale(AVATAR_SCALE)
+    const m = charMeta(texKey)
+    this.sprite.setOrigin(0.5, m.feetY).setScale(m.scale)
     // 발밑만 충돌하게 해서 나무와 텐트 앞을 자연스럽게 지나가요 (크기는 텍스처 픽셀 기준)
-    const bw = 12 / AVATAR_SCALE
-    const bh = 6 / AVATAR_SCALE
-    this.sprite.body.setSize(bw, bh).setOffset((FRAME_W - bw) / 2, FEET_Y * FRAME_H - bh)
+    const bw = 9 / m.scale
+    const bh = 4 / m.scale
+    this.sprite.body.setSize(bw, bh).setOffset((m.frameW - bw) / 2, m.feetY * m.frameH - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
 
@@ -49,8 +51,21 @@ export class LocalPlayer {
     }
     const blocked = st.openSpot !== null || st.stageClear
     if (blocked) x = y = 0
+    // 대각선 없이 상하좌우로만: 더 많이 기운 축 하나만 남겨요 (세기는 유지)
+    if (Math.abs(x) >= Math.abs(y)) y = 0
+    else x = 0
 
-    this.sprite.setVelocity(x * SPEED, y * SPEED)
+    let vx = x * SPEED
+    let vy = y * SPEED
+    // 걸을 수 있는 곳 지도: 다음 걸음의 발 양끝이 막히면 그 방향으로는 멈춰요
+    if (this.canWalk && (vx || vy)) {
+      const dt = this.scene.game.loop.delta / 1000
+      const { x: px, y: py } = this.sprite
+      const ok = (fx: number, fy: number) => this.canWalk!(fx - 3, fy) && this.canWalk!(fx + 3, fy)
+      if (vx && !ok(px + vx * dt + Math.sign(vx), py)) vx = 0
+      if (vy && !ok(px, py + vy * dt + Math.sign(vy))) vy = 0
+    }
+    this.sprite.setVelocity(vx, vy)
     const moving = Math.hypot(x, y) > 0.15
     if (moving) {
       this.facing = facingFrom(x, y, this.facing)
@@ -60,7 +75,7 @@ export class LocalPlayer {
       this.sprite.setFrame(idleFrame(this.facing))
     }
     this.sprite.setDepth(this.sprite.y)
-    this.tag.setPosition(this.sprite.x, this.sprite.y - 46)
+    this.tag.setPosition(this.sprite.x, this.sprite.y - TAG_OFFSET_Y)
     this.light?.setPosition(this.sprite.x, this.sprite.y - 4)
   }
 }
@@ -68,4 +83,9 @@ export class LocalPlayer {
 /** 화면 높이에 맞는 정수배 확대 (픽셀이 뭉개지지 않게) */
 export function pixelZoom(scene: Phaser.Scene) {
   return Phaser.Math.Clamp(Math.floor(scene.scale.height / 150), 2, 4)
+}
+
+/** 맵이 화면을 빈틈없이 채우는 확대. 남는 쪽은 캐릭터를 따라 조금씩 움직여요. */
+export function coverZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
+  return Math.max(scene.scale.width / worldW, scene.scale.height / worldH)
 }

@@ -6,32 +6,40 @@ import { defineConfig, defineRecipe } from '@pandacss/dev'
  * 화면정의서: https://claude.ai/artifact/Q5hg8tYXfPLVxzzHHF2cUR
  */
 
+/** UI 시트에서 오린 9-slice 판 (public/game/ui, scripts/prepare_ui.py) */
+const frame = (img: string, slice: number, scale = 0.5) => ({
+  borderStyle: 'solid',
+  borderWidth: `${Math.round(slice * scale)}px`,
+  borderImage: `url(/game/ui/${img}.png) ${slice} fill / ${Math.round(slice * scale)}px stretch`,
+  bg: 'transparent',
+})
+
 const pixelButton = defineRecipe({
   className: 'pixel-button',
   base: {
     fontFamily: 'title',
-    fontSize: '22px',
+    fontSize: '18px',
     lineHeight: '1.3',
-    paddingInline: '6',
-    paddingBlock: '3',
-    borderWidth: 'thick',
-    borderStyle: 'solid',
-    borderColor: 'fg.default',
-    boxShadow: 'pixel',
+    paddingInline: '4',
+    paddingBlock: '1',
+    color: 'cream',
+    textShadow: '0 2px 0 #14122B, 0 -1px 0 #14122B, 1px 0 0 #14122B, -1px 0 0 #14122B',
     cursor: 'pointer',
     transitionDuration: 'tap',
     transitionTimingFunction: 'pixel',
-    transitionProperty: 'transform, box-shadow',
+    transitionProperty: 'transform, filter',
     userSelect: 'none',
-    _active: { transform: 'translate(4px, 4px)', boxShadow: 'none' },
-    _disabled: { opacity: 0.4, cursor: 'not-allowed', _active: { transform: 'none', boxShadow: 'pixel' } },
+    _active: { transform: 'translateY(2px)', filter: 'brightness(0.9)' },
+    _disabled: { opacity: 0.5, cursor: 'not-allowed', _active: { transform: 'none', filter: 'none' } },
   },
   variants: {
     variant: {
-      primary: { bg: 'accent.fire', color: 'bg.night' },
-      secondary: { bg: 'bg.panel', color: 'fg.default' },
-      ghost: { bg: 'transparent', color: 'fg.default', boxShadow: 'none', borderColor: 'transparent' },
-      danger: { bg: 'status.danger', color: 'fg.default' },
+      // 시트의 '저장' (금색 테두리) = 지금 해야 할 일
+      primary: frame('btn_gold', 20),
+      // 시트의 '확인·취소·시작' (보라)
+      secondary: frame('btn_purple', 18),
+      ghost: { bg: 'transparent', borderWidth: '0', textShadow: 'none', color: 'fg.default' },
+      danger: { ...frame('btn_purple', 18), color: '#FFB3B3' },
     },
     block: { true: { width: '100%' } },
   },
@@ -53,11 +61,10 @@ export default defineConfig({
       fontFamily: 'body',
       fontSize: '14px',
       lineHeight: '1.6',
-      WebkitFontSmoothing: 'none',
-      textRendering: 'optimizeSpeed',
+      WebkitFontSmoothing: 'antialiased',
       wordBreak: 'keep-all',
     },
-    img: { imageRendering: 'pixelated' },
+    img: { imageRendering: 'auto' },
   },
 
   theme: {
@@ -74,9 +81,10 @@ export default defineConfig({
         black: { value: '#000000' },
       },
       fonts: {
-        body: { value: 'var(--font-galmuri14), monospace' },
-        caption: { value: 'var(--font-galmuri11), monospace' },
-        title: { value: 'var(--font-galmuri11-bold), monospace' },
+        body: { value: "'Noto Sans KR', sans-serif" },
+        caption: { value: "'Noto Sans KR', sans-serif" },
+        title: { value: "'Jua', 'Noto Sans KR', sans-serif" },
+        mono: { value: "ui-monospace, 'SFMono-Regular', monospace" },
       },
       // 4px 그리드
       spacing: {
@@ -122,11 +130,8 @@ export default defineConfig({
       // PixelSprite: --sprite-end까지 배경을 밀어서 프레임을 넘겨요
       sprite: { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: 'var(--sprite-end) 0' } },
       // 치비 걷기: 게임 시트의 서기/걸음A/서기/걸음B와 같은 순서
-      chibiWalk: {
-        '0%': { transform: 'translateY(-2%) rotate(-4deg)' },
-        '25%, 75%': { transform: 'none' },
-        '50%': { transform: 'translateY(-2%) rotate(4deg)' },
-      },
+      confettiFall: { '0%': { transform: 'translateY(-40%)', opacity: 0 }, '15%': { opacity: 1 }, '100%': { transform: 'translateY(160%)', opacity: 0 } },
+      partyBob: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
       rotatePhone: { '0%, 30%': { transform: 'rotate(0deg)' }, '60%, 100%': { transform: 'rotate(-90deg)' } },
       shake: {
         '0%, 100%': { transform: 'translate(0, 0)' },

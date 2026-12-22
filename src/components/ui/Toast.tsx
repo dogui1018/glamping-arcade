@@ -2,6 +2,7 @@
 
 import { create } from 'zustand'
 import { css } from 'styled-system/css'
+import { frameStyle } from './Frame'
 
 type ToastVariant = 'success' | 'danger' | 'info'
 type ToastItem = { id: number; message: string; variant: ToastVariant }
@@ -22,9 +23,9 @@ export function toast(message: string, variant: ToastVariant = 'info') {
 }
 
 const COLOR: Record<ToastVariant, string> = {
-  success: 'var(--colors-status-success)',
-  danger: 'var(--colors-status-danger)',
-  info: 'var(--colors-status-info)',
+  success: '#FFD15C',
+  danger: '#FFB3B3',
+  info: '#F4E9D2',
 }
 
 /** 레이아웃에 한 번만 두세요. */
@@ -52,17 +53,15 @@ export function ToastViewport() {
           key={t.id}
           role="status"
           className={css({
-            bg: 'bg.panel',
-            color: 'fg.default',
-            textStyle: 'body',
-            borderWidth: 'thick',
-            borderStyle: 'solid',
-            boxShadow: 'pixel',
-            paddingInline: '4',
-            paddingBlock: '2',
+            color: 'cream',
+            fontFamily: 'title',
+            fontSize: '15px',
+            paddingInline: '3',
+            paddingBlock: '1',
             textAlign: 'center',
+            marginInline: 'auto',
           })}
-          style={{ borderColor: COLOR[t.variant] }}
+          style={{ ...frameStyle('bubble'), color: COLOR[t.variant] }}
         >
           {t.message}
         </div>
