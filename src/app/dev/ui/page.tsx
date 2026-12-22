@@ -1,5 +1,6 @@
 'use client'
 
+import { ENDING_AT } from '@/config/event'
 import { useState } from 'react'
 import { css } from 'styled-system/css'
 import {
@@ -30,7 +31,7 @@ export default function UiPreview() {
         </div>
       </PixelWindow>
 
-      <CountdownTimer target="2027-01-02T11:00:00+09:00" />
+      <CountdownTimer target={ENDING_AT} />
 
       <DialogBox speaker="도국" text="고기 다 탔다… 그래도 맛있음" />
 

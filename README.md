@@ -15,27 +15,31 @@ pnpm dev
 
 Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세요.
 
-## UI 디자인 조각 (필수, 저장소에 없음)
+## 그림 파일
+
+게임에 쓰는 그림(배경, UI 조각, 캐릭터)은 모두 직접 만든 그림이라 가공한 결과를 `public/game/` 에 함께 올려요. 원본 시트와 그림은 저장소 밖에 두고, 아래 스크립트로 다시 만들 수 있어요.
+
+## UI 디자인 조각
 
 버튼, 대화창, 말풍선, 아이콘, 아이템, 효과, 화면 목업(카라반 내부·모닥불·게임기·새해 카운트다운)은 UI 디자인 시트 4장에서 오려 써요.
 
 1. 시트 4장을 한 폴더에 `sheet_controls.jpg`, `sheet_items.jpg`, `sheet_main.png`, `sheet_countdown.jpg` 이름으로 모아요.
-2. `python3 scripts/prepare_ui.py <폴더>` → `public/game/ui/`(gitignore)와 `src/ui/uiAssets.ts`가 생겨요. 오릴 위치는 `art/ui/pieces.py`.
+2. `python3 scripts/prepare_ui.py <폴더>` → `public/game/ui/`와 `src/ui/uiAssets.ts`가 생겨요. 오릴 위치는 `art/ui/pieces.py`.
 3. 판 모양 조각(대화창, 버튼, 말풍선)은 `Frame`/`frameStyle`(9-slice)로 늘려 써요.
 
-## 캠프 배경 (필수, 저장소에 없음)
+## 캠프 배경
 
-캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에서 관리해요.
+캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에 두고 가공한 결과만 올려요.
 
-1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`(gitignore)에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
+1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
 2. 걸을 수 있는 땅, 장애물 발밑, 가림 물체, 스팟, 불빛 위치는 `art/ref_camp/layout.py` 에서 고쳐요.
 
-## 4인 파티 캐릭터 (필수, 저장소에 없음)
+## 4인 파티 캐릭터
 
 캐릭터는 '4인 파티 캐릭터 시트'(남2·여2)에서 오려 쓰고, 꾸미기(머리·옷·스카프 색, 파티모자, 안경, 볼터치, 소품)는 브라우저에서 그려요.
 
 1. 시트를 UI 시트와 같은 폴더에 `sheet_party.jpg` 이름으로 둬요.
-2. `python3 scripts/prepare_chars.py <폴더>` → `public/game/chars/`(gitignore)에 캐릭터, 색 바꿀 부위 지도, 액세서리가 생기고 `src/characters/partyData.ts`가 갱신돼요. 오릴 위치와 부위 규칙은 `art/chars/party.py`.
+2. `python3 scripts/prepare_chars.py <폴더>` → `public/game/chars/`에 캐릭터, 색 바꿀 부위 지도, 액세서리가 생기고 `src/characters/partyData.ts`가 갱신돼요. 오릴 위치와 부위 규칙은 `art/chars/party.py`.
 3. 꾸미기 설정은 `src/characters/look.ts`, 그리기는 `src/characters/compose.ts`.
 
 ## 폴더 구조

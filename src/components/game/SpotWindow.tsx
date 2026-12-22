@@ -5,9 +5,9 @@ import { css } from 'styled-system/css'
 import { ChoiceMenu, CountdownTimer, IconButton, PhotoFrame, PixelButton, PixelInput, PixelTextarea, SceneScreen, SealedCounter, frameStyle, toast } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { SPOTS } from '@/game/spots'
+import { ENDING_AT } from '@/config/event'
 import { addMemory, compressPhoto, photoUrl, useMemories } from '@/memories/local'
 
-const ENDING_AT = '2027-01-02T11:00:00+09:00'
 
 /** 스팟에서 A를 누르면 뜨는 창. 열려 있는 동안 캐릭터는 멈춰요. */
 export function SpotWindow() {

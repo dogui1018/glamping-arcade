@@ -42,7 +42,4 @@ next-env.d.ts
 
 # Panda
 styled-system
-public/game/ref/
 __pycache__/
-public/game/ui/
-public/game/chars/
