@@ -6,7 +6,8 @@ import { gameStore } from '../store'
 import { LocalPlayer, pixelZoom } from '../player'
 import { RemoteActor, spawnBots } from '../bots'
 
-export type PlayerInfo = { charIndex: number; nickname: string }
+import { ensureAvatar } from '../actor'
+import type { GameActors } from '../createGame'
 
 /** W-01 글램핑장 */
 export class CampScene extends Phaser.Scene {
@@ -24,15 +25,17 @@ export class CampScene extends Phaser.Scene {
 
   preload() {
     this.load.image('tiles', '/game/tiles.png')
-    this.load.spritesheet('characters', '/game/characters.png', { frameWidth: 16, frameHeight: 16 })
     this.load.spritesheet('campfire', '/sprites/campfire.png', { frameWidth: 16, frameHeight: 16 })
     this.load.spritesheet('gate', '/game/gate.png', { frameWidth: 32, frameHeight: 32 })
     for (const k of ['tent', 'photo', 'arcade', 'board', 'sign']) this.load.image(k, `/game/${k}.png`)
   }
 
-  create(data: PlayerInfo) {
+  create() {
     this.leaving = false
-    const info: PlayerInfo = this.registry.get('player') ?? data
+    const actors: GameActors = this.registry.get('actors')
+    for (const a of [actors.me, ...actors.bots]) ensureAvatar(this, a.key, a.image)
+    // 맵 타일과 오브젝트는 아직 픽셀 그림이라 확대해도 뭉개지지 않게 (M5 맵 아트에서 교체)
+    for (const k of ['tiles', 'campfire', 'gate', 'tent', 'photo', 'arcade', 'board', 'sign']) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)
     const zoom = pixelZoom(this)
     const lit = this.renderer.type === Phaser.WEBGL
 
@@ -86,10 +89,10 @@ export class CampScene extends Phaser.Scene {
     // 나와 친구들
     const fromGate = this.registry.get('spawn') === 'gate'
     this.registry.set('spawn', null)
-    this.player = new LocalPlayer(this, info.charIndex, info.nickname, (fromGate ? 34 : 20) * TILE, (fromGate ? 17 : 14) * TILE, zoom)
+    this.player = new LocalPlayer(this, actors.me.key, actors.me.nickname, (fromGate ? 34 : 20) * TILE, (fromGate ? 17 : 14) * TILE, zoom)
     this.physics.add.collider(this.player.sprite, ground)
     this.physics.add.collider(this.player.sprite, solids)
-    this.bots = spawnBots(this, zoom)
+    this.bots = spawnBots(this, zoom, actors.bots.map((b) => [b.key, b.nickname]))
 
     // 카메라
     const cam = this.cameras.main
