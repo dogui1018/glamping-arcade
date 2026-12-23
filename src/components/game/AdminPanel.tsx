@@ -40,8 +40,10 @@ export function AdminPanel({ code }: { code: string }) {
       if (res.data) {
         useSession.getState().setRoom(code, { ...mine, isAdmin: true })
         toast('PIN을 정했어요. 잊지 마세요!', 'success')
-      } else setError('다른 친구가 먼저 PIN을 정했어요.')
-      setPin('')
+      } else {
+        setError('다른 친구가 먼저 PIN을 정했어요.')
+        setPin('')
+      }
       syncNow()
     })
 
@@ -60,7 +62,11 @@ export function AdminPanel({ code }: { code: string }) {
   return (
     <>
       <p className={note}>
-        {status.has_admin ? 'PIN을 넣으면 엔딩을 지금 바로 열 수 있어요.' : '이 방의 관리자 PIN을 정해 주세요. 처음 정한 사람이 관리자가 되고, 나중에 바꿀 수 없어요.'}
+        {status.has_admin
+          ? mine.isAdmin
+            ? '내가 이 방의 관리자예요. 엔딩은 아직 닫혀 있어요. 지금 열려면 PIN을 넣고 아래 버튼을 눌러요.'
+            : 'PIN을 넣으면 엔딩을 지금 바로 열 수 있어요.'
+          : '이 방의 관리자 PIN을 정해 주세요. 처음 정한 사람이 관리자가 되고, 나중에 바꿀 수 없어요.'}
       </p>
       <PixelInput
         label="관리자 PIN (숫자 4~8자리)"
