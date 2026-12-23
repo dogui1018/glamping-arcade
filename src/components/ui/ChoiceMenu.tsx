@@ -6,7 +6,7 @@ import { frameStyle } from './Frame'
 
 type Props = { options: string[]; onChoose: (index: number) => void; initial?: number }
 
-/** 시트의 '예 / 아니요' 선택 메뉴. 고른 줄에 ▶ 표시가 있어요 (눌러서 고르거나, 위아래 키). */
+/** 시트의 '예 / 아니요' 선택 메뉴. 고른 줄이 금색이에요 (눌러서 고르거나, 위아래 키). */
 export function ChoiceMenu({ options, onChoose, initial = 0 }: Props) {
   const [sel, setSel] = useState(initial)
   return (
@@ -20,7 +20,7 @@ export function ChoiceMenu({ options, onChoose, initial = 0 }: Props) {
         else return
         e.preventDefault()
       }}
-      className={css({ display: 'flex', flexDirection: 'column', gap: '1', padding: '2', bg: 'rgba(20,18,43,0.85)', borderRadius: '6px', outline: 'none' })}
+      className={css({ display: 'flex', flexDirection: 'column', gap: '2', padding: '2', bg: 'rgba(20,18,43,0.7)', borderRadius: '18px', outline: 'none' })}
     >
       {options.map((o, i) => (
         <button
@@ -29,14 +29,14 @@ export function ChoiceMenu({ options, onChoose, initial = 0 }: Props) {
           type="button"
           onPointerEnter={() => setSel(i)}
           onClick={() => onChoose(i)}
-          style={frameStyle(i === sel ? 'rowSelected' : 'row', 0.45)}
+          style={frameStyle(i === sel ? 'gold' : 'purple')}
           className={css({
             minWidth: '150px',
             minHeight: '40px',
             fontFamily: 'title',
             fontSize: '16px',
             color: 'cream',
-            textShadow: '0 2px 0 #14122B',
+            textShadow: '0 1px 2px rgba(40,20,60,0.5)',
             cursor: 'pointer',
           })}
         >

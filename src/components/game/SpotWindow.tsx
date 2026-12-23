@@ -10,16 +10,14 @@ import { addMemory, compressPhoto, photoUrl, useMemories } from '@/memories/loca
 import { syncNow, useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
 
-
 /** 스팟에서 A를 누르면 뜨는 창. 열려 있는 동안 캐릭터는 멈춰요. */
 export function SpotWindow() {
   const open = useGameStore((s) => s.openSpot)
   if (!open) return null
   const close = () => gameStore.getState().pressB()
 
-  // 카라반, 모닥불, 게임기는 디자인 시트의 화면 목업을 그대로 써요
-  const scene =
-    open === 'tent' ? <CaravanScene onBack={close} /> : open === 'info' ? <CampfireScene onBack={close} /> : open === 'arcade' ? <GameScene onBack={close} /> : null
+  // 카라반, 모닥불, 게임기는 3D 캠프 사진을 배경으로 써요
+  const scene = open === 'tent' ? <CaravanScene onBack={close} /> : open === 'info' ? <PlazaScene onBack={close} /> : open === 'arcade' ? <GameScene onBack={close} /> : null
 
   return (
     <div
@@ -31,18 +29,13 @@ export function SpotWindow() {
   )
 }
 
-/** 화면 목업이 없는 스팟: 금색 테두리 창 + 뒤로가기 아이콘 */
+/** 배경 사진이 없는 스팟: 금색 테두리 창 + 뒤로가기 아이콘 */
 function FramedWindow({ id, onBack }: { id: NonNullable<ReturnType<typeof gameStore.getState>['openSpot']>; onBack: () => void }) {
   const spot = SPOTS.find((s) => s.id === id)
   const title = id === 'admin' ? '관리자' : spot!.title
   const screenId = id === 'admin' ? 'A-01' : spot!.screenId
   return (
-    <section
-      role="dialog"
-      aria-label={title}
-      style={frameStyle('dialog')}
-      className={css({ width: 'min(560px, 86vw)', maxHeight: '90dvh', overflowY: 'auto', color: 'cream' })}
-    >
+    <section role="dialog" aria-label={title} style={frameStyle('dialog')} className={css({ width: 'min(560px, 86vw)', maxHeight: '90dvh', overflowY: 'auto', color: 'cream' })}>
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingInline: '2', paddingTop: '2' })}>
         <IconButton icon="back" label="뒤로 (B)" size={34} onClick={onBack} />
         <span className={css({ fontFamily: 'title', fontSize: '17px', color: 'spark', flex: 1 })}>{title}</span>
@@ -57,17 +50,17 @@ function FramedWindow({ id, onBack }: { id: NonNullable<ReturnType<typeof gameSt
   )
 }
 
-/** S-03 내 카라반: 카라반 내부 목업 + 내가 남긴 추억 */
+/** S-03 내 카라반: 카라반 사진 + 내가 남긴 추억 */
 function CaravanScene({ onBack }: { onBack: () => void }) {
   const items = useMemories((s) => s.items)
   return (
     <SceneScreen
-      scene="scene_caravan"
+      scene="caravan"
       onBack={onBack}
-      text={items.length ? `내가 남긴 추억 ${items.length}장!\n친구들 것은 엔딩 때 열려요` : '카라반 안에는 아늑한 분위기가 가득해요!'}
+      text={items.length ? `내가 남긴 추억 ${items.length}장!\n친구들 것은 엔딩 때 열려요` : '아직 남긴 추억이 없어요. 텐트 포토존에서 사진을 남겨 보세요!'}
     >
       {items.length > 0 && (
-        <div className={css({ display: 'flex', gap: '2', overflowX: 'auto', maxWidth: '100%', padding: '2', bg: 'rgba(20,18,43,0.7)', borderRadius: '8px' })}>
+        <div className={css({ display: 'flex', gap: '2', overflowX: 'auto', maxWidth: '100%', padding: '2', bg: 'rgba(20,18,43,0.7)', borderRadius: '16px' })}>
           {items.map((m) => (
             <div key={m.id} className={css({ width: '92px', flexShrink: 0 })}>
               <PhotoFrame
@@ -84,26 +77,31 @@ function CaravanScene({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** S-01 표지판: 모닥불 목업 + 엔딩까지 남은 시간, 봉인 개수 */
-function CampfireScene({ onBack }: { onBack: () => void }) {
+/** S-01 새해 광장: 광장 사진 + 엔딩까지 남은 시간, 봉인 개수 */
+function PlazaScene({ onBack }: { onBack: () => void }) {
   const n = useSealedCount()
   const members = useRoom((s) => s.status?.members)
   return (
-    <SceneScreen scene="scene_campfire" onBack={onBack} text={'모닥불을 바라보며,\n여유로운 시간을 가져요!'}>
-      <div style={frameStyle('bubble', 0.45)} className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1', paddingInline: '3', paddingBlock: '1', bg: 'transparent', transform: 'translateY(-30%)' })}>
+    <SceneScreen scene="newyear" onBack={onBack} text={'2027년 새해 광장이에요.\n모두의 추억이 열릴 때까지 함께 기다려요!'}>
+      <div
+        style={frameStyle('bubble')}
+        className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1', paddingInline: '6', paddingBlock: '3', borderRadius: '20px !important' })}
+      >
         <CountdownTimer target={ENDING_AT} label="엔딩까지" />
         <SealedCounter count={n} />
-        <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>{members ? `함께하는 친구: ${members.map((m) => m.nickname).join(', ')}` : '친구 목록을 불러오는 중…'}</span>
+        <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>
+          {members ? `함께하는 친구: ${members.map((m) => m.nickname).join(', ')}` : '친구 목록을 불러오는 중…'}
+        </span>
       </div>
     </SceneScreen>
   )
 }
 
-/** S-04 레트로 TV: 게임기 목업 + 예/아니요 */
+/** S-04 레트로 TV: 게임 자리 사진 + 예/아니요 */
 function GameScene({ onBack }: { onBack: () => void }) {
   return (
     <SceneScreen
-      scene="scene_game"
+      scene="game"
       onBack={onBack}
       text="게임을 시작할까요?"
       aside={<ChoiceMenu options={['예', '아니요']} onChoose={(i) => (i === 0 ? toast('미니게임은 준비 중이에요!', 'info') : onBack())} />}
@@ -180,10 +178,10 @@ function PhotoBody() {
 
 function GateBody() {
   const endingOpen = useGameStore((s) => s.endingOpen)
-  if (endingOpen) return <Note>울타리가 열렸어요! 빛나는 곳으로 걸어 나가면 호숫가 추억의 길이에요.</Note>
+  if (endingOpen) return <Note>엔딩이 열렸어요! 모두의 추억 앨범은 곧 여기에서 볼 수 있어요.</Note>
   return (
     <>
-      <Note>엔딩 시각이 되면 호숫가로 가는 울타리가 열려요. 그때까지 추억은 봉인돼요.</Note>
+      <Note>엔딩 시각이 되면 이 선착장에서 모두의 추억이 열려요. 그때까지는 봉인돼 있어요.</Note>
       <CountdownTimer target={ENDING_AT} label="열리기까지" />
       <PixelButton variant="secondary" onClick={() => gameStore.getState().openEnding()}>
         (프로토타입) 지금 열어보기

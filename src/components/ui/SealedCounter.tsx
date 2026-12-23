@@ -9,13 +9,13 @@ export function SealedCounter({ count }: { count: number }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: '2',
-        paddingInline: '2',
+        paddingInline: '3',
+        minHeight: '32px',
       })}
-      style={frameStyle('bubble', 0.4)}
+      style={frameStyle('bubble')}
       aria-label={`봉인된 추억 ${count}장`}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/game/ui/item_gift_small.png" alt="" aria-hidden className={css({ width: '18px', height: '18px', objectFit: 'contain' })} />
+      <span aria-hidden>🎁</span>
       <span className={css({ textStyle: 'body', color: 'accent.spark' })}>{count}장 봉인됨</span>
     </div>
   )

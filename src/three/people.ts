@@ -1,22 +1,46 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { CAPPED, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
-export const PEOPLE = { mina: 'Protagonist_A', jun: 'Protagonist_B', hiker: 'Hiker', driver: 'Driver', elfa: 'Helper_A', elfb: 'Helper_B', witch: 'Witch' } as const
-export type PersonId = keyof typeof PEOPLE
-
-export type Outfit3D = {
-  head: PersonId
-  hat: 'none' | 'hiker' | 'elfa' | 'witch'
-  top: PersonId
-  bottom: PersonId
-  glasses: 'none' | 'mina' | 'driver' | 'witch'
-  bag: 'none' | 'mina' | 'jun' | 'hiker'
+export const PEOPLE = {
+  mina: 'Protagonist_A',
+  jun: 'Protagonist_B',
+  hiker: 'Hiker',
+  driver: 'Driver',
+  elfa: 'Helper_A',
+  elfb: 'Helper_B',
+  witch: 'Witch',
+} as const satisfies Record<PersonId, string>
+/** 색상표 텍스처에서 피부 칸(왼쪽 위 1/8 × 1/4)만 빼고 색상을 돌린 재질 */
+const tinted = new Map<string, THREE.Material>()
+function withHue(src: THREE.Material, hue: number) {
+  if (!hue) return src
+  const key = `${src.uuid}_${hue}`
+  let m = tinted.get(key)
+  if (!m) {
+    m = src.clone()
+    const a = (hue * Math.PI) / 180
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.hueShift = { value: a }
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float hueShift;').replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+          if (!(vMapUv.x < .125 && vMapUv.y < .25)) {
+            vec3 k = vec3(.57735); vec3 q = diffuseColor.rgb; float cs = cos(hueShift);
+            float before = dot(q, vec3(.3,.59,.11));
+            q = q*cs + cross(k,q)*sin(hueShift) + k*dot(k,q)*(1.-cs);
+            q = max(q, 0.); q *= clamp(before/max(dot(q, vec3(.3,.59,.11)), .02), .5, 1.7);
+            diffuseColor.rgb = min(q, 1.);
+          }`,
+      )
+    }
+    m.customProgramCacheKey = () => 'hue'
+    tinted.set(key, m)
+  }
+  return m
 }
-
-/** 캡 모자가 머리에 붙어 있어서 다른 모자를 못 쓰는 머리 */
-export const CAPPED: PersonId[] = ['mina', 'jun']
 
 const loader = new GLTFLoader()
 const cache = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>()
@@ -51,7 +75,7 @@ export class Person {
     this.mixer = new THREE.AnimationMixer(rig)
   }
 
-  static async create(look: Outfit3D) {
+  static async create(look: Look) {
     const [base, clips] = await Promise.all([loadGlb('chars/driver'), loadClips()])
     const rig = clone(base.scene)
     const p = new Person(rig, clips)
@@ -61,15 +85,15 @@ export class Person {
   }
 
   /** 옷 갈아입기: 같은 이름의 뼈에 다른 캐릭터의 조각을 붙여요 */
-  async dress(look: Outfit3D) {
-    const want: [PersonId, string[]][] = [
-      [look.head, ['Head']],
-      [look.top, ['Body', 'ArmLeft', 'ArmRight']],
-      [look.bottom, ['LegLeft', 'LegRight']],
+  async dress(look: Look) {
+    const want: [PersonId, string[], number][] = [
+      [look.head, ['Head'], look.headHue],
+      [look.top, ['Body', 'ArmLeft', 'ArmRight'], look.topHue],
+      [look.bottom, ['LegLeft', 'LegRight'], look.bottomHue],
     ]
-    if (look.hat !== 'none' && !CAPPED.includes(look.head)) want.push([look.hat, ['Hat']])
-    if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses']])
-    if (look.bag !== 'none') want.push([look.bag, ['Backpack']])
+    if (look.hat !== 'none' && !CAPPED.includes(look.head)) want.push([look.hat, ['Hat'], look.hatHue])
+    if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], 0])
+    if (look.bag !== 'none') want.push([look.bag, ['Backpack'], look.bagHue])
     const turn = ++this.turn
     const sources = await Promise.all(want.map(([id]) => loadGlb(`chars/${id}`)))
     if (turn !== this.turn) return // 그사이 또 갈아입었으면 마지막 것만 입혀요
@@ -81,7 +105,7 @@ export class Person {
       if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone)
     })
     old.forEach((o) => o.removeFromParent())
-    want.forEach(([id, parts], i) => {
+    want.forEach(([id, parts, hue], i) => {
       sources[i].scene.traverse((o) => {
         const src = o as THREE.SkinnedMesh
         if (!src.isMesh) return
@@ -96,7 +120,7 @@ export class Person {
           bones.get(bone?.name ?? 'head')?.add(m)
           return
         }
-        const m = new THREE.SkinnedMesh(src.geometry, src.material)
+        const m = new THREE.SkinnedMesh(src.geometry, withHue(src.material as THREE.Material, hue))
         m.name = src.name
         m.castShadow = true
         m.receiveShadow = true

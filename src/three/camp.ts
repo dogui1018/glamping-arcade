@@ -6,16 +6,6 @@ import { loadGlb } from './people'
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
 
 export type Blocker = { x: number; z: number; r: number }
-export type Spot3D = { id: 'info' | 'photo' | 'tent' | 'arcade' | 'gate'; x: number; z: number; label: string; prompt: string }
-
-export const SPOTS3D: Spot3D[] = [
-  { id: 'photo', x: -8.2, z: -1.6, label: '텐트 포토존', prompt: '사진 남기기' },
-  { id: 'tent', x: 1.2, z: -6.1, label: '내 카라반', prompt: '내 추억 보기' },
-  { id: 'arcade', x: 8, z: -2.6, label: '레트로 TV', prompt: '미니게임' },
-  { id: 'info', x: 0, z: 12.6, label: '2027 새해 광장', prompt: '카운트다운 보기' },
-  { id: 'gate', x: 23.4, z: 6, label: '호숫가 선착장', prompt: '선착장 살펴보기' },
-]
-
 const PIER = { x0: 14.2, x1: 25, z0: 4.8, z1: 7.2 }
 const LAKE = { x: 25, z: 5, rx: 11, rz: 14 }
 const inLake = (x: number, z: number, pad = 0) => ((x - LAKE.x) / (LAKE.rx + pad)) ** 2 + ((z - LAKE.z) / (LAKE.rz + pad)) ** 2 < 1
@@ -515,7 +505,7 @@ function screen(scene: THREE.Scene, ticks: ((t: number, dt: number) => void)[]) 
   tex.colorSpace = THREE.SRGBColorSpace
   tex.magFilter = THREE.NearestFilter
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.13), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }))
-  m.position.set(8, 1.36, -5.5)
+  m.position.set(8, 1.38, -5.4)
   scene.add(m)
   const l = new THREE.PointLight('#6fa8ff', 12, 6, 1.6)
   l.position.set(8, 1.6, -4.4)
@@ -685,7 +675,7 @@ function fireworks(scene: THREE.Scene, map: THREE.Texture) {
   const shows = [0, 1, 2].map((i) => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3))
-    const mat = new THREE.PointsMaterial({ map, size: 2.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i] })
+    const mat = new THREE.PointsMaterial({ map, size: 2.8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i] })
     const pts = new THREE.Points(geo, mat)
     pts.frustumCulled = false
     scene.add(pts)
@@ -695,7 +685,7 @@ function fireworks(scene: THREE.Scene, map: THREE.Texture) {
       const s = Math.sqrt(1 - y * y)
       return new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s)
     })
-    return { geo, mat, dirs, start: i * 1.7, at: new THREE.Vector3(), life: 3.2, turn: i }
+    return { geo, mat, dirs, start: -9, at: new THREE.Vector3(), life: 3.2, turn: i }
   })
   return (t: number) => {
     for (const s of shows) {

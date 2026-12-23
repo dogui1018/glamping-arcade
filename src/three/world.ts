@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { gameStore } from '@/game/store'
-import { SPOTS3D, buildCamp } from './camp'
-import { Person, type ClipName, type Outfit3D } from './people'
+import { SPOTS } from '@/game/spots'
+import type { Look } from '@/characters/look'
+import { buildCamp } from './camp'
+import { Person, type ClipName } from './people'
 
 const SPEED = 5.2
 const REACH = 1.9
@@ -33,15 +35,22 @@ function label(text: string, opts: { bg: string; fg: string; size?: number }) {
   return s
 }
 
-const FRIENDS: { name: string; x: number; z: number; rot: number; clip: ClipName; look: Outfit3D }[] = [
-  { name: '하은', x: -2.9, z: 2.2, rot: 2.2, clip: 'Sit_Floor_Idle', look: { head: 'elfa', hat: 'elfa', top: 'elfa', bottom: 'elfa', glasses: 'none', bag: 'none' } },
-  { name: '서준', x: 2.1, z: 3.6, rot: 3.6, clip: 'Waving', look: { head: 'driver', hat: 'none', top: 'driver', bottom: 'driver', glasses: 'none', bag: 'none' } },
-  { name: '지우', x: 6.7, z: -2.9, rot: 2.9, clip: 'Cheering', look: { head: 'witch', hat: 'none', top: 'jun', bottom: 'mina', glasses: 'witch', bag: 'none' } },
+/** 서버에 입장한 친구들이 쉬는 자리. 실시간 위치를 받기 전까지 여기에 있어요 */
+const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
+  { x: -2.9, z: 2.2, rot: 2.2, clip: 'Sit_Floor_Idle' },
+  { x: 2.1, z: 3.6, rot: 3.6, clip: 'Waving' },
+  { x: 6.7, z: -2.9, rot: 2.9, clip: 'Cheering' },
+  { x: -3.9, z: -0.6, rot: 1.5, clip: 'Idle_B' },
+  { x: -1.8, z: 10.6, rot: 0.6, clip: 'Waving' },
+  { x: 17, z: 6, rot: 0.4, clip: 'Idle_A' },
+  { x: 3.8, z: -5.6, rot: 0.3, clip: 'Idle_B' },
 ]
+export type Friend = { id: string; nickname: string; look: Look }
 
-export type World = { dispose: () => void; dress: (l: Outfit3D) => Promise<void>; emote: (c: 'Waving' | 'Cheering' | 'Sit_Floor_Idle') => void }
+export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle'
+export type World = { dispose: () => void; emote: (c: Emote) => void; setFriends: (list: Friend[]) => void }
 
-export async function createWorld(el: HTMLElement, name: string, look: Outfit3D): Promise<World> {
+export async function createWorld(el: HTMLElement, name: string, look: Look): Promise<World> {
   const coarse = matchMedia('(pointer: coarse)').matches
   const quality = coarse ? 'low' : 'high'
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -64,7 +73,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
 
   await document.fonts.load("700 44px 'Noto Sans KR'").catch(() => {})
   await document.fonts.load("104px 'Jua'").catch(() => {})
-  const [camp, me, ...friends] = await Promise.all([buildCamp(scene, quality), Person.create(look), ...FRIENDS.map((f) => Person.create(f.look))])
+  const [camp, me] = await Promise.all([buildCamp(scene, quality), Person.create(look)])
 
   scene.add(me.root)
   me.root.position.set(0.6, 0, 5.4)
@@ -73,18 +82,44 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: '#ffc55c', transparent: true, opacity: 0.9, depthWrite: false }))
   halo.rotation.x = -Math.PI / 2
   scene.add(halo)
-  friends.forEach((p, i) => {
-    const f = FRIENDS[i]
-    p.root.position.set(f.x, f.clip === 'Sit_Floor_Idle' ? 0.08 : 0, f.z)
-    p.root.rotation.y = f.rot
-    p.play(f.clip)
-    const tag = label(f.name, { bg: 'rgba(28,24,58,0.85)', fg: '#fff3dc', size: 0.44 })
-    tag.position.set(f.x, f.clip === 'Sit_Floor_Idle' ? 2.15 : 2.95, f.z)
-    scene.add(p.root, tag)
-  })
+
+  // 친구들: 서버 멤버 목록이 바뀌면 들어오고 나가요
+  const friends = new Map<string, { key: string; person?: Person; tag?: THREE.Sprite; gone?: boolean }>()
+  const setFriends = (list: Friend[]) => {
+    const seats = list.slice(0, SEATS.length)
+    for (const [id, f] of friends) {
+      if (seats.some((m, i) => m.id === id && f.key === JSON.stringify([m, i]))) continue
+      f.gone = true
+      if (f.person) scene.remove(f.person.root)
+      if (f.tag) scene.remove(f.tag)
+      friends.delete(id)
+    }
+    seats.forEach((m, i) => {
+      if (friends.has(m.id)) return
+      const entry: { key: string; person?: Person; tag?: THREE.Sprite; gone?: boolean } = { key: JSON.stringify([m, i]) }
+      friends.set(m.id, entry)
+      Person.create(m.look)
+        .then((p) => {
+          if (entry.gone || dead) return
+          const s = SEATS[i]
+          const sit = s.clip === 'Sit_Floor_Idle'
+          p.root.position.set(s.x, camp.heightAt(s.x, s.z) + (sit ? 0.08 : 0), s.z)
+          p.root.rotation.y = s.rot
+          p.play(s.clip)
+          entry.person = p
+          entry.tag = label(m.nickname, { bg: 'rgba(28,24,58,0.85)', fg: '#fff3dc', size: 0.44 })
+          entry.tag.position.set(s.x, p.root.position.y + (sit ? 2.1 : 2.95), s.z)
+          scene.add(p.root, entry.tag)
+        })
+        .catch((e) => {
+          console.warn('친구 캐릭터를 못 불러왔어요', e)
+          friends.delete(m.id)
+        })
+    })
+  }
 
   // 스팟: 바닥 원이 실제 반응 범위예요
-  const marks = SPOTS3D.map((s) => {
+  const marks = SPOTS.map((s) => {
     const y = camp.heightAt(s.x, s.z) + 0.05
     const disc = new THREE.Mesh(new THREE.CircleGeometry(REACH, 48), new THREE.MeshBasicMaterial({ color: '#cbb8ff', transparent: true, opacity: 0.16, depthWrite: false }))
     const ring = new THREE.Mesh(
@@ -94,7 +129,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
     disc.rotation.x = ring.rotation.x = -Math.PI / 2
     disc.position.set(s.x, y, s.z)
     ring.position.set(s.x, y + 0.01, s.z)
-    const far = label(s.label, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.56 })
+    const far = label(s.title, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.56 })
     const near = label(`${coarse ? 'A' : 'Space'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.62 })
     far.position.set(s.x, 3.7, s.z)
     near.position.set(s.x, 3.9, s.z)
@@ -122,6 +157,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
 
+  let dead = false
   let emoting = false
   let view = 0
   let heading = Math.PI
@@ -132,9 +168,22 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
   let t = 0
   const pos = me.root.position
 
+  // 느린 폰이면 스스로 해상도와 그림자를 낮춰요
+  let slow = 0
+  let level = 0
+  const ease = (ms: number) => {
+    slow = slow * 0.97 + ms * 0.03
+    if (slow < 30 || level > 2 || t < 4) return
+    level++
+    slow = 0
+    if (level === 3) camp.sun.castShadow = false
+    else renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), level === 1 ? 1.25 : 1))
+  }
+
   const frame = () => {
     const now = performance.now()
     const dt = Math.min(0.05, (now - last) / 1000)
+    if (now - last < 400) ease(now - last)
     last = now
     tick(dt)
     renderer.render(scene, camera)
@@ -167,7 +216,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
     pos.y += (camp.heightAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12)
 
     me.update(dt)
-    friends.forEach((f) => f.update(dt))
+    friends.forEach((f) => f.person?.update(dt))
     camp.ticks.forEach((f) => f(t, dt))
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
     halo.position.set(pos.x, pos.y + 0.06, pos.z)
@@ -200,15 +249,16 @@ export async function createWorld(el: HTMLElement, name: string, look: Outfit3D)
     camp.sun.target.position.set(look3.x, 0, look3.z)
   }
   renderer.setAnimationLoop(frame)
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __w: { me, scene, camera, renderer, frame, tick, pos } })
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __w: { me, scene, camera, renderer, frame, tick, pos }, __store: gameStore })
 
   return {
-    dress: (l) => me.dress(l),
+    setFriends,
     emote: (c) => {
       emoting = true
       me.play(c)
     },
     dispose: () => {
+      dead = true
       renderer.setAnimationLoop(null)
       size.disconnect()
       window.removeEventListener('keydown', down)

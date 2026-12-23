@@ -11,7 +11,7 @@ const round = css({
   fontFamily: 'title',
   fontSize: '22px',
   color: 'cream',
-  textShadow: '0 2px 0 #14122B',
+  textShadow: '0 1px 2px rgba(40,20,60,0.6)',
   touchAction: 'none',
   userSelect: 'none',
   cursor: 'pointer',
@@ -56,13 +56,14 @@ export function ActionButtons() {
         {hot && (
           <div
             role="status"
-            style={frameStyle('bubble', 0.45)}
+            style={frameStyle('bubble')}
             className={css({
               alignSelf: 'center',
               color: 'spark',
               fontFamily: 'title',
               fontSize: '14px',
-              paddingInline: '2',
+              paddingInline: '4',
+              paddingBlock: '6px',
               whiteSpace: 'nowrap',
             })}
           >
@@ -70,14 +71,14 @@ export function ActionButtons() {
             <span className={css({ display: 'none', '@media (hover: hover) and (pointer: fine)': { display: 'inline' } })}>Space</span>: {spot.prompt}
           </div>
         )}
-        <button type="button" aria-label="B 닫기" className={round} style={frameStyle('purple', 0.6)} onPointerDown={() => gameStore.getState().pressB()}>
+        <button type="button" aria-label="B 닫기" className={round} style={frameStyle('purple')} onPointerDown={() => gameStore.getState().pressB()}>
           B
         </button>
         <button
           type="button"
           aria-label="A 상호작용"
           className={cx(round, css({ marginBottom: '6' }))}
-          style={frameStyle(hot ? 'gold' : 'purple', 0.6)}
+          style={frameStyle(hot ? 'gold' : 'purple')}
           onPointerDown={() => gameStore.getState().pressA()}
         >
           A

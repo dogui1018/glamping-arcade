@@ -6,15 +6,14 @@ import { css } from 'styled-system/css'
 import { IconButton, toast } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
-  COLORS,
-  EFFECT_OPTIONS,
-  FACE_OPTIONS,
-  HAIR_STYLES,
-  HAT_OPTIONS,
-  OUTFIT_STYLES,
+  BAGS,
+  BOTTOMS,
+  CAPPED,
+  GLASSES,
+  HATS,
+  HEADS,
   PARTY_IDS,
-  PROP_OPTIONS,
-  TINTABLE_HATS,
+  TOPS,
   defaultLook,
   isPartyId,
   normalizeLook,
@@ -23,13 +22,14 @@ import {
   type Look,
   type PartyId,
 } from '@/characters/look'
-import type { Facing } from '@/characters/compose'
+import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
-import { LookCanvas } from './LookCanvas'
+import { PartyStage } from './PartyStage'
+import { Portrait } from './Portrait'
 
 /**
  * H-03 파티 커스터마이징 (Stitch '4인 파티 커스터마이징' 시안을 가로 화면에 맞춘 것).
- * 왼쪽에는 고른 캐릭터(나)가 크게 서서 걷고, 오른쪽에서 머리·얼굴·옷·모자·소품을 꾸며요.
+ * 왼쪽 무대에 내 3D 캐릭터가 서 있고, 오른쪽에서 머리·모자·옷·가방과 색을 바꿔요.
  */
 export function PartyScreen({ code }: { code: string }) {
   const hydrated = useSessionHydrated()
@@ -55,16 +55,14 @@ const C = {
   muted: '#CBC4D2',
 }
 
-type Tab = 'hair' | 'face' | 'outfit' | 'hat' | 'props'
+type Tab = 'head' | 'hat' | 'top' | 'bottom' | 'bag'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'hair', label: '머리' },
-  { id: 'face', label: '얼굴' },
-  { id: 'outfit', label: '옷' },
-  { id: 'hat', label: '모자' },
-  { id: 'props', label: '소품' },
+  { id: 'head', label: '머리' },
+  { id: 'hat', label: '모자·안경' },
+  { id: 'top', label: '상의' },
+  { id: 'bottom', label: '하의' },
+  { id: 'bag', label: '가방' },
 ]
-/** 돌려 보기 순서 */
-const TURN: Facing[] = ['down', 'right', 'up', 'left']
 
 function PartyEditor({ code }: { code: string }) {
   const router = useRouter()
@@ -77,9 +75,7 @@ function PartyEditor({ code }: { code: string }) {
     return all
   })
   const [nickname, setNickname] = useState(saved?.nickname ?? '')
-  const [tab, setTab] = useState<Tab>('hair')
-  const [turn, setTurn] = useState(0)
-  const [walking, setWalking] = useState(true)
+  const [tab, setTab] = useState<Tab>('head')
   const look = looks[active]
   const info = partyInfo(active)
   const myName = nickname.trim() || info.name
@@ -131,62 +127,19 @@ function PartyEditor({ code }: { code: string }) {
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
           <div
             className={css({ position: 'relative', flex: 1, minHeight: 0, borderRadius: '16px', overflow: 'hidden' })}
-            style={{ border: `2px solid ${C.accent}`, background: '#0E082A' }}
+            style={{ border: `2px solid ${C.accent}`, background: 'radial-gradient(ellipse 75% 60% at 50% 60%, #6C5CA8, #2B2458 70%, #191440)' }}
           >
-            <div
-              aria-hidden
-              className={css({ position: 'absolute', inset: 0, backgroundSize: '330%', backgroundPosition: '49% 74%', opacity: 0.75 })}
-              style={{ backgroundImage: 'url(/game/ref/camp_bg.jpg)' }}
-            />
-            <div
-              aria-hidden
-              className={css({ position: 'absolute', inset: 0 })}
-              style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 62%, rgba(255,196,130,0.5), rgba(14,8,42,0.45))' }}
-            />
-            {/* 발밑 무대 */}
-            <div
-              aria-hidden
-              className={css({ position: 'absolute', left: '50%', bottom: '4%', width: '46%', height: '13%', transform: 'translateX(-50%)', borderRadius: '50%' })}
-              style={{ background: 'rgba(255,184,107,0.28)', border: `2px solid ${C.accent}` }}
-            />
-            <div className={css({ position: 'absolute', insetInline: 0, top: '1%', bottom: '8%', display: 'flex', justifyContent: 'center' })}>
-              <LookCanvas look={look} facing={TURN[turn]} walking={walking} label={`내 캐릭터 ${myName}`} />
-            </div>
-            {look.effect !== 'none' && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/game/ui/fx_${look.effect}.png`}
-                alt=""
-                className={css({
-                  position: 'absolute',
-                  left: '50%',
-                  top: '18%',
-                  height: '58%',
-                  width: 'auto',
-                  transform: 'translateX(-50%)',
-                  pointerEvents: 'none',
-                  animation: 'partyBob 1.4s ease-in-out infinite',
-                })}
-              />
-            )}
-            <div className={css({ position: 'absolute', top: '2', left: '2', display: 'flex', alignItems: 'center', gap: '1' })}>
+            <PartyStage look={look} name={myName} />
+            <div className={css({ position: 'absolute', top: '2', left: '2', display: 'flex', alignItems: 'center', gap: '1', pointerEvents: 'none' })}>
               <span className={css({ fontFamily: 'title', fontSize: '15px', paddingInline: '2', borderRadius: '8px' })} style={{ background: C.accent, color: C.onAccent }}>
                 나
               </span>
               <span className={css({ fontWeight: 700, fontSize: '15px', textShadow: '0 1px 3px #000' })}>{myName}</span>
             </div>
-            <div className={css({ position: 'absolute', top: '2', right: '2', display: 'flex', flexDirection: 'column', gap: '1' })}>
-              <button type="button" onClick={() => setTurn((t) => (t + 1) % 4)} className={smallBtn} style={{ background: C.box, border: `1px solid ${C.outline}`, color: C.text }}>
-                ↻ 돌리기
-              </button>
-              <button type="button" onClick={() => setWalking((w) => !w)} className={smallBtn} style={{ background: C.box, border: `1px solid ${C.outline}`, color: C.text }}>
-                {walking ? '멈추기' : '걷기'}
-              </button>
-            </div>
           </div>
 
           {/* 자리 고르기 */}
-          <div role="radiogroup" aria-label="캐릭터 고르기" className={css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5' })}>
+          <div role="radiogroup" aria-label="캐릭터 고르기" className={css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' })}>
             {PARTY_IDS.map((id) => {
               const on = id === active
               return (
@@ -200,7 +153,7 @@ function PartyEditor({ code }: { code: string }) {
                   className={css({ position: 'relative', height: '58px', borderRadius: '12px', overflow: 'hidden', cursor: 'pointer', display: 'flex', justifyContent: 'center' })}
                   style={on ? { background: '#7A6FA8', border: `2px solid ${C.accent}` } : { background: '#4A4272', border: `2px solid ${C.outline}`, opacity: 0.85 }}
                 >
-                  <LookCanvas look={looks[id]} crop="head" className={css({ height: '46px' })} />
+                  <Portrait look={looks[id]} crop="head" className={css({ height: '46px', width: '46px' })} />
                   <span
                     className={css({ position: 'absolute', insetInline: 0, bottom: 0, fontSize: '11px', fontWeight: 700, lineHeight: '15px' })}
                     style={on ? { background: C.accent, color: C.onAccent } : { background: 'rgba(19,14,48,0.8)' }}
@@ -252,7 +205,7 @@ function PartyEditor({ code }: { code: string }) {
                 type="button"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={css({ paddingBlock: '1.5', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', transition: 'background 120ms ease-out' })}
+                className={css({ paddingBlock: '6px', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', transition: 'background 120ms ease-out' })}
                 style={tab === t.id ? { background: C.accent, color: C.onAccent } : { color: C.muted }}
               >
                 {t.label}
@@ -265,95 +218,51 @@ function PartyEditor({ code }: { code: string }) {
             className={css({ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: '16px', padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })}
             style={{ background: C.box, border: `2px solid ${C.outline}` }}
           >
-            {tab === 'hair' && (
+            {tab === 'head' && (
               <>
-                <Field label="머리 모양">
-                  <Picks
-                    options={HAIR_STYLES}
-                    value={look.hairStyle}
-                    onPick={(hairStyle) => update({ hairStyle })}
-                    look={(v) => ({ ...look, hairStyle: v })}
-                    crop="head"
-                    cols={6}
-                  />
-                </Field>
-                <Field label="머리 색">
-                  <Swatches colors={COLORS.hair} value={look.hairColor} onPick={(hairColor) => update({ hairColor })} />
-                </Field>
-              </>
-            )}
-            {tab === 'face' && (
-              <>
-                <Field label="표정">
-                  <Picks options={FACE_OPTIONS} value={look.face} onPick={(face) => update({ face })} look={(v) => ({ ...look, face: v })} crop="head" cols={6} />
-                </Field>
-                <Field label="피부 톤">
-                  <Swatches colors={COLORS.skin} value={look.skinColor} onPick={(skinColor) => update({ skinColor })} />
-                </Field>
-                <Field label="얼굴 장식">
-                  <div className={css({ display: 'flex', gap: '2', flexWrap: 'wrap' })}>
-                    <Chip on={look.glasses} onClick={() => update({ glasses: !look.glasses })}>
-                      안경
-                    </Chip>
-                    <Chip on={look.blush} onClick={() => update({ blush: !look.blush })}>
-                      볼터치
-                    </Chip>
-                  </div>
-                </Field>
-              </>
-            )}
-            {tab === 'outfit' && (
-              <>
-                <Field label="옷 종류">
-                  <Picks
-                    options={OUTFIT_STYLES}
-                    value={look.outfitStyle}
-                    onPick={(outfitStyle) => update({ outfitStyle })}
-                    look={(v) => ({ ...look, outfitStyle: v })}
-                    crop="body"
-                    cols={6}
-                  />
-                </Field>
-                <Field label="옷 색">
-                  <Swatches colors={COLORS.outfit} value={look.outfitColor} onPick={(outfitColor) => update({ outfitColor })} />
-                </Field>
-                <Field label="목도리">
-                  <Swatches colors={COLORS.scarf} value={look.scarfColor} onPick={(scarfColor) => update({ scarfColor })} />
-                </Field>
-                <Field label="바지 색">
-                  <Swatches colors={COLORS.pants} value={look.pantsColor} onPick={(pantsColor) => update({ pantsColor })} />
-                </Field>
-                <Field label="신발 색">
-                  <Swatches colors={COLORS.shoes} value={look.shoesColor} onPick={(shoesColor) => update({ shoesColor })} />
-                </Field>
+                <Picks label="머리 모양" options={HEADS} value={look.head} onPick={(head) => update({ head })} look={(v) => ({ ...look, head: v })} crop="head" cols={4} />
+                <Hue label="머리 색" value={look.headHue} onChange={(headHue) => update({ headHue })} />
               </>
             )}
             {tab === 'hat' && (
               <>
-                <Field label="모자와 머리 장식">
-                  <Picks options={HAT_OPTIONS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="hat" cols={5} />
-                </Field>
-                {TINTABLE_HATS.includes(look.hat) && (
-                  <Field label="모자 색">
-                    <Swatches colors={COLORS.hat} value={look.hatColor} onPick={(hatColor) => update({ hatColor })} />
+                {CAPPED.includes(look.head) ? (
+                  <Field label="모자">
+                    <p className={css({ fontSize: '13px' })}>지금 머리는 캡을 쓰고 있어요. 다른 모자를 쓰려면 머리 모양을 바꿔 주세요.</p>
                   </Field>
+                ) : (
+                  <>
+                    <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} />
+                    {look.hat !== 'none' && <Hue label="모자 색" value={look.hatHue} onChange={(hatHue) => update({ hatHue })} />}
+                  </>
                 )}
+                <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
               </>
             )}
-            {tab === 'props' && (
+            {tab === 'top' && (
               <>
-                <Field label="손에 든 소품">
-                  <Picks options={PROP_OPTIONS} value={look.prop} onPick={(prop) => update({ prop })} look={(v) => ({ ...look, prop: v })} crop="hand" cols={4} />
-                </Field>
-                <Field label="나를 감싸는 효과">
-                  <Picks
-                    options={EFFECT_OPTIONS}
-                    value={look.effect}
-                    onPick={(effect) => update({ effect })}
-                    img={(id) => (id === 'none' ? undefined : `/game/ui/fx_${id}.png`)}
-                    cols={5}
-                  />
-                </Field>
+                <Picks label="상의" options={TOPS} value={look.top} onPick={(top) => update({ top })} look={(v) => ({ ...look, top: v, bag: 'none' })} crop="top" cols={3} />
+                <Hue label="상의 색" value={look.topHue} onChange={(topHue) => update({ topHue })} />
+              </>
+            )}
+            {tab === 'bottom' && (
+              <>
+                <Picks
+                  label="하의와 신발"
+                  options={BOTTOMS}
+                  value={look.bottom}
+                  onPick={(bottom) => update({ bottom })}
+                  look={(v) => ({ ...look, bottom: v })}
+                  crop="bottom"
+                  cols={3}
+                />
+                <Hue label="하의와 신발 색" value={look.bottomHue} onChange={(bottomHue) => update({ bottomHue })} />
+              </>
+            )}
+            {tab === 'bag' && (
+              <>
+                <Picks label="가방" options={BAGS} value={look.bag} onPick={(bag) => update({ bag })} look={(v) => ({ ...look, bag: v })} crop="back" cols={4} />
+                {look.bag !== 'none' && <Hue label="가방 색" value={look.bagHue} onChange={(bagHue) => update({ bagHue })} />}
               </>
             )}
           </div>
@@ -382,7 +291,7 @@ function PartyEditor({ code }: { code: string }) {
   )
 }
 
-const pill = css({ paddingInline: '2', paddingBlock: '0.5', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' })
+const pill = css({ paddingInline: '2', paddingBlock: '2px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' })
 const smallBtn = css({ paddingInline: '3', paddingBlock: '1', borderRadius: '10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', flexShrink: 0 })
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -396,97 +305,53 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function Swatches({ colors, value, onPick }: { colors: readonly { id: string; name: string; hex: string }[]; value: string; onPick: (hex: string) => void }) {
-  return (
-    <div className={css({ display: 'flex', gap: '2', flexWrap: 'wrap' })}>
-      {colors.map((c) => {
-        const on = c.hex === value
-        return (
-          <button
-            key={c.id}
-            type="button"
-            title={c.name}
-            aria-label={c.name}
-            aria-pressed={on}
-            onClick={() => onPick(c.hex)}
-            className={css({
-              width: 'clamp(36px, 6dvh, 52px)',
-              height: 'clamp(36px, 6dvh, 52px)',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '16px',
-              transition: 'transform 120ms ease-out',
-            })}
-            style={{
-              background: c.hex.startsWith('#') ? c.hex : C.box,
-              border: `2px solid ${on ? C.accent : C.outline}`,
-              transform: on ? 'scale(1.1)' : undefined,
-              color: C.muted,
-            }}
-          >
-            {c.hex === 'none' ? '⊘' : c.hex === 'base' ? <span className={css({ fontSize: '11px', fontWeight: 700 })}>기본</span> : ''}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 /** 고르는 칸의 그림. PC처럼 세로가 넉넉하면 커져요 */
-const thumb = css({ height: 'clamp(44px, 11dvh, 96px)', maxWidth: '100%', objectFit: 'contain', fontSize: '22px' })
+const thumb = css({ display: 'block', height: 'clamp(50px, 12dvh, 104px)', aspectRatio: '1' })
 
-/** 그림(있으면)과 이름으로 고르는 칸 */
+/** 내 캐릭터에 입혀 본 그림으로 고르는 칸 */
 function Picks<T extends string>({
+  label,
   options,
   value,
   onPick,
-  img,
   look,
   crop,
   cols,
 }: {
+  label: string
   options: { id: T; label: string }[]
   value: T
   onPick: (v: T) => void
-  /** 물건 그림 */
-  img?: (id: T) => string | undefined
-  /** 내 캐릭터에 이걸 골랐을 때의 모습 */
-  look?: (id: T) => Look
-  crop?: 'head' | 'hat' | 'body' | 'hand'
+  look: (id: T) => Look
+  crop: Crop
   cols: number
 }) {
   return (
-    <div className={css({ display: 'grid', gap: '1.5' })} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-      {options.map((o) => {
-        const on = o.id === value
-        const src = img?.(o.id)
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onPick(o.id)}
-            className={css({
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5',
-              padding: '1',
-              borderRadius: '12px',
-              fontSize: '12px',
-              lineHeight: '15px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              wordBreak: 'keep-all',
-              overflow: 'hidden',
-            })}
-            style={on ? { background: C.highest, color: C.accent, border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
-          >
-            {look ? (
+    <Field label={label}>
+      <div className={css({ display: 'grid', gap: '6px' })} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {options.map((o) => {
+          const on = o.id === value
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(o.id)}
+              className={css({
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '2px',
+                padding: '1',
+                borderRadius: '12px',
+                fontSize: '12px',
+                lineHeight: '15px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                wordBreak: 'keep-all',
+              })}
+              style={on ? { background: C.highest, color: C.accent, border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
+            >
               <span
                 className={css({
                   width: '100%',
@@ -496,34 +361,45 @@ function Picks<T extends string>({
                   background: 'radial-gradient(circle at 50% 45%, #8A7FB8, #4A4272)',
                 })}
               >
-                <LookCanvas look={look(o.id)} crop={crop} className={thumb} />
+                <Portrait look={look(o.id)} crop={crop} className={thumb} />
               </span>
-            ) : src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={src} alt="" className={thumb} />
-            ) : (
-              <span aria-hidden className={thumb} style={{ color: C.muted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                ⊘
-              </span>
-            )}
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </Field>
   )
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+/** 색 돌리기: 원래 색에서 무지개 순서로 바뀌어요. 피부색은 그대로예요 */
+function Hue({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={css({ paddingInline: '4', paddingBlock: '1', borderRadius: '9999px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' })}
-      style={on ? { background: C.accent, color: C.onAccent, border: `1px solid ${C.accent}` } : { background: C.low, color: C.text, border: `1px solid ${C.outline}` }}
-    >
-      {children}
-    </button>
+    <Field label={label}>
+      <div className={css({ display: 'flex', alignItems: 'center', gap: '3' })}>
+        <input
+          type="range"
+          aria-label={label}
+          min={0}
+          max={345}
+          step={15}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className={css({
+            flex: 1,
+            height: '22px',
+            borderRadius: '11px',
+            appearance: 'none',
+            cursor: 'pointer',
+            '&::-webkit-slider-thumb': { appearance: 'none', width: '26px', height: '26px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
+            '&::-moz-range-thumb': { width: '20px', height: '20px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
+          })}
+          style={{ background: 'linear-gradient(90deg, #e86a5e, #e8b64e, #a5cf56, #4fc08a, #49b8d6, #5b7fe0, #a067dc, #e066a8, #e86a5e)' }}
+        />
+        <button type="button" onClick={() => onChange(0)} className={smallBtn} style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}>
+          원래 색
+        </button>
+      </div>
+    </Field>
   )
 }
