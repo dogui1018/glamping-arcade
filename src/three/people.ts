@@ -55,28 +55,31 @@ export function loadGlb(path: string) {
 }
 
 export type ClipName = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Running_A' | 'Waving' | 'Cheering' | 'Sit_Floor_Down' | 'Sit_Floor_Idle' | 'Sit_Floor_StandUp'
-async function loadClips() {
-  const packs = await Promise.all(['general', 'movementbasic', 'simulation'].map((n) => loadGlb(`chars/anim_${n}`)))
-  return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName, THREE.AnimationClip>
+/** 엔딩 영화에서만 쓰는 동작 (scripts/prepare_film_clips.mjs) */
+export type FilmClip = 'Jump_Full_Short' | 'Dodge_Left' | 'Dodge_Right' | 'Lie_Idle' | 'Push_Ups' | 'Melee_2H_Attack_Spin' | 'Skeletons_Taunt'
+const FILM = ['movementbasic', 'movementadvanced', 'simulation', 'combatmelee', 'special'].map((n) => `film_${n}`)
+async function loadClips(film: boolean) {
+  const packs = await Promise.all(['anim_general', 'anim_movementbasic', 'anim_simulation', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)))
+  return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }
 
 export class Person {
   readonly root = new THREE.Group()
   private mixer: THREE.AnimationMixer
   private current?: THREE.AnimationAction
-  private name?: ClipName
+  private name?: ClipName | FilmClip
   private turn = 0
 
   private constructor(
     private rig: THREE.Object3D,
-    private clips: Record<ClipName, THREE.AnimationClip>,
+    private clips: Record<ClipName | FilmClip, THREE.AnimationClip>,
   ) {
     this.root.add(rig)
     this.mixer = new THREE.AnimationMixer(rig)
   }
 
-  static async create(look: Look) {
-    const [base, clips] = await Promise.all([loadGlb('chars/driver'), loadClips()])
+  static async create(look: Look, film = false) {
+    const [base, clips] = await Promise.all([loadGlb('chars/driver'), loadClips(film)])
     const rig = clone(base.scene)
     const p = new Person(rig, clips)
     await p.dress(look)
@@ -137,7 +140,22 @@ export class Person {
     })
   }
 
-  play(name: ClipName, { fade = 0.18, once = false, speed = 1 } = {}) {
+  /** 동작 하나의 길이(초) */
+  lengthOf(name: ClipName | FilmClip) {
+    return this.clips[name].duration
+  }
+
+  /** 동작의 어느 한 순간에 멈춘 자세 (0~1). 이어지는 그림을 고르게 찍을 때 써요 */
+  pose(name: ClipName | FilmClip, at: number) {
+    this.mixer.stopAllAction()
+    const a = this.mixer.clipAction(this.clips[name]).reset().play()
+    a.time = this.clips[name].duration * at
+    this.mixer.update(0)
+    this.current = undefined
+    this.name = undefined
+  }
+
+  play(name: ClipName | FilmClip, { fade = 0.18, once = false, speed = 1 } = {}) {
     if (this.current) this.current.timeScale = speed
     if (this.name === name) return
     const next = this.mixer.clipAction(this.clips[name])

@@ -10,8 +10,8 @@ import type { SpotId } from './spots'
 type Input = 'up' | 'down' | 'left' | 'right' | 'A' | 'B'
 const KONAMI: Input[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'B', 'A']
 
-/** 스팟 말고도 뜨는 창: 관리자, 엔딩 앨범 */
-export type WindowId = SpotId | 'admin' | 'album'
+/** 스팟 말고도 뜨는 창: 관리자, 엔딩 영화, 엔딩 앨범 */
+export type WindowId = SpotId | 'admin' | 'album' | 'movie'
 
 type GameState = {
   /** 조이스틱 방향 (-1..1). 세기는 길이로 */
