@@ -2,6 +2,8 @@ import { FINALE } from './film'
 
 /** 영화 음악. 16초짜리 조각을 마디에 맞춰 이어 틀고, 마무리에서 끝 곡으로 넘어가요. (scripts/make_movie_music.py) */
 const PART = 16
+/** 조각이 겹치는 순간에도 소리가 찌그러지지 않게 조금 낮춰요 */
+const LEVEL = 0.8
 type Name = 'intro' | 'a' | 'b' | 'c' | 'end'
 
 let ctx: AudioContext | null = null
@@ -49,6 +51,7 @@ export class Music {
     const ac = ctx
     this.parts = await Promise.all(score(finaleAt).map(async (p) => ({ ...p, buffer: await load(ac, p.name) })))
     this.master = ac.createGain()
+    this.master.gain.value = LEVEL
     this.master.connect(ac.destination)
   }
 
@@ -95,7 +98,7 @@ export class Music {
   }
 
   mute(on: boolean) {
-    if (ctx && this.master) this.master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.03)
+    if (ctx && this.master) this.master.gain.setTargetAtTime(on ? 0 : LEVEL, ctx.currentTime, 0.03)
   }
 
   close() {
