@@ -1,13 +1,13 @@
 'use client'
 
-import { createStore as createIdb, del, entries, set } from 'idb-keyval'
+import { createStore as createIdb, del, entries, set, update } from 'idb-keyval'
 import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 
 /**
  * M3 추억 남기기 (기기 쪽).
  * 사진은 찍자마자 줄여서 이 기기(IndexedDB)에 먼저 저장해요. 데이터가 끊겨도 잃어버리지 않고,
- * 서버(M2)가 연결되면 'pending' 것부터 올리고 'uploaded'로 바꿔요.
+ * src/room/room.ts가 'pending' 것을 서버에 올리고 'uploaded'로 바꿔요.
  */
 export type LocalMemory = {
   id: string
@@ -26,7 +26,7 @@ type State = {
   load: (room: string) => Promise<void>
 }
 
-export const memoryStore = createStore<State>()((setState, get) => ({
+export const memoryStore = createStore<State>()((setState) => ({
   room: null,
   items: [],
   load: async (room) => {
@@ -36,7 +36,7 @@ export const memoryStore = createStore<State>()((setState, get) => ({
       .map(([, m]) => m)
       .filter((m) => m.room === room)
       .sort((a, b) => a.createdAt - b.createdAt)
-    if (get().room === room || get().room === null) setState({ room, items })
+    setState({ room, items })
   },
 }))
 
@@ -81,6 +81,13 @@ export async function addMemory(room: string, photo: Blob, caption: string) {
   await set(m.id, m, idb)
   memoryStore.setState((s) => (s.room === room ? { items: [...s.items, m] } : s))
   return m
+}
+
+/** 서버에 올라간 추억으로 표시해요. 사진은 내 카라반에서 볼 수 있게 기기에도 남겨요. */
+export async function markUploaded(id: string) {
+  if (!idb) return
+  await update<LocalMemory>(id, (m) => ({ ...m!, status: 'uploaded' }), idb)
+  memoryStore.setState((s) => ({ items: s.items.map((m) => (m.id === id ? { ...m, status: 'uploaded' } : m)) }))
 }
 
 export async function removeMemory(id: string) {

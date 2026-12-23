@@ -9,6 +9,8 @@ import { gameStore, useGameStore } from '@/game/store'
 import { useMemo } from 'react'
 import { isPartyId } from '@/characters/look'
 import { memoryStore, useMemories } from '@/memories/local'
+import { connectRoom } from '@/room/room'
+import { useSealedCount } from '@/room/useSealedCount'
 import { GameCanvas } from './GameCanvas'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
@@ -36,10 +38,12 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
   const me = useMemo(() => ({ nickname: profile.nickname, character: profile.character, look: profile.look }), [profile])
   const dialog = useGameStore((s) => s.dialog)
   const stageClear = useGameStore((s) => s.stageClear)
-  const sealed = useMemories((s) => s.items.length)
+  const sealed = useSealedCount()
+  const waiting = useMemories((s) => s.items.filter((m) => m.status === 'pending').length)
   useEffect(() => {
     memoryStore.getState().load(code)
   }, [code])
+  useEffect(() => connectRoom(code, profile), [code, profile])
 
   return (
     <div
@@ -55,7 +59,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameCanvas me={me} />
-      <HudBar roomName={`ROOM ${code}`} sealed={sealed} />
+      <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />
       <Joystick />
       <ActionButtons />
 

@@ -7,6 +7,8 @@ import { gameStore, useGameStore } from '@/game/store'
 import { SPOTS } from '@/game/spots'
 import { ENDING_AT } from '@/config/event'
 import { addMemory, compressPhoto, photoUrl, useMemories } from '@/memories/local'
+import { syncNow, useRoom } from '@/room/room'
+import { useSealedCount } from '@/room/useSealedCount'
 
 
 /** 스팟에서 A를 누르면 뜨는 창. 열려 있는 동안 캐릭터는 멈춰요. */
@@ -71,7 +73,7 @@ function CaravanScene({ onBack }: { onBack: () => void }) {
               <PhotoFrame
                 src={photoUrl(m.photo)}
                 alt={m.caption || '내 추억'}
-                caption={`${new Date(m.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} ${m.caption}`}
+                caption={`${new Date(m.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} ${m.caption}${m.status === 'pending' ? ' (올리기 전)' : ''}`}
                 status="ready"
               />
             </div>
@@ -84,13 +86,14 @@ function CaravanScene({ onBack }: { onBack: () => void }) {
 
 /** S-01 표지판: 모닥불 목업 + 엔딩까지 남은 시간, 봉인 개수 */
 function CampfireScene({ onBack }: { onBack: () => void }) {
-  const n = useMemories((s) => s.items.length)
+  const n = useSealedCount()
+  const members = useRoom((s) => s.status?.members)
   return (
     <SceneScreen scene="scene_campfire" onBack={onBack} text={'모닥불을 바라보며,\n여유로운 시간을 가져요!'}>
       <div style={frameStyle('bubble', 0.45)} className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1', paddingInline: '3', paddingBlock: '1', bg: 'transparent', transform: 'translateY(-30%)' })}>
         <CountdownTimer target={ENDING_AT} label="엔딩까지" />
         <SealedCounter count={n} />
-        <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>접속 중: 나, 마시멜로, 눈사람 (프로토타입)</span>
+        <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>{members ? `함께하는 친구: ${members.map((m) => m.nickname).join(', ')}` : '친구 목록을 불러오는 중…'}</span>
       </div>
     </SceneScreen>
   )
@@ -119,6 +122,7 @@ function PhotoBody() {
   const [preview, setPreview] = useState<string>()
   const [caption, setCaption] = useState('')
   const [saving, setSaving] = useState(false)
+  const ended = useRoom((s) => s.status?.open ?? false)
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview])
 
   const seal = async () => {
@@ -127,6 +131,7 @@ function PhotoBody() {
     try {
       const small = await compressPhoto(file)
       await addMemory(room, small, caption)
+      syncNow()
       toast('SAVED! 엔딩 때 열려요', 'success')
       gameStore.getState().pressB()
     } catch (e) {
@@ -135,6 +140,8 @@ function PhotoBody() {
       setSaving(false)
     }
   }
+
+  if (ended) return <Note>엔딩이 열려서 이제 새 추억은 남길 수 없어요. 함께 추억을 보러 가요!</Note>
 
   return (
     <div

@@ -9,11 +9,11 @@
 
 ```bash
 pnpm install
-cp .env.example .env.local   # Supabase 키 입력
+cp .env.example .env.local   # 그대로 써도 돼요
 pnpm dev
 ```
 
-Supabase SQL 편집기에서 `supabase/migrations/0001_init.sql`을 실행하세요.
+`.env.example`의 값은 공개해도 되는 주소와 공개 키라서 그대로 쓰면 돼요. DB를 새로 만들 때는 `supabase/migrations/`의 SQL을 번호 순서대로 실행하세요.
 
 ## 그림 파일
 

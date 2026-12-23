@@ -4,13 +4,16 @@ import { useSyncExternalStore } from 'react'
 import { css } from 'styled-system/css'
 import { IconButton, SealedCounter, frameStyle } from '@/components/ui'
 import { useSession } from '@/stores/session'
+import { useRoom } from '@/room/room'
 
 const canFullscreen = () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen
 
 /** 위쪽 정보 줄: 방 이름, 봉인 개수, 전체 화면 */
-export function HudBar({ roomName, sealed }: { roomName: string; sealed: number }) {
+export function HudBar({ roomName, sealed, waiting }: { roomName: string; sealed: number; waiting: number }) {
   const fullscreenOk = useSyncExternalStore(() => () => {}, canFullscreen, () => false)
   const soundOn = useSession((s) => s.soundOn)
+  const link = useRoom((s) => s.link)
+  const notice = link === 'offline' ? (waiting ? `연결 끊김 · ${waiting}장 대기` : '연결 끊김') : waiting && link !== 'local' ? `${waiting}장 올리는 중` : null
   const toggleSound = useSession((s) => s.toggleSound)
 
   return (
@@ -22,6 +25,11 @@ export function HudBar({ roomName, sealed }: { roomName: string; sealed: number 
         {roomName}
       </span>
       <SealedCounter count={sealed} />
+      {notice && (
+        <span role="status" style={frameStyle('bubble', 0.4)} className={css({ textStyle: 'caption', color: 'cream', paddingInline: '1', whiteSpace: 'nowrap' })}>
+          {notice}
+        </span>
+      )}
       <span className={css({ flex: 1 })} />
       <IconButton icon={soundOn ? 'sound_on' : 'sound_off'} label={soundOn ? '소리 끄기' : '소리 켜기'} size={38} className={css({ pointerEvents: 'auto' })} onClick={toggleSound} />
       {fullscreenOk && (
