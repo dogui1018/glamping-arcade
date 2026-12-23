@@ -1,10 +1,10 @@
 import * as Phaser from 'phaser'
-import { INTERACT_RADIUS, WORLD_H, WORLD_W } from '../constants'
+import { SPOT_RX, SPOT_RY, WORLD_H, WORLD_W } from '../constants'
 import { SPOTS, type SpotId } from '../spots'
 import { gameStore } from '../store'
-import { LocalPlayer, coverZoom } from '../player'
+import { LocalPlayer, followZoom } from '../player'
 import { RemoteActor, spawnBots } from '../bots'
-import { addCharacterTexture, ensureAnims } from '../actor'
+import { addCharacterTexture, ensureAnims, labelScale, makeLabel } from '../actor'
 import { REF_CAMP } from '../refCamp'
 import type { GameActors } from '../createGame'
 
@@ -26,11 +26,16 @@ function lightAt(x: number, y: number) {
   return c.reduce((acc, v, i) => acc | (Math.round(Math.min(1, v) * 255) << (16 - 8 * i)), 0)
 }
 
-/** W-01 글램핑장: 카라반·벨텐트·캠프파이어가 있는 호숫가 캠프 (AI로 뽑은 배경을 정리한 그림) */
+type SpotMark = { ring: Phaser.GameObjects.Ellipse; label: Phaser.GameObjects.Text; title: string; prompt: string; near: boolean }
+
+/** 마우스와 키보드로 하는 화면인지 (안내 글자를 바꿔요) */
+const onDesktop = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
+/** W-01 글램핑장: 호숫가 캠프, 별 보는 숲, 새해 광장, 선착장이 이어진 큰 맵 */
 export class CampScene extends Phaser.Scene {
   private player!: LocalPlayer
   private bots: RemoteActor[] = []
-  private spotMarks = new Map<SpotId, Phaser.GameObjects.Text>()
+  private spotMarks = new Map<SpotId, SpotMark>()
   private exitGlow!: Phaser.GameObjects.Ellipse
   private walk!: Uint8Array
   private unsub?: () => void
@@ -47,7 +52,8 @@ export class CampScene extends Phaser.Scene {
 
     this.load.image('camp_bg', `${REF}/camp_bg.jpg`)
     this.load.image('camp_walk', `${REF}/camp_walk.png`)
-    for (const s of REF_CAMP.sprites) this.load.image(s.key, `${REF}/${s.key}.png`)
+    for (const key of new Set([...REF_CAMP.sprites, ...REF_CAMP.props].map((s) => s.key))) this.load.image(key, `${REF}/${key}.png`)
+    for (const fx of ['sparkles', 'hearts_notes', 'confetti', 'embers']) this.load.image(`fx_${fx}`, `/game/ui/fx_${fx}.png`)
   }
 
   /** 걸을 수 있는 곳 지도(흰색)를 한 번 읽어 둬요 */
@@ -83,37 +89,58 @@ export class CampScene extends Phaser.Scene {
     // 추억의 길 타일만 픽셀 그대로, 캠프 배경은 원본 해상도를 매끄럽게 줄여 그려요
     for (const k of ['tiles', 'sign']) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)
     this.readWalkMap()
-    const zoom = coverZoom(this, WORLD_W, WORLD_H)
+    const zoom = followZoom(this, WORLD_W, WORLD_H)
+    this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H)
 
     // 배경 한 장 + 캐릭터를 가릴 물체만 같은 그림에서 오려 다시 세워요 (발 위치로 앞뒤 정렬)
     const art = REF_CAMP.artScale
     this.add.image(0, 0, 'camp_bg').setOrigin(0).setScale(art).setDepth(-10)
     for (const s of REF_CAMP.sprites) this.add.image(s.x, s.y, s.key).setOrigin(0).setScale(art).setDepth(s.foot)
+    for (const s of REF_CAMP.props) this.add.image(s.x, s.y, s.key).setOrigin(0).setScale(art).setFlipX(s.flip).setDepth(s.foot)
 
     // 살아 있는 빛: 전구 반짝임, 캠프파이어 일렁임, 하늘 폭죽
     for (const [bx, by] of REF_CAMP.bulbs) {
       const g = this.add.circle(bx, by, 2.2, 0xffd890, 0.0).setBlendMode(Phaser.BlendModes.ADD).setDepth(-9)
-      this.tweens.add({ targets: g, alpha: { from: 0, to: 0.55 }, duration: Phaser.Math.Between(500, 1100), delay: Phaser.Math.Between(0, 2000), yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [3] })
+      this.tweens.add({
+        targets: g,
+        alpha: { from: 0, to: 0.55 },
+        duration: Phaser.Math.Between(500, 1100),
+        delay: Phaser.Math.Between(0, 2000),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Stepped',
+        easeParams: [3],
+      })
     }
-    const [fx, fy] = REF_CAMP.fire
-    const glow = this.add.ellipse(fx, fy, 64, 34, 0xff9a50, 0.16).setBlendMode(Phaser.BlendModes.ADD).setDepth(-9)
-    this.tweens.add({ targets: glow, alpha: 0.05, scaleX: 0.9, duration: 180, yoyo: true, repeat: -1, ease: 'Stepped' })
+    for (const [fx, fy] of REF_CAMP.fires) {
+      const glow = this.add.ellipse(fx, fy, 64, 34, 0xff9a50, 0.16).setBlendMode(Phaser.BlendModes.ADD).setDepth(-9)
+      this.tweens.add({ targets: glow, alpha: 0.05, scaleX: 0.9, duration: 180, yoyo: true, repeat: -1, ease: 'Stepped' })
+    }
     this.startFireworks()
 
     // 엔딩이 열리면 호숫가 울타리 앞이 빛나요
     const [gx, gy] = REF_CAMP.spots.gate
-    this.exitGlow = this.add.ellipse(gx, gy - 4, 16, 8, 0xffd15c, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(-8).setVisible(false)
+    this.exitGlow = this.add
+      .ellipse(gx, gy - 4, 16, 8, 0xffd15c, 0.5)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(-8)
+      .setVisible(false)
     this.tweens.add({ targets: this.exitGlow, alpha: 0.15, duration: 500, yoyo: true, repeat: -1, ease: 'Stepped' })
 
-    // 스팟 위 "!" 표시
-    const family = "'Jua', sans-serif"
+    // 스팟: 바닥 타원 = 실제 상호작용 범위, 위에는 이름표. 가까이 가면 밝아지고, 눌러서 열 수도 있어요.
     for (const s of SPOTS) {
-      const mark = this.add
-        .text(s.x, s.y - 34, '!', { fontFamily: family, fontSize: '18px', color: '#FFD15C', stroke: '#14122B', strokeThickness: 4, resolution: zoom * devicePixelRatio })
-        .setOrigin(0.5)
-        .setScale(1 / zoom)
+      const ring = this.add.ellipse(s.x, s.y, SPOT_RX * 2, SPOT_RY * 2).setDepth(s.y - 1)
+      const label = makeLabel(this, s.title, zoom)
+        .setPosition(s.x, s.y - 41)
         .setDepth(20_000)
-      this.tweens.add({ targets: mark, y: mark.y - 2, duration: 400, yoyo: true, repeat: -1, ease: 'Stepped' })
+      this.tweens.add({ targets: ring, alpha: { from: 0.65, to: 1 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
+      const press = () => {
+        const st = gameStore.getState()
+        if (st.nearSpot === s.id && !st.openSpot && !st.stageClear) st.pressA()
+      }
+      label.setInteractive({ useHandCursor: true }).on('pointerdown', press)
+      const mark: SpotMark = { ring, label, title: s.title, prompt: s.prompt, near: false }
+      this.drawSpot(mark)
       this.spotMarks.set(s.id, mark)
     }
 
@@ -121,15 +148,30 @@ export class CampScene extends Phaser.Scene {
     const fromGate = this.registry.get('spawn') === 'gate'
     this.registry.set('spawn', null)
     const [sx, sy] = fromGate ? [gx, gy + 6] : REF_CAMP.spawn
-    this.player = new LocalPlayer(this, actors.me.key, actors.me.nickname, sx, sy, zoom)
+    this.player = new LocalPlayer(this, actors.me.key, actors.me.nickname, sx, sy, zoom, actors.me.effect)
     this.player.canWalk = this.canWalk
-    this.bots = spawnBots(this, zoom, actors.bots.map((b) => [b.key, b.nickname]))
+    this.bots = spawnBots(
+      this,
+      zoom,
+      actors.bots.map((b) => [b.key, b.nickname]),
+    )
 
     const cam = this.cameras.main
     cam.setZoom(zoom).setBounds(0, 0, WORLD_W, WORLD_H).startFollow(this.player.sprite, true, 0.12, 0.12)
-    cam.setRoundPixels(true)
+    cam.setRoundPixels(false)
     cam.setBackgroundColor('#14122B')
     if (fromGate) cam.fadeIn(400, 20, 18, 43)
+
+    // 창 크기나 전체 화면이 바뀌면 확대와 글자 크기를 다시 맞춰요
+    const onResize = () => {
+      const z = followZoom(this, WORLD_W, WORLD_H)
+      cam.setZoom(z)
+      this.player.setZoom(z)
+      this.bots.forEach((b) => b.setZoom(z))
+      this.spotMarks.forEach((m) => m.label.setScale(labelScale(z)))
+    }
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, onResize))
 
     const applyGate = (open: boolean) => this.exitGlow.setVisible(open)
     applyGate(gameStore.getState().endingOpen)
@@ -139,6 +181,14 @@ export class CampScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsub?.())
 
     gameStore.getState().setScene('camp')
+  }
+
+  /** 스팟 모양: 평소에는 은은한 고리, 범위 안에 들어오면 금색으로 채워요 */
+  private drawSpot(m: SpotMark) {
+    if (m.near) m.ring.setFillStyle(0xffc55c, 0.4).setStrokeStyle(1.4, 0xffe09a, 1)
+    else m.ring.setFillStyle(0xb9a4ff, 0.24).setStrokeStyle(1, 0xe9dcff, 0.9)
+    m.label.setText(m.near ? `${onDesktop() ? 'Space' : 'A'} · ${m.prompt}` : m.title)
+    m.label.setStyle(m.near ? { color: '#3A2208', backgroundColor: '#FFC55C' } : { color: '#F4E9D2', backgroundColor: 'rgba(20,18,43,0.78)' })
   }
 
   /** 새해 폭죽: 하늘 오른쪽 위에서 몇 초마다 한 번씩 */
@@ -151,8 +201,8 @@ export class CampScene extends Phaser.Scene {
       g.destroy()
     }
     const burst = () => {
-      const x = Phaser.Math.Between(150, 300)
-      const y = Phaser.Math.Between(10, 40)
+      const x = Phaser.Math.Between(REF_CAMP.sky[0], REF_CAMP.sky[2])
+      const y = Phaser.Math.Between(REF_CAMP.sky[1], REF_CAMP.sky[3])
       const color = Phaser.Utils.Array.GetRandom(FIREWORK_COLORS)
       const p = this.add.particles(x, y, 'spark', {
         speed: { min: 18, max: 34 },
@@ -181,9 +231,9 @@ export class CampScene extends Phaser.Scene {
 
     const p = this.player.sprite
     let near: SpotId | null = null
-    let best = INTERACT_RADIUS
+    let best = 1
     for (const s of SPOTS) {
-      const d = Phaser.Math.Distance.Between(p.x, p.y, s.x, s.y)
+      const d = Math.hypot((p.x - s.x) / SPOT_RX, (p.y - s.y) / SPOT_RY)
       if (d < best) {
         best = d
         near = s.id
@@ -191,7 +241,11 @@ export class CampScene extends Phaser.Scene {
     }
     const st = gameStore.getState()
     st.setNearSpot(near)
-    this.spotMarks.forEach((m, id) => m.setVisible(id !== near))
+    this.spotMarks.forEach((m, id) => {
+      if (m.near === (id === near)) return
+      m.near = id === near
+      this.drawSpot(m)
+    })
 
     // 열린 울타리 너머(호숫가)로 걸어 나가면 추억의 길
     const [gx, gy] = REF_CAMP.spots.gate

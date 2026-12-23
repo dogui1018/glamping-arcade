@@ -3,13 +3,17 @@
 import { useSyncExternalStore } from 'react'
 import { css, cx } from 'styled-system/css'
 import { figureUrl, subscribeFigures } from '@/characters/compose'
-import type { Look, PartyId } from '@/characters/look'
+import type { Look } from '@/characters/look'
 
-type Props = { id: PartyId; look: Look; height: number; bob?: boolean; className?: string; label?: string }
+type Props = { look: Look; height: number; bob?: boolean; className?: string; label?: string }
 
 /** 꾸미기 설정대로 그린 캐릭터. 그리는 동안은 빈 자리를 잡아 둬요. */
-export function PartyFigure({ id, look, height, bob, className, label }: Props) {
-  const src = useSyncExternalStore(subscribeFigures, () => figureUrl(id, look), () => undefined)
+export function PartyFigure({ look, height, bob, className, label }: Props) {
+  const src = useSyncExternalStore(
+    subscribeFigures,
+    () => figureUrl(look),
+    () => undefined,
+  )
   return (
     <div className={cx(css({ display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }), className)} style={{ height }}>
       {src && (

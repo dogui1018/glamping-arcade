@@ -1,19 +1,29 @@
 import * as Phaser from 'phaser'
-import { SPEED } from './constants'
-import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, makeNameTag, type Facing } from './actor'
+import { SPEED, VIEW_H } from './constants'
+import { TAG_OFFSET_Y, charMeta, facingFrom, idleFrame, labelScale, makeEffect, makeFootMark, makeNameTag, type Facing } from './actor'
 import { gameStore } from './store'
 
 /** 내 캐릭터: 조이스틱(또는 키보드)으로 움직이고, 창이 열려 있으면 멈춰요. */
 export class LocalPlayer {
   sprite: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
   tag: Phaser.GameObjects.Text
+  private foot: Phaser.GameObjects.Graphics
+  private fx?: Phaser.GameObjects.Image
   light?: Phaser.GameObjects.Light
   private facing: Facing = 'down'
   /** 발이 설 수 있는 곳인지 (없으면 물리 충돌만) */
   canWalk?: (x: number, y: number) => boolean
   private keys?: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>
 
-  constructor(private scene: Phaser.Scene, private texKey: string, name: string, x: number, y: number, zoom: number) {
+  constructor(
+    private scene: Phaser.Scene,
+    private texKey: string,
+    name: string,
+    x: number,
+    y: number,
+    zoom: number,
+    effect = 'none',
+  ) {
     this.sprite = scene.physics.add.sprite(x, y, texKey, idleFrame('down'))
     const m = charMeta(texKey)
     this.sprite.setOrigin(0.5, m.feetY).setScale(m.scale)
@@ -23,6 +33,8 @@ export class LocalPlayer {
     this.sprite.body.setSize(bw, bh).setOffset((m.frameW - bw) / 2, m.feetY * m.frameH - bh)
     this.sprite.setCollideWorldBounds(true)
     this.tag = makeNameTag(scene, name, zoom, true)
+    this.foot = makeFootMark(scene, true)
+    this.fx = makeEffect(scene, effect)
 
     const kb = scene.input.keyboard
     if (kb) {
@@ -34,6 +46,10 @@ export class LocalPlayer {
       kb.on('keydown-ESC', () => gameStore.getState().pressB())
       kb.on('keydown-X', () => gameStore.getState().pressB())
     }
+  }
+
+  setZoom(zoom: number) {
+    this.tag.setScale(labelScale(zoom))
   }
 
   update() {
@@ -70,12 +86,16 @@ export class LocalPlayer {
     if (moving) {
       this.facing = facingFrom(x, y, this.facing)
       this.sprite.anims.play(`${this.texKey}-walk-${this.facing}`, true)
+      // 조이스틱을 살짝 밀면 발도 천천히
+      this.sprite.anims.timeScale = Math.max(0.5, Math.hypot(x, y))
     } else {
       this.sprite.anims.stop()
       this.sprite.setFrame(idleFrame(this.facing))
     }
     this.sprite.setDepth(this.sprite.y)
     this.tag.setPosition(this.sprite.x, this.sprite.y - TAG_OFFSET_Y)
+    this.foot.setPosition(this.sprite.x, this.sprite.y)
+    this.fx?.setPosition(this.sprite.x, this.sprite.y - 15).setDepth(this.sprite.y + 0.5)
     this.light?.setPosition(this.sprite.x, this.sprite.y - 4)
   }
 }
@@ -88,4 +108,9 @@ export function pixelZoom(scene: Phaser.Scene) {
 /** 맵이 화면을 빈틈없이 채우는 확대. 남는 쪽은 캐릭터를 따라 조금씩 움직여요. */
 export function coverZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
   return Math.max(scene.scale.width / worldW, scene.scale.height / worldH)
+}
+
+/** ZEP처럼 캐릭터를 따라다니는 확대: 세로로 VIEW_H만큼 보이고, 아주 넓은 화면도 맵 밖은 안 보여요. */
+export function followZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
+  return Math.max(scene.scale.height / VIEW_H, coverZoom(scene, worldW, worldH))
 }

@@ -19,6 +19,15 @@ pnpm dev
 
 게임에 쓰는 그림(배경, UI 조각, 캐릭터)은 모두 직접 만든 그림이라 가공한 결과를 `public/game/` 에 함께 올려요. 원본 시트와 그림은 저장소 밖에 두고, 아래 스크립트로 다시 만들 수 있어요.
 
+### 그림 다시 만들기
+
+```bash
+python3 scripts/prepare_ref_camp.py art/ref_camp/camp_ref.png --preview   # 큰 맵 (배치: art/ref_camp/world.py, layout.py)
+python3 scripts/prepare_chars.py art/chars --preview                      # 캐릭터 머리·몸·모자 (규칙: art/chars/party.py, hats.py)
+```
+
+걷기 동작과 옆모습은 브라우저에서 `src/characters/compose.ts`가 만들어요.
+
 ## UI 디자인 조각
 
 버튼, 대화창, 말풍선, 아이콘, 아이템, 효과, 화면 목업(카라반 내부·모닥불·게임기·새해 카운트다운)은 UI 디자인 시트 4장에서 오려 써요.
