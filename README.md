@@ -67,3 +67,8 @@ supabase/           # DB 스키마
 ## 폰트
 
 [Jua](https://fonts.google.com/specimen/Jua)(제목), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR)(본문), 둘 다 SIL Open Font License 1.1. `@fontsource` 패키지로 넣어서 외부 요청이 없어요.
+
+## 3D 시험판
+
+`/dev/3d` 에서 3D로 만든 캠프를 걸어 다닐 수 있어요 (three.js). 모델은 [KayKit](https://kaylousberg.itch.io/)(Kay Lousberg, CC0)이고, 카라반·호수·불꽃·가랜드는 코드로 만들었어요.
+모델을 다시 묶을 때: `node scripts/prepare_3d.mjs <모델 저장소 폴더>` → `public/game3d/`
