@@ -41,6 +41,7 @@ export class Person {
   private mixer: THREE.AnimationMixer
   private current?: THREE.AnimationAction
   private name?: ClipName
+  private turn = 0
 
   private constructor(
     private rig: THREE.Object3D,
@@ -69,21 +70,32 @@ export class Person {
     if (look.hat !== 'none' && !CAPPED.includes(look.head)) want.push([look.hat, ['Hat']])
     if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses']])
     if (look.bag !== 'none') want.push([look.bag, ['Backpack']])
+    const turn = ++this.turn
     const sources = await Promise.all(want.map(([id]) => loadGlb(`chars/${id}`)))
+    if (turn !== this.turn) return // 그사이 또 갈아입었으면 마지막 것만 입혀요
 
     const old: THREE.Object3D[] = []
     const bones = new Map<string, THREE.Bone>()
     this.rig.traverse((o) => {
-      if ((o as THREE.SkinnedMesh).isSkinnedMesh) old.push(o)
+      if ((o as THREE.Mesh).isMesh) old.push(o)
       if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone)
     })
     old.forEach((o) => o.removeFromParent())
     want.forEach(([id, parts], i) => {
       sources[i].scene.traverse((o) => {
         const src = o as THREE.SkinnedMesh
-        if (!src.isSkinnedMesh) return
-        const part = src.name.slice(PEOPLE[id].length + 1)
+        if (!src.isMesh) return
+        const part = (src.name.startsWith(PEOPLE[id]) ? src.name : (src.parent?.name ?? '')).slice(PEOPLE[id].length + 1)
         if (!parts.includes(part)) return
+        if (!src.isSkinnedMesh) {
+          // 선글라스처럼 뼈에 그냥 매달린 물건
+          let bone: THREE.Object3D | null = src.parent
+          while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent
+          const m = src.clone()
+          m.castShadow = true
+          bones.get(bone?.name ?? 'head')?.add(m)
+          return
+        }
         const m = new THREE.SkinnedMesh(src.geometry, src.material)
         m.name = src.name
         m.castShadow = true

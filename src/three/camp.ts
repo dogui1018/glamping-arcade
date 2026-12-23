@@ -685,7 +685,7 @@ function fireworks(scene: THREE.Scene, map: THREE.Texture) {
   const shows = [0, 1, 2].map((i) => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3))
-    const mat = new THREE.PointsMaterial({ map, size: 1.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i] })
+    const mat = new THREE.PointsMaterial({ map, size: 2.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i] })
     const pts = new THREE.Points(geo, mat)
     pts.frustumCulled = false
     scene.add(pts)

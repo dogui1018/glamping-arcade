@@ -148,7 +148,7 @@ export function Trial3D() {
         <div
           className={css({
             position: 'absolute',
-            top: '14',
+            top: '64px',
             left: '3',
             zIndex: 30,
             padding: '3',
