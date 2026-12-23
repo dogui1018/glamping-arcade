@@ -22,11 +22,9 @@ pnpm dev
 ### 그림 다시 만들기
 
 ```bash
-python3 scripts/prepare_ref_camp.py art/ref_camp/camp_ref.png --preview   # 큰 맵 (배치: art/ref_camp/world.py, layout.py)
-python3 scripts/prepare_chars.py art/chars --preview                      # 캐릭터 머리·몸·모자 (규칙: art/chars/party.py, hats.py)
+python3 scripts/prepare_ref_camp.py art/ref_camp/camp_ref.png --preview  # 큰 맵 (배치: art/ref_camp/world.py, layout.py)
 ```
 
-걷기 동작과 옆모습은 브라우저에서 `src/characters/compose.ts`가 만들어요.
 
 ## UI 디자인 조각
 
@@ -38,18 +36,14 @@ python3 scripts/prepare_chars.py art/chars --preview                      # 캐�
 
 ## 캠프 배경
 
-캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에 두고 가공한 결과만 올려요.
+캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 `art/ref_camp/camp_ref.png`예요.
 
-1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
+1. `python3 scripts/prepare_ref_camp.py art/ref_camp/camp_ref.png` → `public/game/ref/`에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
 2. 걸을 수 있는 땅, 장애물 발밑, 가림 물체, 스팟, 불빛 위치는 `art/ref_camp/layout.py` 에서 고쳐요.
 
 ## 4인 파티 캐릭터
 
-캐릭터는 '4인 파티 캐릭터 시트'(남2·여2)에서 오려 쓰고, 꾸미기(머리·옷·스카프 색, 파티모자, 안경, 볼터치, 소품)는 브라우저에서 그려요.
-
-1. 시트를 UI 시트와 같은 폴더에 `sheet_party.jpg` 이름으로 둬요.
-2. `python3 scripts/prepare_chars.py <폴더>` → `public/game/chars/`에 캐릭터, 색 바꿀 부위 지도, 액세서리가 생기고 `src/characters/partyData.ts`가 갱신돼요. 오릴 위치와 부위 규칙은 `art/chars/party.py`.
-3. 꾸미기 설정은 `src/characters/look.ts`, 그리기는 `src/characters/compose.ts`.
+디자인은 '4인 파티 캐릭터 시트'(남2·여2)를 따르고, 그림 파일 없이 `src/characters/draw.ts`가 곡선(벡터)으로 그려요. 그래서 크게 봐도 깨지지 않고 부위마다 색을 따로 바꿀 수 있어요. 새 머리·옷·모자·소품은 `draw.ts`에 그리고 `look.ts` 목록에 추가하세요.
 
 ## 폴더 구조
 

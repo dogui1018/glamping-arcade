@@ -23,6 +23,7 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / 'art/ref_camp'), str(ROOT / 'scripts')]
 import layout as L  # noqa: E402
+from depixel import depixel, depixel_rgba  # noqa: E402
 
 OUT = ROOT / 'public/game/ref'
 OUT.mkdir(parents=True, exist_ok=True)
@@ -83,6 +84,7 @@ def ground_flood(x0, y0, x1, y1, T=45):
 
 
 sprites = []
+cuts = []
 for name, shapes in L.OCCLUDERS.items():
     m = raster(shapes)
     ys_, xs_ = np.nonzero(m)
@@ -95,8 +97,7 @@ for name, shapes in L.OCCLUDERS.items():
     X0, Y0, X1, Y1 = round(x0 * K), round(y0 * K), round(x1 * K), round(y1 * K)
     m_hi = Image.fromarray(np.where(sub, 255, 0).astype(np.uint8)).resize((X1 - X0, Y1 - Y0), Image.BILINEAR)
     alpha = np.clip((np.array(m_hi).astype(int) - 64) * 2, 0, 255).astype(np.uint8)
-    rgba = np.dstack([fullarr[Y0:Y1, X0:X1], alpha])
-    Image.fromarray(rgba, 'RGBA').save(OUT / f'occ_{name}.png')
+    cuts.append(((X0, Y0, X1, Y1), alpha, name))
     sprites.append({'key': f'occ_{name}', 'x': round(X0 / K, 2), 'y': round(Y0 / K, 2), 'foot': int(y0 + ys2.max() + 1)})
 
 # 4) 반짝일 전구: 화면 위쪽의 밝은 따뜻한 점
@@ -261,6 +262,11 @@ for lx, ly, lr, hexc in WD.LIGHTS:
 
 big = Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8))
 big = big.crop((0, 0, round(WW * K), round(WH * K)))
+# 도트 계단을 부드러운 곡선으로. 가림 조각도 같은 그림에서 다시 오려요
+big = Image.fromarray(depixel(np.array(big), 1.9, 110))
+for (X0, Y0, X1, Y1), alpha, name in cuts:
+    rgb_ = np.array(big.crop((OX + X0, Y0, OX + X1, Y1)))
+    Image.fromarray(np.dstack([rgb_, alpha]), 'RGBA').save(OUT / f'occ_{name}.png')
 big.save(OUT / 'camp_bg.jpg', quality=84)
 
 # 6) 물건 그림
@@ -337,6 +343,7 @@ reuse = {'smallfire': 'fire', 'stump': 'stumpFront', 'cooler': 'cooler', 'pizza'
 sizes = {}
 for k, im in made.items():
     im = im.crop(im.getbbox())
+    im = depixel_rgba(im, 1.9)
     im.save(OUT / f'prop_{k}.png')
     sizes[k] = (f'prop_{k}', im.width / K, im.height / K, im.height / K)
 for k, o in reuse.items():

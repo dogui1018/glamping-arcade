@@ -25,8 +25,7 @@ import {
 } from '@/characters/look'
 import type { Facing } from '@/characters/compose'
 import { useSession, useSessionHydrated } from '@/stores/session'
-import { PartyFigure } from './PartyFigure'
-import { WalkingFigure } from './WalkingFigure'
+import { LookCanvas } from './LookCanvas'
 
 /**
  * H-03 파티 커스터마이징 (Stitch '4인 파티 커스터마이징' 시안을 가로 화면에 맞춘 것).
@@ -136,13 +135,13 @@ function PartyEditor({ code }: { code: string }) {
           >
             <div
               aria-hidden
-              className={css({ position: 'absolute', inset: 0, backgroundSize: '330%', backgroundPosition: '49% 61%', opacity: 0.75 })}
+              className={css({ position: 'absolute', inset: 0, backgroundSize: '330%', backgroundPosition: '49% 74%', opacity: 0.75 })}
               style={{ backgroundImage: 'url(/game/ref/camp_bg.jpg)' }}
             />
             <div
               aria-hidden
               className={css({ position: 'absolute', inset: 0 })}
-              style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 62%, rgba(255,184,107,0.30), rgba(14,8,42,0.55))' }}
+              style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 62%, rgba(255,196,130,0.5), rgba(14,8,42,0.45))' }}
             />
             {/* 발밑 무대 */}
             <div
@@ -151,7 +150,7 @@ function PartyEditor({ code }: { code: string }) {
               style={{ background: 'rgba(255,184,107,0.28)', border: `2px solid ${C.accent}` }}
             />
             <div className={css({ position: 'absolute', insetInline: 0, top: '1%', bottom: '8%', display: 'flex', justifyContent: 'center' })}>
-              <WalkingFigure look={look} facing={TURN[turn]} walking={walking} label={`내 캐릭터 ${myName}`} />
+              <LookCanvas look={look} facing={TURN[turn]} walking={walking} label={`내 캐릭터 ${myName}`} />
             </div>
             {look.effect !== 'none' && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -199,9 +198,9 @@ function PartyEditor({ code }: { code: string }) {
                   aria-label={`${partyInfo(id).name} (${partyInfo(id).gender})`}
                   onClick={() => setActive(id)}
                   className={css({ position: 'relative', height: '58px', borderRadius: '12px', overflow: 'hidden', cursor: 'pointer', display: 'flex', justifyContent: 'center' })}
-                  style={on ? { background: C.highest, border: `2px solid ${C.accent}` } : { background: C.box, border: `2px solid ${C.outline}`, opacity: 0.75 }}
+                  style={on ? { background: '#7A6FA8', border: `2px solid ${C.accent}` } : { background: '#4A4272', border: `2px solid ${C.outline}`, opacity: 0.85 }}
                 >
-                  <PartyFigure look={looks[id]} height={118} className={css({ marginTop: '-23px' })} />
+                  <LookCanvas look={looks[id]} crop="head" className={css({ height: '46px' })} />
                   <span
                     className={css({ position: 'absolute', insetInline: 0, bottom: 0, fontSize: '11px', fontWeight: 700, lineHeight: '15px' })}
                     style={on ? { background: C.accent, color: C.onAccent } : { background: 'rgba(19,14,48,0.8)' }}
@@ -273,9 +272,9 @@ function PartyEditor({ code }: { code: string }) {
                     options={HAIR_STYLES}
                     value={look.hairStyle}
                     onPick={(hairStyle) => update({ hairStyle })}
-                    img={(id) => `/game/chars/${id}_head.png`}
-                    cols={4}
-                    crop={(id) => partyInfo(id).headTop - 2}
+                    look={(v) => ({ ...look, hairStyle: v })}
+                    crop="head"
+                    cols={6}
                   />
                 </Field>
                 <Field label="머리 색">
@@ -286,7 +285,7 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'face' && (
               <>
                 <Field label="표정">
-                  <Picks options={FACE_OPTIONS} value={look.face} onPick={(face) => update({ face })} cols={3} />
+                  <Picks options={FACE_OPTIONS} value={look.face} onPick={(face) => update({ face })} look={(v) => ({ ...look, face: v })} crop="head" cols={6} />
                 </Field>
                 <Field label="피부 톤">
                   <Swatches colors={COLORS.skin} value={look.skinColor} onPick={(skinColor) => update({ skinColor })} />
@@ -310,20 +309,16 @@ function PartyEditor({ code }: { code: string }) {
                     options={OUTFIT_STYLES}
                     value={look.outfitStyle}
                     onPick={(outfitStyle) => update({ outfitStyle })}
-                    img={(id) => `/game/chars/${id}_body.png`}
-                    cols={4}
-                    crop={(id) => partyInfo(id).neckY - 16}
+                    look={(v) => ({ ...look, outfitStyle: v })}
+                    crop="body"
+                    cols={6}
                   />
                 </Field>
                 <Field label="옷 색">
                   <Swatches colors={COLORS.outfit} value={look.outfitColor} onPick={(outfitColor) => update({ outfitColor })} />
                 </Field>
-                <Field label={look.outfitStyle === 'p3' ? '목도리 색' : '스카프'}>
-                  <Swatches
-                    colors={look.outfitStyle === 'p3' ? COLORS.scarf.filter((c) => c.hex !== 'none') : COLORS.scarf}
-                    value={look.scarfColor}
-                    onPick={(scarfColor) => update({ scarfColor })}
-                  />
+                <Field label="목도리">
+                  <Swatches colors={COLORS.scarf} value={look.scarfColor} onPick={(scarfColor) => update({ scarfColor })} />
                 </Field>
                 <Field label="바지 색">
                   <Swatches colors={COLORS.pants} value={look.pantsColor} onPick={(pantsColor) => update({ pantsColor })} />
@@ -336,13 +331,7 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'hat' && (
               <>
                 <Field label="모자와 머리 장식">
-                  <Picks
-                    options={HAT_OPTIONS}
-                    value={look.hat}
-                    onPick={(hat) => update({ hat })}
-                    img={(id) => (id === 'none' ? undefined : id === 'party' ? '/game/chars/acc_party_hat.png' : `/game/chars/hat_${id}.png`)}
-                    cols={5}
-                  />
+                  <Picks options={HAT_OPTIONS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="hat" cols={5} />
                 </Field>
                 {TINTABLE_HATS.includes(look.hat) && (
                   <Field label="모자 색">
@@ -354,13 +343,7 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'props' && (
               <>
                 <Field label="손에 든 소품">
-                  <Picks
-                    options={PROP_OPTIONS}
-                    value={look.prop}
-                    onPick={(prop) => update({ prop })}
-                    img={(id) => (id === 'none' ? undefined : `/game/ui/item_${id}.png`)}
-                    cols={4}
-                  />
+                  <Picks options={PROP_OPTIONS} value={look.prop} onPick={(prop) => update({ prop })} look={(v) => ({ ...look, prop: v })} crop="hand" cols={4} />
                 </Field>
                 <Field label="나를 감싸는 효과">
                   <Picks
@@ -461,16 +444,19 @@ function Picks<T extends string>({
   value,
   onPick,
   img,
-  cols,
+  look,
   crop,
+  cols,
 }: {
   options: { id: T; label: string }[]
   value: T
   onPick: (v: T) => void
+  /** 물건 그림 */
   img?: (id: T) => string | undefined
+  /** 내 캐릭터에 이걸 골랐을 때의 모습 */
+  look?: (id: T) => Look
+  crop?: 'head' | 'hat' | 'body' | 'hand'
   cols: number
-  /** 그림에서 보여줄 부분의 위쪽 (원본 px). 세로 112px만큼 보여요 */
-  crop?: (id: T) => number
 }) {
   return (
     <div className={css({ display: 'grid', gap: '1.5' })} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
@@ -489,7 +475,6 @@ function Picks<T extends string>({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '0.5',
-              minHeight: '38px',
               padding: '1',
               borderRadius: '12px',
               fontSize: '12px',
@@ -497,30 +482,30 @@ function Picks<T extends string>({
               fontWeight: 700,
               cursor: 'pointer',
               wordBreak: 'keep-all',
+              overflow: 'hidden',
             })}
             style={on ? { background: C.highest, color: C.accent, border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
           >
-            {img &&
-              (src && crop ? (
-                <span
-                  aria-hidden
-                  className={thumb}
-                  style={{
-                    aspectRatio: '1.15',
-                    backgroundImage: `url(${src})`,
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: 'auto 236%',
-                    backgroundPosition: `50% ${(crop(o.id) / (264 - 112)) * 100}%`,
-                  }}
-                />
-              ) : src ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={src} alt="" className={thumb} />
-              ) : (
-                <span aria-hidden className={thumb} style={{ color: C.muted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  ⊘
-                </span>
-              ))}
+            {look ? (
+              <span
+                className={css({
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  borderRadius: '8px',
+                  background: 'radial-gradient(circle at 50% 45%, #8A7FB8, #4A4272)',
+                })}
+              >
+                <LookCanvas look={look(o.id)} crop={crop} className={thumb} />
+              </span>
+            ) : src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src} alt="" className={thumb} />
+            ) : (
+              <span aria-hidden className={thumb} style={{ color: C.muted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                ⊘
+              </span>
+            )}
             {o.label}
           </button>
         )

@@ -112,5 +112,5 @@ export function coverZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
 
 /** ZEP처럼 캐릭터를 따라다니는 확대: 세로로 VIEW_H만큼 보이고, 아주 넓은 화면도 맵 밖은 안 보여요. */
 export function followZoom(scene: Phaser.Scene, worldW: number, worldH: number) {
-  return Math.max(scene.scale.height / VIEW_H, coverZoom(scene, worldW, worldH))
+  return Math.max(scene.scale.height / (scene.scale.height < 500 ? VIEW_H.phone : VIEW_H.desktop), coverZoom(scene, worldW, worldH))
 }
