@@ -59,7 +59,7 @@ export function MovieLab() {
     >
       <h1 className={css({ fontFamily: 'title', fontSize: '34px' })}>엔딩 영화 시험</h1>
       <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' })}>
-        <PixelButton onClick={() => start(samples(12))}>예시 사진 12장으로 보기</PixelButton>
+        <PixelButton onClick={() => start(samples(24))}>예시 사진 24장으로 보기</PixelButton>
         <PixelButton variant="secondary" onClick={() => start(samples(60))}>
           60장일 때 보기
         </PixelButton>
@@ -92,7 +92,7 @@ export function MovieLab() {
         </label>
       </div>
       <p className={css({ textStyle: 'caption', color: 'fg.muted', maxWidth: '460px' })}>
-        휴대폰을 가로로 돌리고 소리를 켜 주세요. 고른 사진은 서버에 올라가지 않고, 글과 이름은 예시로 붙어요.
+        휴대폰을 가로로 돌리고 소리를 켜 주세요. 고른 사진은 서버에 올라가지 않고, 글과 이름은 예시로 붙어요. 12장 이상 고르면 노래가 나오고, 그보다 적으면 짧은 연주곡이 나와요.
       </p>
       {input && <MovieScreen input={input} onClose={() => setInput(null)} />}
     </main>

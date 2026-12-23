@@ -66,7 +66,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
     Film.create(input, setDone, stop.signal)
       .then(async (f) => {
         // 음악을 못 받아도 영화는 보여줘요
-        await m.load(f.finaleAt).catch((e) => console.warn('[movie] 음악 없이 틀어요', e))
+        await m.load(f).catch((e) => console.warn('[movie] 음악 없이 틀어요', e))
         if (stop.signal.aborted) return
         film.current = f
         if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __film: f, __clock: c })

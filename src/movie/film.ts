@@ -1,15 +1,16 @@
 import type { Look } from '@/characters/look'
+import { SONG, SONG_MIN, type Song } from './song'
 
 /**
  * 엔딩 영화. 정해진 시각 t(초)의 화면을 그리는 함수라서, 재생할 때도 영상 파일로 만들 때도 똑같이 써요.
- * 음악이 120BPM(한 마디 2초)이라 모든 장면 길이를 2초의 배수로 맞춰요.
+ * 사진이 12장 이상이면 노래(song.ts)에 맞추고, 그보다 적으면 짧은 연주곡(120BPM, 한 마디 2초)에 맞춰요.
  */
 export type FilmShot = { src: string | Blob; caption: string; name: string; takenAt: number }
 export type FilmInput = { title: string; cast: { name: string; look: Look }[]; shots: FilmShot[] }
 
 export const W = 1280
 export const H = 720
-const FADE = 0.7
+const FADE = 0.45
 const TITLE = 6
 const CAST = 2
 const DAY = 4
@@ -23,7 +24,12 @@ const CREAM = '#FFF3DC'
 const GOLD = '#FFD27A'
 
 type Scene = { at: number; dur: number } & (
-  { kind: 'title' } | { kind: 'cast' } | { kind: 'day'; date: string; line: string; morning: boolean } | { kind: 'photos'; ids: number[] } | { kind: 'finale' }
+  | { kind: 'title' }
+  | { kind: 'cast' }
+  | { kind: 'day'; date: string; line: string; morning: boolean }
+  | { kind: 'photos'; ids: number[] }
+  | { kind: 'count' }
+  | { kind: 'finale'; hit: number; titleAt: number; ids: number[] }
 )
 type Card = { img: HTMLCanvasElement; blur: HTMLCanvasElement; tall: boolean }
 type Strip = { wave: HTMLCanvasElement[]; cheer: HTMLCanvasElement[] }
@@ -87,8 +93,58 @@ export function plan(input: Pick<FilmInput, 'cast' | 'shots'>) {
   })
   flush()
   const finaleAt = at
-  add({ kind: 'finale' }, FINALE)
+  add({ kind: 'finale', hit: HIT, titleAt: HIT, ids: [] }, FINALE)
   return { scenes, finaleAt, total: at }
+}
+
+/** 노래에 맞춘 장면 순서. 사진 수에 따라 한 장의 길이를 늘이거나 줄여서 늘 노래와 같이 끝나요. */
+export function planSong(input: Pick<FilmInput, 'cast' | 'shots'>, song: Song) {
+  const { shots, cast } = input
+  const scenes: Scene[] = []
+  const snap = (t: number) => song.beatAt + Math.round((t - song.beatAt) / song.beat) * song.beat
+  const add = (s: object, at: number, end: number) => scenes.push({ ...s, at, dur: end - at } as Scene)
+  add({ kind: 'title' }, 0, cast.length ? song.castAt : song.photosAt)
+  if (cast.length) add({ kind: 'cast' }, song.castAt, song.photosAt)
+
+  const days: number[][] = []
+  shots.forEach((s, i) => {
+    if (i === 0 || dayOf(shots[i - 1].takenAt) !== dayOf(s.takenAt)) days.push([])
+    days[days.length - 1].push(i)
+  })
+  const CARD = 4.8
+  const room = song.countAt - song.photosAt - CARD * (days.length - 1)
+  let slides: number[][][] = []
+  // 한 화면이 2.4초보다 짧아지면 두 장, 세 장, 네 장씩 묶어요
+  for (let per = 1; per <= 4; per++) {
+    slides = days.map((d) => Array.from({ length: Math.ceil(d.length / per) }, (_, k) => d.slice(k * per, k * per + per)))
+    if (room / slides.reduce((n, d) => n + d.length, 0) >= 2.4) break
+  }
+  const count = slides.reduce((n, d) => n + d.length, 0)
+  let at = song.photosAt
+  slides.forEach((d, k) => {
+    if (k > 0) {
+      const t = shots[d[0][0]].takenAt
+      const h = hourOf(t)
+      const morning = h >= 5 && h < 11
+      const next = dayOf(t) - dayOf(shots[slides[k - 1][0][0]].takenAt) === 1
+      add({ kind: 'day', date: dateText(t), line: next ? (morning ? '다음 날 아침' : '다음 날') : '며칠 뒤', morning }, at, snap(at + CARD))
+      at = snap(at + CARD)
+    }
+    let end = k === slides.length - 1 ? song.countAt : snap(at + (d.length / count) * room)
+    if (k === 0 && slides.length === 2) {
+      // 이틀이면 해돋이를 2절 첫 줄에 맞춰요. 한쪽이 너무 빠르거나 느려지면 그냥 둬요.
+      const a = (song.sunriseAt - at) / d.length
+      const b = (song.countAt - song.sunriseAt - CARD) / slides[1].length
+      if (Math.min(a, b) >= 2 && Math.max(a, b) <= 7.6) end = song.sunriseAt
+    }
+    const cut = (n: number) => (n === 0 ? at : n === d.length ? end : snap(at + ((end - at) * n) / d.length))
+    d.forEach((ids, n) => add({ kind: 'photos', ids }, cut(n), cut(n + 1)))
+    at = end
+  })
+  add({ kind: 'count' }, song.countAt, song.finaleAt)
+  const picks = Array.from({ length: 6 }, (_, k) => Math.floor(((k + 0.5) * shots.length) / 6))
+  add({ kind: 'finale', hit: song.hit - song.finaleAt, titleAt: song.titleAt - song.finaleAt, ids: picks }, song.finaleAt, song.total)
+  return { scenes, finaleAt: song.finaleAt, total: song.total }
 }
 
 async function loadImage(src: string | Blob) {
@@ -155,6 +211,8 @@ export class Film {
   readonly scenes: Scene[]
   readonly total: number
   readonly finaleAt: number
+  /** 노래에 맞춘 영화인지. 사진이 적으면 null */
+  readonly song: Song | null
   private shots: FilmShot[]
   private blobs: Blob[] = []
   private thumbs: HTMLCanvasElement[] = []
@@ -169,7 +227,8 @@ export class Film {
     shots: FilmShot[],
   ) {
     this.shots = shots
-    const p = plan({ cast: input.cast, shots })
+    this.song = shots.length >= SONG_MIN ? SONG : null
+    const p = this.song ? planSong({ cast: input.cast, shots }, this.song) : plan({ cast: input.cast, shots })
     this.scenes = p.scenes
     this.total = p.total
     this.finaleAt = p.finaleAt
@@ -217,7 +276,8 @@ export class Film {
       input.title +
       ok.map((g) => g.shot.caption + g.shot.name).join('') +
       input.cast.map((c) => c.name).join('') +
-      '0123456789월일오전후:년에도 함께하자다음날아침며칠뒤사진장친구명·–'
+      '0123456789월일오전후:년에도 함께하자다음날아침며칠뒤사진장친구명·–' +
+      SONG.lines.map((l) => l[2]).join('')
     const [night, camp] = await Promise.all([
       loadImage('/game3d/scenes/newyear.jpg'),
       loadImage('/game3d/scenes/caravan.jpg'),
@@ -251,7 +311,7 @@ export class Film {
   /** t초 화면을 그릴 준비가 됐는지 */
   ready(t: number) {
     const i = this.sceneAt(t)
-    return [i, t - this.scenes[i].at < FADE ? i - 1 : i].every((k) => k < 0 || this.scenes[k].kind !== 'photos' || this.cards.has(k))
+    return [i, t - this.scenes[i].at < FADE ? i - 1 : i].every((k) => k < 0 || !('ids' in this.scenes[k]) || this.cards.has(k))
   }
 
   /** t초 앞뒤 장면의 사진을 펼쳐두고, 지난 사진은 메모리에서 치워요 */
@@ -261,10 +321,10 @@ export class Film {
     const jobs: Promise<void>[] = []
     for (let k = Math.max(0, i - 1); k <= Math.min(this.scenes.length - 1, i + 2); k++) {
       const s = this.scenes[k]
-      if (s.kind !== 'photos' || this.cards.has(k)) continue
+      if (!('ids' in s) || this.cards.has(k)) continue
       let job = this.busy.get(k)
       if (!job) {
-        job = Promise.all(s.ids.map((id) => this.card(id, s.ids.length)))
+        job = Promise.all(s.ids.map((id) => this.card(id, s.kind === 'finale' ? 2 : s.ids.length)))
           .then((cards) => {
             this.cards.set(k, cards)
             this.busy.delete(k)
@@ -285,7 +345,8 @@ export class Film {
     const img = await loadImage(this.blobs[id])
     const { naturalWidth: iw, naturalHeight: ih } = img
     const tall = ih > iw * 1.05
-    const [bw, bh] = count === 1 ? (tall ? [720, 640] : [1080, 560]) : [count === 2 ? 540 : 360, 480]
+    // 노래가 있으면 맨 아래에 가사 자리를 비워둬요
+    const [bw, bh] = count === 1 ? (tall ? [720, this.song ? 570 : 640] : [1080, this.song ? 480 : 560]) : [Math.min(540, W / count - 60), this.song ? 410 : 480]
     const s = Math.min(bw / iw, bh / ih)
     const w = Math.round(iw * s)
     const h = Math.round(ih * s)
@@ -333,6 +394,31 @@ export class Film {
     }
     this.scene(ctx, i, u)
     ctx.globalAlpha = 1
+    if (this.song) this.sing(ctx, this.song, time)
+  }
+
+  /** 가사 자막과 찰칵 번쩍임 */
+  private sing(ctx: CanvasRenderingContext2D, song: Song, t: number) {
+    for (const at of [song.shutter, song.hit, song.lastShutter]) {
+      const v = (t - at) / (at === song.hit ? 0.35 : 0.6)
+      if (v < 0 || v >= 1) continue
+      ctx.globalAlpha = (1 - v) ** 2 * (at === song.hit ? 0.55 : 0.95)
+      ctx.fillStyle = '#FFFDF5'
+      ctx.fillRect(0, 0, W, H)
+    }
+    ctx.globalAlpha = 1
+    const line = song.lines.find(([a, b]) => t >= a - 0.12 && t < b)
+    if (!line) return
+    const [a, b, words] = line
+    ctx.globalAlpha = out((t - a + 0.12) / 0.22) * clamp((b - t) / 0.18)
+    ctx.font = `36px ${JUA}`
+    const w = ctx.measureText(words).width + 56
+    ctx.fillStyle = 'rgba(12,7,34,0.62)'
+    ctx.beginPath()
+    ctx.roundRect((W - w) / 2, H - 66, w, 54, 27)
+    ctx.fill()
+    text(ctx, words, W / 2, H - 38, { font: `36px ${JUA}`, color: '#FFE3EE', shadow: false })
+    ctx.globalAlpha = 1
   }
 
   private scene(ctx: CanvasRenderingContext2D, i: number, u: number) {
@@ -342,7 +428,8 @@ export class Film {
     else if (s.kind === 'cast') this.cast(ctx, u)
     else if (s.kind === 'day') this.day(ctx, s, u)
     else if (s.kind === 'photos') this.photos(ctx, i, s, u)
-    else this.finale(ctx, u)
+    else if (s.kind === 'count') this.count(ctx, s.at + u)
+    else this.finale(ctx, i, s, u)
     ctx.restore()
   }
 
@@ -369,8 +456,9 @@ export class Film {
 
   private cast(ctx: CanvasRenderingContext2D, u: number) {
     const { cast } = this.input
-    const k = Math.min(cast.length - 1, Math.floor(u / CAST))
-    const v = u - k * CAST
+    const each = this.scenes[1].dur / cast.length
+    const k = Math.min(cast.length - 1, Math.floor(u / each))
+    const v = u - k * each
     const z = 1.08 + u * 0.008
     cover(ctx, this.bg.camp, (W * (1 - z)) / 2, (H * (1 - z)) / 2, W * z, H * z)
     ctx.fillStyle = 'rgba(24,14,58,0.58)'
@@ -399,7 +487,7 @@ export class Film {
       const size = Math.min(104, (104 * 620) / ctx.measureText(cast[n].name).width)
       text(ctx, cast[n].name, strip ? tx + (1 - q) * (left ? 60 : -60) : W / 2, 370, { font: `${size}px ${JUA}`, alpha: q })
     }
-    if (k > 0 && v < 0.3) show(k - 1, v + CAST, 1 - v / 0.3)
+    if (k > 0 && v < 0.3) show(k - 1, v + each, 1 - v / 0.3)
     show(k, v, clamp(v / 0.2))
   }
 
@@ -462,7 +550,7 @@ export class Film {
     const enter = out(u / 0.9)
     const label = shot.caption.trim()
     const cx = tall ? W / 2 + side * 270 : W / 2
-    const cy = tall ? H / 2 : label ? 316 : H / 2 - 14
+    const cy = this.song ? (tall ? 318 : label ? 268 : 290) : tall ? H / 2 : label ? 316 : H / 2 - 14
     ctx.save()
     ctx.translate(cx + side * (10 - 24 * p) + (1 - enter) * side * 46, cy)
     ctx.rotate((side * (0.9 - 1.1 * p) * Math.PI) / 180)
@@ -476,7 +564,7 @@ export class Film {
     if (tall) {
       const x = W / 2 - side * 300
       const lines = this.lines(ctx, label || shot.name, `700 44px ${NOTO}`, 500)
-      const top = H / 2 - (lines.length * 62) / 2 - 14
+      const top = cy - (lines.length * 62) / 2 - 14
       lines.forEach((l, n) => text(ctx, l, x, top + n * 62 + 20 + (1 - q) * 20, { font: `700 44px ${NOTO}`, alpha: q }))
       text(ctx, label ? by : clock(shot.takenAt), x, top + lines.length * 62 + 36, { font: `700 25px ${NOTO}`, color: GOLD, alpha: out((u - 1.1) / 0.7) })
       return
@@ -488,13 +576,14 @@ export class Film {
     ctx.fillStyle = g
     ctx.fillRect(0, H - 190, W, 190)
     const lines = label ? this.lines(ctx, label, `700 36px ${NOTO}`, 1080) : []
-    const last = H - 34
+    const last = this.song ? H - 92 : H - 34
     text(ctx, by, W / 2, last, { font: `700 23px ${NOTO}`, color: GOLD, alpha: out((u - 1) / 0.7) })
     lines.forEach((l, n) => text(ctx, l, W / 2, last - 42 - (lines.length - 1 - n) * 46 + (1 - q) * 16, { font: `700 36px ${NOTO}`, alpha: q }))
   }
 
   private group(ctx: CanvasRenderingContext2D, s: Extract<Scene, { kind: 'photos' }>, cards: Card[], u: number) {
     const cell = W / cards.length
+    const low = this.song ? 52 : 0
     cards.forEach((c, n) => {
       const v = u - n * 0.25
       const e = pop(v / 0.6)
@@ -502,7 +591,7 @@ export class Film {
       const a = ctx.globalAlpha
       ctx.globalAlpha = a * clamp(v / 0.25)
       ctx.save()
-      ctx.translate(cell * (n + 0.5), 310)
+      ctx.translate(cell * (n + 0.5), 310 - low)
       ctx.rotate(((n % 2 ? 1.6 : -1.6) * Math.PI) / 180)
       const z = (0.86 + 0.14 * e) * (1 + u * 0.006)
       ctx.scale(z, z)
@@ -510,13 +599,85 @@ export class Film {
       ctx.restore()
       const shot = this.shots[s.ids[n]]
       const lines = this.lines(ctx, shot.caption, `700 23px ${NOTO}`, cell - 50).slice(0, 3)
-      lines.forEach((l, k) => text(ctx, l, cell * (n + 0.5), 594 + k * 30, { font: `700 23px ${NOTO}` }))
-      text(ctx, shot.name, cell * (n + 0.5), 594 + lines.length * 30 + 4, { font: `700 20px ${NOTO}`, color: GOLD })
+      lines.forEach((l, k) => text(ctx, l, cell * (n + 0.5), 594 - low + k * 30, { font: `700 23px ${NOTO}` }))
+      text(ctx, shot.name, cell * (n + 0.5), 594 - low + lines.length * 30 + 4, { font: `700 20px ${NOTO}`, color: GOLD })
       ctx.globalAlpha = a
     })
   }
 
-  private finale(ctx: CanvasRenderingContext2D, u: number) {
+  /** 셋, 둘, 하나, 찰칵! 다 같이 찍는 단체 사진 */
+  private count(ctx: CanvasRenderingContext2D, t: number) {
+    const song = this.song!
+    const base = ctx.globalAlpha
+    const shot = t >= song.shutter
+    const v = t - song.shutter
+    const group = () => {
+      cover(ctx, this.bg.night, 0, -60, W, H + 60)
+      ctx.fillStyle = 'rgba(20,12,52,0.32)'
+      ctx.fillRect(0, 0, W, H)
+      const n = this.strips.length
+      const step = Math.min(270, 1080 / Math.max(1, n))
+      this.strips.forEach((s, k) => {
+        const f = s.wave[Math.floor((shot ? song.shutter : t) * 12 + k * 5) % s.wave.length]
+        const h = Math.min(430, step * 1.75)
+        const w = (h * f.width) / f.height
+        ctx.drawImage(f, W / 2 + (k - (n - 1) / 2) * step - w / 2, 650 - h, w, h)
+      })
+    }
+    if (!shot) {
+      group()
+      // 카메라 화면 모서리
+      ctx.strokeStyle = '#FFF3DC'
+      ctx.lineWidth = 6
+      ctx.lineCap = 'round'
+      for (const [x, y, dx, dy] of [
+        [70, 60, 1, 1],
+        [W - 70, 60, -1, 1],
+        [70, H - 60, 1, -1],
+        [W - 70, H - 60, -1, -1],
+      ]) {
+        ctx.beginPath()
+        ctx.moveTo(x + dx * 80, y)
+        ctx.lineTo(x, y)
+        ctx.lineTo(x, y + dy * 80)
+        ctx.stroke()
+      }
+      const [num, at]: [string, number] = t >= song.one ? ['1', song.one] : t >= song.two ? ['2', song.two] : t >= song.three ? ['3', song.three] : ['', 0]
+      if (!num) return
+      const e = pop((t - at) / 0.3)
+      ctx.save()
+      ctx.translate(W / 2, 170)
+      ctx.scale(1.7 - 0.7 * e, 1.7 - 0.7 * e)
+      text(ctx, num, 0, 0, { font: `230px ${JUA}`, color: GOLD, alpha: clamp((t - at) / 0.1) })
+      ctx.restore()
+      return
+    }
+    // 찍힌 사진이 인화지로 나와요
+    ctx.fillStyle = '#1A1040'
+    ctx.fillRect(0, 0, W, H)
+    twinkle(ctx, t)
+    ctx.globalAlpha = base
+    const e = out(v / 0.8)
+    const z = 0.98 - 0.26 * e
+    ctx.save()
+    ctx.translate(W / 2, H / 2 - 46 * e)
+    ctx.rotate((-3 * e * Math.PI) / 180)
+    ctx.scale(z, z)
+    ctx.translate(-W / 2, -H / 2)
+    ctx.fillStyle = '#FFF8EA'
+    ctx.beginPath()
+    ctx.roundRect(-26, -26, W + 52, H + 92, 14)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.rect(0, 0, W, H)
+    ctx.clip()
+    group()
+    ctx.restore()
+  }
+
+  private finale(ctx: CanvasRenderingContext2D, i: number, s: Extract<Scene, { kind: 'finale' }>, u: number) {
+    const { hit, titleAt } = s
+    const lift = this.song ? 70 : 0
     ctx.fillStyle = '#120B33'
     ctx.fillRect(0, 0, W, H)
     const base = ctx.globalAlpha
@@ -525,25 +686,25 @@ export class Film {
     const cells = k * k
     const cw = W / k
     const ch = H / k
-    const dim = out((u - HIT) / 0.8)
-    const z = 1 + 0.05 * (u / FINALE)
+    const dim = out((u - hit) / 0.8)
+    const z = 1 + 0.05 * (u / s.dur)
     if (this.thumbs.length) {
       ctx.save()
       ctx.translate(W / 2, H / 2)
       ctx.scale(z, z)
       ctx.translate(-W / 2, -H / 2)
       for (let n = 0; n < cells; n++) {
-        const v = (u - 0.2 - rand(n + 3) * 2.6) / 0.75
+        const v = (u - 0.2 - rand(n + 3) * (hit - 1.4)) / 0.75
         if (v <= 0) continue
         const e = out(v)
         const x = (n % k) * cw
         const y = Math.floor(n / k) * ch
-        const s = 1.9 - 0.9 * e
+        const big = 1.9 - 0.9 * e
         ctx.save()
         ctx.globalAlpha = base * clamp(v * 2.5)
         ctx.translate(x + cw / 2 + (rand(n + 9) - 0.5) * 500 * (1 - e), y + ch / 2 + (rand(n + 21) - 0.5) * 400 * (1 - e))
         ctx.rotate((rand(n + 33) - 0.5) * 1.2 * (1 - e))
-        ctx.drawImage(this.thumbs[n % this.thumbs.length], (-cw / 2 + 3) * s, (-ch / 2 + 3) * s, (cw - 6) * s, (ch - 6) * s)
+        ctx.drawImage(this.thumbs[n % this.thumbs.length], (-cw / 2 + 3) * big, (-ch / 2 + 3) * big, (cw - 6) * big, (ch - 6) * big)
         ctx.restore()
       }
       ctx.restore()
@@ -555,29 +716,48 @@ export class Film {
     ctx.fillStyle = veil
     ctx.fillRect(0, 0, W, H)
     ctx.globalAlpha = base
-    if (u < HIT) return
-    const w = u - HIT
-    fireworks(ctx, w)
+    if (u < hit) return
+    const w = u - hit
+    fireworks(ctx, w, s.dur - hit)
     ctx.globalAlpha = base
 
     const { cast } = this.input
     const step = Math.min(230, 1100 / Math.max(1, cast.length))
-    this.strips.forEach((s, n) => {
+    this.strips.forEach((strip, n) => {
       const e = pop((w - 0.3 - n * 0.12) / 0.6)
-      const f = s.cheer[Math.floor(w * 12 + n * 3) % s.cheer.length]
-      const h = Math.min(330, step * 1.55)
+      const f = strip.cheer[Math.floor(w * 12 + n * 3) % strip.cheer.length]
+      const h = Math.min(this.song ? 290 : 330, step * 1.55)
       const width = (h * f.width) / f.height
-      ctx.drawImage(f, W / 2 + (n - (cast.length - 1) / 2) * step - width / 2, H - 12 - h * e, width, h)
+      ctx.drawImage(f, W / 2 + (n - (cast.length - 1) / 2) * step - width / 2, H - 12 - lift - h * e, width, h)
     })
-    const p = pop(w / 0.6)
-    const q = clamp(w / 0.25)
+    // 마지막 후렴: 추억이 네 박마다 한 장씩 크게 튀어나와 쌓여요
+    const cards = this.cards.get(i)
+    const v = u - titleAt
+    cards?.forEach((c, n) => {
+      const a = w - 0.8 - n * 1.6
+      const gone = clamp((v + 0.5) / 0.5)
+      if (a <= 0 || gone >= 1) return
+      const e = pop(a / 0.45)
+      ctx.save()
+      ctx.globalAlpha = base * clamp(a / 0.12) * (1 - gone)
+      ctx.translate(W / 2 + [-340, 330, -20, -390, 370, 10][n % 6], [215, 235, 225, 260, 210, 235][n % 6] - gone * 60)
+      ctx.rotate((([-7, 6, -2, 5, -5, 2][n % 6] + (1 - e) * 14) * Math.PI) / 180)
+      const z = (1.5 - 0.5 * e) * 0.94
+      ctx.scale(z, z)
+      ctx.drawImage(c.img, -c.img.width / 2, -c.img.height / 2)
+      ctx.restore()
+    })
+    ctx.globalAlpha = base
+    if (v < 0) return
+    const p = pop(v / 0.6)
+    const q = clamp(v / 0.25)
     ctx.save()
     ctx.translate(W / 2, 210)
     ctx.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p)
     text(ctx, '2027년에도 함께하자', 0, 0, { font: `112px ${JUA}`, alpha: q })
     ctx.restore()
     const people = cast.length || new Set(this.shots.map((s) => s.name)).size
-    text(ctx, `친구 ${people}명 · 사진 ${this.shots.length}장`, W / 2, 308, { font: `700 30px ${NOTO}`, color: GOLD, alpha: out((w - 1.4) / 0.9) })
+    text(ctx, `친구 ${people}명 · 사진 ${this.shots.length}장`, W / 2, 308, { font: `700 30px ${NOTO}`, color: GOLD, alpha: out((v - 1.4) / 0.9) })
   }
 
   private lines(ctx: CanvasRenderingContext2D, s: string, font: string, width: number) {
@@ -606,10 +786,10 @@ function twinkle(ctx: CanvasRenderingContext2D, u: number) {
 }
 
 const SPARK = ['#FFD27A', '#FF8FB8', '#8AD8FF', '#B79BFF', '#9AFFC8', '#FFF3DC']
-function fireworks(ctx: CanvasRenderingContext2D, w: number) {
+function fireworks(ctx: CanvasRenderingContext2D, w: number, length: number) {
   const base = ctx.globalAlpha
   ctx.globalCompositeOperation = 'lighter'
-  for (let n = 0; n < 24; n++) {
+  for (let n = 0; n < length / 0.42; n++) {
     const at = n < 3 ? n * 0.08 : 0.4 + n * 0.42
     const v = (w - at) / 1.7
     if (v <= 0 || v >= 1) continue

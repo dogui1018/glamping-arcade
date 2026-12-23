@@ -1,10 +1,10 @@
-import { FINALE } from './film'
+import { FINALE, type Film } from './film'
 
 /** 영화 음악. 16초짜리 조각을 마디에 맞춰 이어 틀고, 마무리에서 끝 곡으로 넘어가요. (scripts/make_movie_music.py) */
 const PART = 16
 /** 조각이 겹치는 순간에도 소리가 찌그러지지 않게 조금 낮춰요 */
 const LEVEL = 0.8
-type Name = 'intro' | 'a' | 'b' | 'c' | 'end'
+type Name = 'song' | 'intro' | 'a' | 'b' | 'c' | 'end'
 
 let ctx: AudioContext | null = null
 /** 버튼을 누른 그 순간에 불러야 휴대폰이 소리를 허락해요 */
@@ -45,11 +45,12 @@ export class Music {
   private playing: { src: AudioBufferSourceNode; gain: GainNode }[] = []
   private master?: GainNode
 
-  async load(finaleAt: number) {
+  async load(film: Film) {
     unlockAudio()
     if (!ctx) return
     const ac = ctx
-    this.parts = await Promise.all(score(finaleAt).map(async (p) => ({ ...p, buffer: await load(ac, p.name) })))
+    const list = film.song ? [{ name: 'song' as const, at: 0, until: film.total + 4 }] : score(film.finaleAt)
+    this.parts = await Promise.all(list.map(async (p) => ({ ...p, buffer: await load(ac, p.name) })))
     this.master = ac.createGain()
     this.master.gain.value = LEVEL
     this.master.connect(ac.destination)
