@@ -2,19 +2,22 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { css } from 'styled-system/css'
-import { ChoiceMenu, CountdownTimer, IconButton, PhotoFrame, PixelButton, PixelInput, PixelTextarea, SceneScreen, SealedCounter, frameStyle, toast } from '@/components/ui'
-import { gameStore, useGameStore } from '@/game/store'
+import { ChoiceMenu, CountdownTimer, IconButton, PhotoFrame, PixelButton, PixelTextarea, SceneScreen, SealedCounter, frameStyle, toast } from '@/components/ui'
+import { gameStore, useGameStore, type WindowId } from '@/game/store'
 import { SPOTS } from '@/game/spots'
 import { ENDING_AT } from '@/config/event'
 import { addMemory, compressPhoto, photoUrl, useMemories } from '@/memories/local'
 import { syncNow, useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
+import { AdminPanel } from './AdminPanel'
+import { AlbumScreen } from './AlbumScreen'
 
 /** 스팟에서 A를 누르면 뜨는 창. 열려 있는 동안 캐릭터는 멈춰요. */
-export function SpotWindow() {
+export function SpotWindow({ code }: { code: string }) {
   const open = useGameStore((s) => s.openSpot)
   if (!open) return null
   const close = () => gameStore.getState().pressB()
+  if (open === 'album') return <AlbumScreen code={code} />
 
   // 카라반, 모닥불, 게임기는 3D 캠프 사진을 배경으로 써요
   const scene = open === 'tent' ? <CaravanScene onBack={close} /> : open === 'info' ? <PlazaScene onBack={close} /> : open === 'arcade' ? <GameScene onBack={close} /> : null
@@ -24,27 +27,25 @@ export function SpotWindow() {
       className={css({ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'rgba(10,8,30,0.7)', padding: '3' })}
       onClick={(e) => e.target === e.currentTarget && close()}
     >
-      {scene ?? <FramedWindow id={open} onBack={close} />}
+      {scene ?? <FramedWindow id={open} code={code} onBack={close} />}
     </div>
   )
 }
 
 /** 배경 사진이 없는 스팟: 금색 테두리 창 + 뒤로가기 아이콘 */
-function FramedWindow({ id, onBack }: { id: NonNullable<ReturnType<typeof gameStore.getState>['openSpot']>; onBack: () => void }) {
+function FramedWindow({ id, code, onBack }: { id: WindowId; code: string; onBack: () => void }) {
   const spot = SPOTS.find((s) => s.id === id)
   const title = id === 'admin' ? '관리자' : spot!.title
-  const screenId = id === 'admin' ? 'A-01' : spot!.screenId
   return (
     <section role="dialog" aria-label={title} style={frameStyle('dialog')} className={css({ width: 'min(560px, 86vw)', maxHeight: '90dvh', overflowY: 'auto', color: 'cream' })}>
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingInline: '2', paddingTop: '2' })}>
         <IconButton icon="back" label="뒤로 (B)" size={34} onClick={onBack} />
         <span className={css({ fontFamily: 'title', fontSize: '17px', color: 'spark', flex: 1 })}>{title}</span>
-        <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>{screenId}</span>
       </header>
       <div className={css({ padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })}>
         {id === 'photo' && <PhotoBody />}
         {id === 'gate' && <GateBody />}
-        {id === 'admin' && <AdminBody />}
+        {id === 'admin' && <AdminPanel code={code} />}
       </div>
     </section>
   )
@@ -178,26 +179,17 @@ function PhotoBody() {
 
 function GateBody() {
   const endingOpen = useGameStore((s) => s.endingOpen)
-  if (endingOpen) return <Note>엔딩이 열렸어요! 모두의 추억 앨범은 곧 여기에서 볼 수 있어요.</Note>
+  if (endingOpen)
+    return (
+      <>
+        <Note>엔딩이 열렸어요! 모두가 봉인해 둔 추억을 함께 봐요.</Note>
+        <PixelButton onClick={() => gameStore.getState().openSpotWindow('album')}>추억 앨범 열기</PixelButton>
+      </>
+    )
   return (
     <>
       <Note>엔딩 시각이 되면 이 선착장에서 모두의 추억이 열려요. 그때까지는 봉인돼 있어요.</Note>
       <CountdownTimer target={ENDING_AT} label="열리기까지" />
-      <PixelButton variant="secondary" onClick={() => gameStore.getState().openEnding()}>
-        (프로토타입) 지금 열어보기
-      </PixelButton>
-    </>
-  )
-}
-
-function AdminBody() {
-  return (
-    <>
-      <Note>코나미 커맨드 성공! PIN 확인은 M4에서 서버와 연결해요.</Note>
-      <PixelInput label="관리자 PIN" inputMode="numeric" maxLength={4} />
-      <PixelButton variant="danger" onClick={() => gameStore.getState().openEnding()}>
-        엔딩 지금 열기
-      </PixelButton>
     </>
   )
 }
