@@ -12,12 +12,12 @@ type Props = {
 }
 
 const STATUS_LABEL: Record<Exclude<PhotoStatus, 'ready'>, string> = {
-  loading: 'LOADING...',
-  uploading: 'UPLOADING...',
-  failed: 'FAILED',
+  loading: '사진 고르기',
+  uploading: '봉인하는 중…',
+  failed: '실패했어요',
 }
 
-/** 픽셀 테두리 사진 액자. 정사각형 비율로 잘라서 보여줘요. */
+/** 즉석 사진 액자. 정사각형 비율로 잘라서 보여줘요. */
 export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Props) {
   return (
     <figure
@@ -25,10 +25,11 @@ export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Pro
         bg: 'fg.default',
         padding: '2',
         paddingBottom: caption ? '1' : '2',
-        boxShadow: 'pixel',
+        borderRadius: '12px',
+        boxShadow: '0 6px 18px rgba(8,5,30,0.4)',
       })}
     >
-      <div className={css({ position: 'relative', aspectRatio: '1 / 1', bg: 'bg.panelAlt', overflow: 'hidden' })}>
+      <div className={css({ position: 'relative', aspectRatio: '1 / 1', bg: 'bg.panelAlt', borderRadius: '6px', overflow: 'hidden' })}>
         {src && (
           // 사용자 업로드 사진이라 next/image 최적화 대신 서명 URL을 그대로 써요.
           // eslint-disable-next-line @next/next/no-img-element
@@ -58,9 +59,7 @@ export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Pro
               color: status === 'failed' ? 'status.danger' : 'fg.default',
             })}
           >
-            <span className={css({ animation: status === 'failed' ? 'none' : 'blink 1s steps(2) infinite' })}>
-              {STATUS_LABEL[status]}
-            </span>
+            <span className={css({ animation: status === 'uploading' ? 'blink 1s steps(2) infinite' : 'none' })}>{STATUS_LABEL[status]}</span>
             {status === 'failed' && onRetry && (
               <button type="button" onClick={onRetry} className={css({ textDecoration: 'underline', cursor: 'pointer' })}>
                 다시 시도
@@ -69,9 +68,7 @@ export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Pro
           </div>
         )}
       </div>
-      {caption && (
-        <figcaption className={css({ textStyle: 'caption', color: 'bg.night', paddingTop: '1' })}>{caption}</figcaption>
-      )}
+      {caption && <figcaption className={css({ textStyle: 'caption', color: 'bg.night', paddingTop: '1' })}>{caption}</figcaption>}
     </figure>
   )
 }

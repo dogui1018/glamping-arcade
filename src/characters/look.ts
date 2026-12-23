@@ -1,83 +1,124 @@
-import { PARTY_DATA } from './partyData'
-
-/** 4인 파티 자리 (디자인 시트의 남2·여2) */
-export type PartyId = keyof typeof PARTY_DATA.chars
-export const PARTY_IDS = Object.keys(PARTY_DATA.chars) as PartyId[]
-
-export type Hat = 'none' | 'party'
-export type Prop = 'none' | 'lantern' | 'camera' | 'sparkler' | 'cocoa'
-
-/** 꾸미기 설정 (Stitch '4인 파티 커스터마이징' 시안의 항목) */
+/**
+ * 꾸미기 설정 (3D). KayKit 캐릭터들의 머리·모자·상의·하의를 섞어 입고, 부위마다 색을 돌려요.
+ * 서버에는 character(p1~p4)와 look(이 객체)이 저장돼요.
+ */
+export type PersonId = 'mina' | 'jun' | 'hiker' | 'driver' | 'elfa' | 'elfb' | 'witch'
 export type Look = {
-  hairColor: string
-  outfitColor: string
-  /** 'none'이면 캐릭터 원래 모습 (스카프가 그려진 캐릭터는 원래 색) */
-  scarfColor: string
-  hat: Hat
-  glasses: boolean
-  blush: boolean
-  prop: Prop
+  head: PersonId
+  hat: 'none' | 'hiker' | 'elfa' | 'witch'
+  glasses: 'none' | 'mina' | 'witch' | 'driver'
+  top: PersonId
+  bottom: PersonId
+  bag: 'none' | 'mina' | 'jun' | 'hiker'
+  /** 색 돌리기 (0~330도, 0이면 원래 색). 피부색은 바뀌지 않아요 */
+  headHue: number
+  hatHue: number
+  topHue: number
+  bottomHue: number
+  bagHue: number
 }
 
-export const HAT_OPTIONS: { id: Hat; label: string }[] = [
-  { id: 'none', label: '기본 모자' },
-  { id: 'party', label: '2027 파티모자' },
+type Option<T> = { id: T; label: string }
+export const HEADS: Option<PersonId>[] = [
+  { id: 'jun', label: '파란 머리와 캡' },
+  { id: 'mina', label: '청록 단발과 캡' },
+  { id: 'driver', label: '짧은 머리' },
+  { id: 'elfb', label: '앞머리 숏컷' },
+  { id: 'elfa', label: '묶은 머리' },
+  { id: 'witch', label: '긴 단발' },
+  { id: 'hiker', label: '턱수염' },
 ]
-
-export const PROP_OPTIONS: { id: Prop; label: string }[] = [
+export const HATS: Option<Look['hat']>[] = [
   { id: 'none', label: '없음' },
-  { id: 'lantern', label: '따뜻한 랜턴' },
-  { id: 'camera', label: '레트로 카메라' },
-  { id: 'sparkler', label: '2027 스파클러' },
-  { id: 'cocoa', label: '마시멜로 코코아' },
+  { id: 'hiker', label: '캡 모자' },
+  { id: 'elfa', label: '방울 모자' },
+  { id: 'witch', label: '마녀 모자' },
 ]
+export const GLASSES: Option<Look['glasses']>[] = [
+  { id: 'none', label: '없음' },
+  { id: 'mina', label: '뿔테 안경' },
+  { id: 'witch', label: '동그란 안경' },
+  { id: 'driver', label: '선글라스' },
+]
+export const TOPS: Option<PersonId>[] = [
+  { id: 'jun', label: '패딩 조끼' },
+  { id: 'mina', label: '크롭 조끼' },
+  { id: 'hiker', label: '등산 패딩' },
+  { id: 'driver', label: '코트' },
+  { id: 'elfa', label: '요정 원피스' },
+  { id: 'witch', label: '멜빵 치마' },
+]
+export const BOTTOMS: Option<PersonId>[] = [
+  { id: 'jun', label: '청바지와 하이탑' },
+  { id: 'mina', label: '반바지와 하이탑' },
+  { id: 'hiker', label: '등산 바지' },
+  { id: 'driver', label: '청바지와 운동화' },
+  { id: 'elfa', label: '줄무늬 양말' },
+  { id: 'witch', label: '갈색 부츠' },
+]
+export const BAGS: Option<Look['bag']>[] = [
+  { id: 'none', label: '없음' },
+  { id: 'jun', label: '고양이 배낭' },
+  { id: 'mina', label: '배지 배낭' },
+  { id: 'hiker', label: '등산 배낭' },
+]
+/** 캡이 머리에 붙어 있어서 다른 모자를 못 쓰는 머리 */
+export const CAPPED: PersonId[] = ['mina', 'jun']
 
-export const { hairColors: HAIR_COLORS, outfitColors: OUTFIT_COLORS, scarfColors: SCARF_COLORS } = PARTY_DATA
+const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', headHue: 0, hatHue: 0, topHue: 0, bottomHue: 0, bagHue: 0 } as const
+
+/** 4인 파티 자리 (남2·여2)와 기본 모습 */
+const PARTY = {
+  p1: { name: '민준', gender: '남', look: { ...PLAIN, head: 'jun', top: 'jun', bottom: 'jun', bag: 'jun' } },
+  p2: { name: '서준', gender: '남', look: { ...PLAIN, head: 'driver', top: 'driver', bottom: 'driver' } },
+  p3: { name: '하은', gender: '여', look: { ...PLAIN, head: 'elfa', hat: 'elfa', top: 'elfa', bottom: 'elfa' } },
+  p4: { name: '지우', gender: '여', look: { ...PLAIN, head: 'witch', glasses: 'witch', top: 'hiker', bottom: 'hiker', topHue: 300 } },
+} as const satisfies Record<string, { name: string; gender: string; look: Look }>
+export type PartyId = keyof typeof PARTY
+export const PARTY_IDS = Object.keys(PARTY) as PartyId[]
 
 export function isPartyId(v: unknown): v is PartyId {
   return typeof v === 'string' && (PARTY_IDS as string[]).includes(v)
 }
+export const partyInfo = (id: PartyId) => PARTY[id]
+export const defaultLook = (id: PartyId): Look => ({ ...PARTY[id].look })
 
-export function partyInfo(id: PartyId) {
-  return PARTY_DATA.chars[id]
-}
-
-export function defaultLook(id: PartyId): Look {
-  return { ...(PARTY_DATA.chars[id].look as unknown as Look) }
-}
-
-const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]
-
+const pick = <T>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]
+const anyHue = () => (Math.random() < 0.4 ? 0 : 30 * Math.floor(Math.random() * 12))
 export function randomLook(): Look {
   return {
-    hairColor: pick(HAIR_COLORS).hex,
-    outfitColor: pick(OUTFIT_COLORS).hex,
-    scarfColor: pick(SCARF_COLORS).hex,
-    hat: pick(HAT_OPTIONS).id,
-    glasses: Math.random() > 0.6,
-    blush: Math.random() > 0.3,
-    prop: pick(PROP_OPTIONS).id,
+    head: pick(HEADS).id,
+    hat: pick(HATS).id,
+    glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
+    top: pick(TOPS).id,
+    bottom: pick(BOTTOMS).id,
+    bag: pick(BAGS).id,
+    headHue: anyHue(),
+    hatHue: anyHue(),
+    topHue: anyHue(),
+    bottomHue: anyHue(),
+    bagHue: anyHue(),
   }
 }
 
-/** 저장된 값이 이상해도 그릴 수 있게 빈 곳은 기본값으로 채워요 */
+/** 저장된 값이 이상하거나 예전(2D) 버전이면 기본 모습으로 채워요 */
 export function normalizeLook(id: PartyId, raw: unknown): Look {
   const d = defaultLook(id)
-  if (!raw || typeof raw !== 'object') return d
+  if (!raw || typeof raw !== 'object' || !('head' in raw)) return d
   const r = raw as Partial<Look>
-  const hex = (v: unknown, fb: string) => (typeof v === 'string' && (/^#[0-9a-f]{6}$/i.test(v) || v === 'none') ? v : fb)
+  const one = <T>(opts: Option<T>[], v: unknown, fb: T) => (opts.some((o) => o.id === v) ? (v as T) : fb)
+  const hue = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? ((Math.round(v) % 360) + 360) % 360 : 0)
   return {
-    hairColor: hex(r.hairColor, d.hairColor),
-    outfitColor: hex(r.outfitColor, d.outfitColor),
-    scarfColor: hex(r.scarfColor, d.scarfColor),
-    hat: HAT_OPTIONS.some((h) => h.id === r.hat) ? (r.hat as Hat) : d.hat,
-    glasses: typeof r.glasses === 'boolean' ? r.glasses : d.glasses,
-    blush: typeof r.blush === 'boolean' ? r.blush : d.blush,
-    prop: PROP_OPTIONS.some((p) => p.id === r.prop) ? (r.prop as Prop) : d.prop,
+    head: one(HEADS, r.head, d.head),
+    hat: one(HATS, r.hat, 'none'),
+    glasses: one(GLASSES, r.glasses, 'none'),
+    top: one(TOPS, r.top, d.top),
+    bottom: one(BOTTOMS, r.bottom, d.bottom),
+    bag: one(BAGS, r.bag, 'none'),
+    headHue: hue(r.headHue),
+    hatHue: hue(r.hatHue),
+    topHue: hue(r.topHue),
+    bottomHue: hue(r.bottomHue),
+    bagHue: hue(r.bagHue),
   }
-}
-
-/** 같은 설정이면 같은 텍스처를 쓰도록 짧은 키 */
-export function lookKey(id: PartyId, look: Look) {
-  return [id, look.hairColor, look.outfitColor, look.scarfColor, look.hat, +look.glasses, +look.blush, look.prop].join('_').replace(/#/g, '')
 }

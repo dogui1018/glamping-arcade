@@ -15,52 +15,21 @@ pnpm dev
 
 `.env.example`의 값은 공개해도 되는 주소와 공개 키라서 그대로 쓰면 돼요. DB를 새로 만들 때는 `supabase/migrations/`의 SQL을 번호 순서대로 실행하세요.
 
-## 그림 파일
+## 3D 캠프
 
-게임에 쓰는 그림(배경, UI 조각, 캐릭터)은 모두 직접 만든 그림이라 가공한 결과를 `public/game/` 에 함께 올려요. 원본 시트와 그림은 저장소 밖에 두고, 아래 스크립트로 다시 만들 수 있어요.
+three.js로 그려요. 코드는 `src/three/`.
 
-## UI 디자인 조각
+- `camp.ts` 땅·호수·숲·카라반·모닥불·폭죽과 물건 배치, 걸을 수 있는 곳
+- `people.ts` 캐릭터 (머리·모자·상의·하의 바꿔 입기, 색 돌리기, 동작)
+- `world.ts` 게임 화면 (이동, 카메라, 스팟, 친구), `stage.ts`·`portrait.ts` 꾸미기 화면
+- 스팟 위치는 `src/game/spots.ts`, 꾸미기 목록은 `src/characters/look.ts`
 
-버튼, 대화창, 말풍선, 아이콘, 아이템, 효과, 화면 목업(카라반 내부·모닥불·게임기·새해 카운트다운)은 UI 디자인 시트 4장에서 오려 써요.
+창 배경(`public/game3d/scenes/`)은 3D 캠프를 찍은 사진이고, 버튼·창·아이콘은 CSS와 SVG예요.
 
-1. 시트 4장을 한 폴더에 `sheet_controls.jpg`, `sheet_items.jpg`, `sheet_main.png`, `sheet_countdown.jpg` 이름으로 모아요.
-2. `python3 scripts/prepare_ui.py <폴더>` → `public/game/ui/`와 `src/ui/uiAssets.ts`가 생겨요. 오릴 위치는 `art/ui/pieces.py`.
-3. 판 모양 조각(대화창, 버튼, 말풍선)은 `Frame`/`frameStyle`(9-slice)로 늘려 써요.
-
-## 캠프 배경
-
-캠프 맵은 AI로 뽑은 밤 캠프 그림 한 장(카라반, 벨텐트, 캠프파이어, 호수)을 게임용으로 정리해서 써요. 원본은 저장소 밖에 두고 가공한 결과만 올려요.
-
-1. `python3 scripts/prepare_ref_camp.py <원본 png>` → `public/game/ref/`에 320×180 배경, 걸을 수 있는 곳 지도, 가림 조각이 생기고 `src/game/refCamp.ts`가 갱신돼요.
-2. 걸을 수 있는 땅, 장애물 발밑, 가림 물체, 스팟, 불빛 위치는 `art/ref_camp/layout.py` 에서 고쳐요.
-
-## 4인 파티 캐릭터
-
-캐릭터는 '4인 파티 캐릭터 시트'(남2·여2)에서 오려 쓰고, 꾸미기(머리·옷·스카프 색, 파티모자, 안경, 볼터치, 소품)는 브라우저에서 그려요.
-
-1. 시트를 UI 시트와 같은 폴더에 `sheet_party.jpg` 이름으로 둬요.
-2. `python3 scripts/prepare_chars.py <폴더>` → `public/game/chars/`에 캐릭터, 색 바꿀 부위 지도, 액세서리가 생기고 `src/characters/partyData.ts`가 갱신돼요. 오릴 위치와 부위 규칙은 `art/chars/party.py`.
-3. 꾸미기 설정은 `src/characters/look.ts`, 그리기는 `src/characters/compose.ts`.
-
-## 폴더 구조
-
-```
-src/
-  app/              # 라우트. 화면 ID별 페이지 (H, M, G, E, A)
-  components/ui/    # 공통 픽셀 컴포넌트
-  lib/              # Supabase 클라이언트
-  stores/           # Zustand (기기 토큰, 소리 설정)
-  fonts/            # Galmuri (SIL OFL 1.1)
-panda.config.ts     # 디자인 토큰
-supabase/           # DB 스키마
-```
-
-## 작업 규칙
-
-- 브랜치: `feat/M-01-capture`처럼 화면 ID를 붙여요.
-- 커밋: `feat(M-01): 사진 압축 후 업로드`
-- PR마다 CI(lint, typecheck, build)가 돌아요.
+캐릭터와 물건 모델은 [KayKit](https://kaylousberg.itch.io/)(Kay Lousberg, CC0)이에요. 카라반, 호수, 불꽃, 가랜드는 코드로 만들었어요.
+모델을 다시 묶을 때: `node scripts/prepare_3d.mjs <모델 저장소 폴더>` → `public/game3d/`
 
 ## 폰트
 
 [Jua](https://fonts.google.com/specimen/Jua)(제목), [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR)(본문), 둘 다 SIL Open Font License 1.1. `@fontsource` 패키지로 넣어서 외부 요청이 없어요.
+

@@ -2,16 +2,18 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { css, cx } from 'styled-system/css'
+import { css } from 'styled-system/css'
 import { IconButton, toast } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
-  HAIR_COLORS,
-  HAT_OPTIONS,
-  OUTFIT_COLORS,
+  BAGS,
+  BOTTOMS,
+  CAPPED,
+  GLASSES,
+  HATS,
+  HEADS,
   PARTY_IDS,
-  PROP_OPTIONS,
-  SCARF_COLORS,
+  TOPS,
   defaultLook,
   isPartyId,
   normalizeLook,
@@ -20,12 +22,14 @@ import {
   type Look,
   type PartyId,
 } from '@/characters/look'
+import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
-import { PartyFigure } from './PartyFigure'
+import { PartyStage } from './PartyStage'
+import { Portrait } from './Portrait'
 
 /**
  * H-03 파티 커스터마이징 (Stitch '4인 파티 커스터마이징' 시안을 가로 화면에 맞춘 것).
- * 4명 중 내 자리를 고르고, 이름과 머리·옷·스카프·모자·안경·볼터치·소품을 꾸며요.
+ * 왼쪽 무대에 내 3D 캐릭터가 서 있고, 오른쪽에서 머리·모자·옷·가방과 색을 바꿔요.
  */
 export function PartyScreen({ code }: { code: string }) {
   const hydrated = useSessionHydrated()
@@ -51,11 +55,13 @@ const C = {
   muted: '#CBC4D2',
 }
 
-type Tab = 'hair' | 'outfit' | 'props'
+type Tab = 'head' | 'hat' | 'top' | 'bottom' | 'bag'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'hair', label: '헤어 · 모자' },
-  { id: 'outfit', label: '의상 · 스카프' },
-  { id: 'props', label: '소품 · 장식' },
+  { id: 'head', label: '머리' },
+  { id: 'hat', label: '모자·안경' },
+  { id: 'top', label: '상의' },
+  { id: 'bottom', label: '하의' },
+  { id: 'bag', label: '가방' },
 ]
 
 function PartyEditor({ code }: { code: string }) {
@@ -69,7 +75,7 @@ function PartyEditor({ code }: { code: string }) {
     return all
   })
   const [nickname, setNickname] = useState(saved?.nickname ?? '')
-  const [tab, setTab] = useState<Tab>('hair')
+  const [tab, setTab] = useState<Tab>('head')
   const look = looks[active]
   const info = partyInfo(active)
   const myName = nickname.trim() || info.name
@@ -87,7 +93,17 @@ function PartyEditor({ code }: { code: string }) {
   return (
     <main
       data-screen="H-03"
-      className={css({ height: '100dvh', display: 'flex', flexDirection: 'column', gap: '2', paddingBlock: '2', maxWidth: '1100px', marginInline: 'auto', color: C.text, fontFamily: 'body' })}
+      className={css({
+        height: '100dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '2',
+        paddingBlock: '2',
+        maxWidth: '1100px',
+        marginInline: 'auto',
+        color: C.text,
+        fontFamily: 'body',
+      })}
       style={{ paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))', background: C.surface }}
     >
       {/* 위쪽 줄 */}
@@ -106,130 +122,147 @@ function PartyEditor({ code }: { code: string }) {
         </button>
       </header>
 
-      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '1.05fr 1fr', gap: '3' })}>
-        {/* 왼쪽: 2027 스테이지 미리보기 + 대사 */}
+      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '3' })}>
+        {/* 왼쪽: 고른 캐릭터 = 나 */}
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
-          <div className={css({ position: 'relative', flex: 1, minHeight: 0, borderRadius: '16px', overflow: 'hidden' })} style={{ border: `2px solid ${C.outline}`, background: '#0E082A' }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/game/ref/camp_bg.jpg" alt="" className={css({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 })} />
-            <div className={css({ position: 'absolute', inset: 0 })} style={{ background: 'linear-gradient(to top, #0E082A 5%, transparent 60%)' }} />
-            <span className={cx(pill, css({ position: 'absolute', top: '2', left: '2' }))} style={{ background: C.box, border: `1px solid ${C.accent}` }}>
-              🎉 2027 새해 스테이지
-            </span>
-            <div role="radiogroup" aria-label="내 자리" className={css({ position: 'absolute', left: '2', right: '2', bottom: '2', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1', alignItems: 'end' })}>
-              {PARTY_IDS.map((id) => {
-                const on = id === active
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setActive(id)}
-                    className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1', padding: '1', borderRadius: '12px', cursor: 'pointer', transition: 'transform 120ms ease-out' })}
-                    style={on ? { background: 'rgba(32,27,61,0.8)', border: `1px solid ${C.accent}`, transform: 'scale(1.05)' } : { border: '1px solid transparent', opacity: 0.9 }}
-                  >
-                    <PartyFigure id={id} look={looks[id]} height={118} bob={on} label={`${partyInfo(id).name} 캐릭터`} />
-                    <span className={pill} style={on ? { background: C.accent, color: C.onAccent } : { background: C.box, color: C.text }}>
-                      {on ? myName : partyInfo(id).name}
-                    </span>
-                  </button>
-                )
-              })}
+          <div
+            className={css({ position: 'relative', flex: 1, minHeight: 0, borderRadius: '16px', overflow: 'hidden' })}
+            style={{ border: `2px solid ${C.accent}`, background: 'radial-gradient(ellipse 75% 60% at 50% 60%, #6C5CA8, #2B2458 70%, #191440)' }}
+          >
+            <PartyStage look={look} name={myName} />
+            <div className={css({ position: 'absolute', top: '2', left: '2', display: 'flex', alignItems: 'center', gap: '1', pointerEvents: 'none' })}>
+              <span className={css({ fontFamily: 'title', fontSize: '15px', paddingInline: '2', borderRadius: '8px' })} style={{ background: C.accent, color: C.onAccent }}>
+                나
+              </span>
+              <span className={css({ fontWeight: 700, fontSize: '15px', textShadow: '0 1px 3px #000' })}>{myName}</span>
             </div>
           </div>
 
-          {/* 대사 미리보기 */}
-          <div className={css({ display: 'flex', alignItems: 'center', gap: '2', padding: '2', borderRadius: '16px' })} style={{ background: C.box, border: `1px solid ${C.accent}` }}>
-            <div className={css({ width: '44px', height: '44px', flexShrink: 0, borderRadius: '12px', overflow: 'hidden', display: 'flex', justifyContent: 'center' })} style={{ background: C.high, border: `1px solid ${C.outline}` }}>
-              <PartyFigure id={active} look={look} height={110} className={css({ marginTop: '-4px' })} />
-            </div>
-            <div className={css({ flex: 1, minWidth: 0 })}>
-              <div className={css({ display: 'flex', justifyContent: 'space-between', gap: '1' })}>
-                <span className={css({ fontWeight: 700, fontSize: '14px' })} style={{ color: C.accent }}>
-                  {myName}
-                </span>
-                <span className={css({ fontSize: '12px' })} style={{ color: C.muted }}>
-                  {info.gender === '남' ? '남자' : '여자'} {PARTY_IDS.filter((p) => partyInfo(p).gender === info.gender).indexOf(active) + 1}
-                </span>
-              </div>
-              <p className={css({ fontSize: '12px', lineHeight: '16px', lineClamp: 2 })}>&quot;{info.line}&quot;</p>
-            </div>
+          {/* 자리 고르기 */}
+          <div role="radiogroup" aria-label="캐릭터 고르기" className={css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' })}>
+            {PARTY_IDS.map((id) => {
+              const on = id === active
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={`${partyInfo(id).name} (${partyInfo(id).gender})`}
+                  onClick={() => setActive(id)}
+                  className={css({ position: 'relative', height: '58px', borderRadius: '12px', overflow: 'hidden', cursor: 'pointer', display: 'flex', justifyContent: 'center' })}
+                  style={on ? { background: '#7A6FA8', border: `2px solid ${C.accent}` } : { background: '#4A4272', border: `2px solid ${C.outline}`, opacity: 0.85 }}
+                >
+                  <Portrait look={looks[id]} crop="head" className={css({ height: '46px', width: '46px' })} />
+                  <span
+                    className={css({ position: 'absolute', insetInline: 0, bottom: 0, fontSize: '11px', fontWeight: 700, lineHeight: '15px' })}
+                    style={on ? { background: C.accent, color: C.onAccent } : { background: 'rgba(19,14,48,0.8)' }}
+                  >
+                    {on ? '나' : partyInfo(id).name}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </section>
 
         {/* 오른쪽: 꾸미기 */}
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
-          <div className={css({ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: '16px', padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })} style={{ background: C.box, border: `2px solid ${C.outline}` }}>
-            <div className={css({ display: 'flex', alignItems: 'center', gap: '2' })}>
-              <span className={css({ fontFamily: 'mono', fontWeight: 600, fontSize: '13px', paddingInline: '2', paddingBlock: '1', borderRadius: '6px' })} style={{ background: C.highest, color: C.accent }}>
-                P{PARTY_IDS.indexOf(active) + 1}
-              </span>
-              <input
-                aria-label="내 이름 (닉네임)"
-                placeholder={`친구들에게 보일 이름 (예: ${info.name})`}
-                maxLength={10}
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                className={css({ flex: 1, minWidth: 0, borderRadius: '10px', paddingInline: '2', paddingBlock: '1', fontSize: '16px', outline: 'none', _focus: { borderColor: '#FFB86B !important' } })}
-                style={{ background: C.low, border: `1px solid ${C.outline}`, color: C.text }}
-              />
-              <button type="button" onClick={() => update(defaultLook(active))} className={smallBtn} style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}>
-                초기화
+          <div className={css({ display: 'flex', alignItems: 'center', gap: '2' })}>
+            <input
+              aria-label="내 이름 (닉네임)"
+              placeholder={`친구들에게 보일 이름 (예: ${info.name})`}
+              maxLength={10}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              className={css({
+                flex: 1,
+                minWidth: 0,
+                borderRadius: '10px',
+                paddingInline: '3',
+                paddingBlock: '1',
+                fontSize: '16px',
+                outline: 'none',
+                _focus: { borderColor: '#FFB86B !important' },
+              })}
+              style={{ background: C.low, border: `1px solid ${C.outline}`, color: C.text }}
+            />
+            <button type="button" onClick={() => update(defaultLook(active))} className={smallBtn} style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}>
+              초기화
+            </button>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="꾸미기 항목"
+            className={css({ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1', padding: '1', borderRadius: '14px' })}
+            style={{ background: C.low, border: `1px solid ${C.outline}` }}
+          >
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                type="button"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={css({ paddingBlock: '6px', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', transition: 'background 120ms ease-out' })}
+                style={tab === t.id ? { background: C.accent, color: C.onAccent } : { color: C.muted }}
+              >
+                {t.label}
               </button>
-            </div>
+            ))}
+          </div>
 
-            <div role="tablist" aria-label="커스터마이징 카테고리" className={css({ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1', padding: '1', borderRadius: '16px' })} style={{ background: C.low, border: `1px solid ${C.outline}` }}>
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={tab === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={css({ paddingBlock: '2', borderRadius: '12px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', transition: 'background 120ms ease-out' })}
-                  style={tab === t.id ? { background: C.accent, color: C.onAccent } : { color: C.muted }}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            {tab === 'hair' && (
+          <div
+            role="tabpanel"
+            className={css({ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: '16px', padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })}
+            style={{ background: C.box, border: `2px solid ${C.outline}` }}
+          >
+            {tab === 'head' && (
               <>
-                <Field label="헤어 색상">
-                  <Swatches colors={HAIR_COLORS} value={look.hairColor} onPick={(hex) => update({ hairColor: hex })} />
-                </Field>
-                <Field label="모자 선택">
-                  <Options options={HAT_OPTIONS} value={look.hat} onPick={(hat) => update({ hat })} />
-                </Field>
+                <Picks label="머리 모양" options={HEADS} value={look.head} onPick={(head) => update({ head })} look={(v) => ({ ...look, head: v })} crop="head" cols={4} />
+                <Hue label="머리 색" value={look.headHue} onChange={(headHue) => update({ headHue })} />
               </>
             )}
-            {tab === 'outfit' && (
+            {tab === 'hat' && (
               <>
-                <Field label="아우터 · 스웨터 색상">
-                  <Swatches colors={OUTFIT_COLORS} value={look.outfitColor} onPick={(hex) => update({ outfitColor: hex })} />
-                </Field>
-                <Field label="스카프 색상">
-                  <Swatches colors={SCARF_COLORS} value={look.scarfColor} onPick={(hex) => update({ scarfColor: hex })} />
-                </Field>
+                {CAPPED.includes(look.head) ? (
+                  <Field label="모자">
+                    <p className={css({ fontSize: '13px' })}>지금 머리는 캡을 쓰고 있어요. 다른 모자를 쓰려면 머리 모양을 바꿔 주세요.</p>
+                  </Field>
+                ) : (
+                  <>
+                    <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} />
+                    {look.hat !== 'none' && <Hue label="모자 색" value={look.hatHue} onChange={(hatHue) => update({ hatHue })} />}
+                  </>
+                )}
+                <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
               </>
             )}
-            {tab === 'props' && (
+            {tab === 'top' && (
               <>
-                <Field label="얼굴 액세서리">
-                  <div className={css({ display: 'flex', gap: '2', flexWrap: 'wrap' })}>
-                    <Chip on={look.glasses} onClick={() => update({ glasses: !look.glasses })}>
-                      안경 착용
-                    </Chip>
-                    <Chip on={look.blush} onClick={() => update({ blush: !look.blush })}>
-                      볼터치
-                    </Chip>
-                  </div>
-                </Field>
-                <Field label="캠핑 소품">
-                  <Options options={PROP_OPTIONS} value={look.prop} onPick={(prop) => update({ prop })} />
-                </Field>
+                <Picks label="상의" options={TOPS} value={look.top} onPick={(top) => update({ top })} look={(v) => ({ ...look, top: v, bag: 'none' })} crop="top" cols={3} />
+                <Hue label="상의 색" value={look.topHue} onChange={(topHue) => update({ topHue })} />
+              </>
+            )}
+            {tab === 'bottom' && (
+              <>
+                <Picks
+                  label="하의와 신발"
+                  options={BOTTOMS}
+                  value={look.bottom}
+                  onPick={(bottom) => update({ bottom })}
+                  look={(v) => ({ ...look, bottom: v })}
+                  crop="bottom"
+                  cols={3}
+                />
+                <Hue label="하의와 신발 색" value={look.bottomHue} onChange={(bottomHue) => update({ bottomHue })} />
+              </>
+            )}
+            {tab === 'bag' && (
+              <>
+                <Picks label="가방" options={BAGS} value={look.bag} onPick={(bag) => update({ bag })} look={(v) => ({ ...look, bag: v })} crop="back" cols={4} />
+                {look.bag !== 'none' && <Hue label="가방 색" value={look.bagHue} onChange={(bagHue) => update({ bagHue })} />}
               </>
             )}
           </div>
@@ -237,10 +270,19 @@ function PartyEditor({ code }: { code: string }) {
           <button
             type="button"
             onClick={confirm}
-            className={css({ width: '100%', borderRadius: '12px', paddingBlock: '3', fontWeight: 700, fontSize: '15px', cursor: 'pointer', transition: 'transform 120ms ease-out', _active: { transform: 'scale(0.97)' } })}
+            className={css({
+              width: '100%',
+              borderRadius: '12px',
+              paddingBlock: '2',
+              fontWeight: 700,
+              fontSize: '15px',
+              cursor: 'pointer',
+              transition: 'transform 120ms ease-out',
+              _active: { transform: 'scale(0.97)' },
+            })}
             style={{ background: C.accent, color: C.onAccent, border: `2px solid ${C.accent}` }}
           >
-            {myName}(으)로 2027 스테이지 입장
+            이 모습으로 입장하기
           </button>
         </section>
       </div>
@@ -249,7 +291,7 @@ function PartyEditor({ code }: { code: string }) {
   )
 }
 
-const pill = css({ paddingInline: '2', paddingBlock: '0.5', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' })
+const pill = css({ paddingInline: '2', paddingBlock: '2px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' })
 const smallBtn = css({ paddingInline: '3', paddingBlock: '1', borderRadius: '10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', flexShrink: 0 })
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -263,59 +305,101 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function Swatches({ colors, value, onPick }: { colors: readonly { id: string; name: string; hex: string }[]; value: string; onPick: (hex: string) => void }) {
+/** 고르는 칸의 그림. PC처럼 세로가 넉넉하면 커져요 */
+const thumb = css({ display: 'block', height: 'clamp(50px, 12dvh, 104px)', aspectRatio: '1' })
+
+/** 내 캐릭터에 입혀 본 그림으로 고르는 칸 */
+function Picks<T extends string>({
+  label,
+  options,
+  value,
+  onPick,
+  look,
+  crop,
+  cols,
+}: {
+  label: string
+  options: { id: T; label: string }[]
+  value: T
+  onPick: (v: T) => void
+  look: (id: T) => Look
+  crop: Crop
+  cols: number
+}) {
   return (
-    <div className={css({ display: 'flex', gap: '2', flexWrap: 'wrap' })}>
-      {colors.map((c) => {
-        const on = c.hex === value
-        return (
-          <button
-            key={c.id}
-            type="button"
-            title={c.name}
-            aria-label={c.name}
-            aria-pressed={on}
-            onClick={() => onPick(c.hex)}
-            className={css({ width: '40px', height: '40px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', transition: 'transform 120ms ease-out' })}
-            style={{ background: c.hex === 'none' ? C.box : c.hex, border: `2px solid ${on ? C.accent : C.outline}`, transform: on ? 'scale(1.1)' : undefined, color: C.muted }}
-          >
-            {c.hex === 'none' ? '⊘' : ''}
-          </button>
-        )
-      })}
-    </div>
+    <Field label={label}>
+      <div className={css({ display: 'grid', gap: '6px' })} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {options.map((o) => {
+          const on = o.id === value
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(o.id)}
+              className={css({
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '2px',
+                padding: '1',
+                borderRadius: '12px',
+                fontSize: '12px',
+                lineHeight: '15px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                wordBreak: 'keep-all',
+              })}
+              style={on ? { background: C.highest, color: C.accent, border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
+            >
+              <span
+                className={css({
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  borderRadius: '8px',
+                  background: 'radial-gradient(circle at 50% 45%, #8A7FB8, #4A4272)',
+                })}
+              >
+                <Portrait look={look(o.id)} crop={crop} className={thumb} />
+              </span>
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </Field>
   )
 }
 
-function Options<T extends string>({ options, value, onPick }: { options: { id: T; label: string }[]; value: T; onPick: (v: T) => void }) {
+/** 색 돌리기: 원래 색에서 무지개 순서로 바뀌어요. 피부색은 그대로예요 */
+function Hue({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <div className={css({ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2' })}>
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={o.id === value}
-          onClick={() => onPick(o.id)}
-          className={css({ paddingBlock: '2', borderRadius: '12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' })}
-          style={o.id === value ? { background: C.accent, color: C.onAccent, border: `1px solid ${C.accent}` } : { background: C.low, color: C.text, border: `1px solid ${C.outline}` }}
-        >
-          {o.label}
+    <Field label={label}>
+      <div className={css({ display: 'flex', alignItems: 'center', gap: '3' })}>
+        <input
+          type="range"
+          aria-label={label}
+          min={0}
+          max={345}
+          step={15}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className={css({
+            flex: 1,
+            height: '22px',
+            borderRadius: '11px',
+            appearance: 'none',
+            cursor: 'pointer',
+            '&::-webkit-slider-thumb': { appearance: 'none', width: '26px', height: '26px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
+            '&::-moz-range-thumb': { width: '20px', height: '20px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
+          })}
+          style={{ background: 'linear-gradient(90deg, #e86a5e, #e8b64e, #a5cf56, #4fc08a, #49b8d6, #5b7fe0, #a067dc, #e066a8, #e86a5e)' }}
+        />
+        <button type="button" onClick={() => onChange(0)} className={smallBtn} style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}>
+          원래 색
         </button>
-      ))}
-    </div>
-  )
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={css({ paddingInline: '4', paddingBlock: '1', borderRadius: '9999px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' })}
-      style={on ? { background: C.accent, color: C.onAccent, border: `1px solid ${C.accent}` } : { background: C.low, color: C.text, border: `1px solid ${C.outline}` }}
-    >
-      {children}
-    </button>
+      </div>
+    </Field>
   )
 }

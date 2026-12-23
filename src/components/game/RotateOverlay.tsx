@@ -27,7 +27,7 @@ export function RotateOverlay() {
           borderWidth: 'thick',
           borderStyle: 'solid',
           borderColor: 'fg.default',
-          boxShadow: 'pixel',
+          borderRadius: '12px',
           animation: 'rotatePhone 1.6s steps(4) infinite',
         })}
       />

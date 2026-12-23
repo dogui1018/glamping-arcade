@@ -14,6 +14,7 @@ const field = css({
   paddingInline: '3',
   paddingBlock: '2',
   outline: 'none',
+  borderRadius: '12px',
   _focus: { borderColor: 'accent.spark' },
   _placeholder: { color: 'fg.muted' },
   '&[aria-invalid=true]': { borderColor: 'status.danger' },
