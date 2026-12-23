@@ -11,7 +11,7 @@ import { markUploaded, memoryStore } from '@/memories/local'
  * 인터넷이 끊기면 'offline'이 되고, 다시 연결되거나 30초마다 이어서 시도해요.
  */
 export type RoomMember = { id: string; nickname: string; character: string; look: unknown }
-type RoomStatus = { room_id: string; ending_at: string; open: boolean; memory_count: number; members: RoomMember[] }
+type RoomStatus = { room_id: string; ending_at: string; server_now: string; open: boolean; has_admin: boolean; memory_count: number; members: RoomMember[] }
 
 type State = {
   code: string | null
@@ -58,7 +58,10 @@ async function syncOnce(code: string, profile: Profile) {
     const res = await db.rpc('room_status', { p_code: code })
     if (res.error) throw res.error
     const status = res.data as RoomStatus
-    if (roomStore.getState().code === code) roomStore.setState({ status, link: 'online' })
+    if (roomStore.getState().code === code) {
+      roomStore.setState({ status, link: 'online' })
+      armEnding(status)
+    }
     return status
   }
 
@@ -122,6 +125,15 @@ function sync(code: string, profile: Profile) {
 
 let kick: (() => void) | null = null
 
+/** 엔딩 시각(서버 시계 기준)이 되는 순간 바로 다시 물어봐서, 모두의 화면이 거의 같이 열려요. */
+let alarm: ReturnType<typeof setTimeout> | undefined
+function armEnding(s: RoomStatus) {
+  clearTimeout(alarm)
+  const wait = Date.parse(s.ending_at) - Date.parse(s.server_now)
+  // setTimeout은 약 24일까지만 셀 수 있어요
+  if (!s.open && wait < 20 * 86_400_000) alarm = setTimeout(() => kick?.(), Math.max(wait, 0) + 500)
+}
+
 /** 새 추억을 저장한 뒤 바로 올리고 싶을 때 불러요. */
 export function syncNow() {
   kick?.()
@@ -140,6 +152,7 @@ export function connectRoom(code: string, profile: Profile) {
   return () => {
     if (kick === run) kick = null
     clearInterval(timer)
+    clearTimeout(alarm)
     window.removeEventListener('online', run)
     document.removeEventListener('visibilitychange', onVisible)
   }

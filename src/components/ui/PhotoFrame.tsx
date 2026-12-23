@@ -9,6 +9,8 @@ type Props = {
   /** 사진 아래 작은 글 (닉네임, 시간 등) */
   caption?: string
   onRetry?: () => void
+  /** 화면에 들어올 때 받아요 (앨범처럼 많을 때) */
+  lazy?: boolean
 }
 
 const STATUS_LABEL: Record<Exclude<PhotoStatus, 'ready'>, string> = {
@@ -18,7 +20,7 @@ const STATUS_LABEL: Record<Exclude<PhotoStatus, 'ready'>, string> = {
 }
 
 /** 즉석 사진 액자. 정사각형 비율로 잘라서 보여줘요. */
-export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Props) {
+export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry, lazy }: Props) {
   return (
     <figure
       className={css({
@@ -36,6 +38,8 @@ export function PhotoFrame({ src, alt, status = 'ready', caption, onRetry }: Pro
           <img
             src={src}
             alt={alt}
+            loading={lazy ? 'lazy' : undefined}
+            decoding="async"
             className={css({
               width: '100%',
               height: '100%',

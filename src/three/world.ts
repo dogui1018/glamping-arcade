@@ -143,6 +143,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const typing = (e: KeyboardEvent) => /INPUT|TEXTAREA/.test((e.target as HTMLElement)?.tagName ?? '')
   const down = (e: KeyboardEvent) => {
     if (typing(e)) return
+    // 창이 떠 있을 때 버튼을 엔터로 누를 수 있게 비켜줘요
+    if (gameStore.getState().openSpot && (e.target as HTMLElement)?.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
     keys.add(e.code)
     if (e.repeat) return
     if (e.code === 'Space' || e.code === 'Enter') {
@@ -185,6 +187,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     const dt = Math.min(0.05, (now - last) / 1000)
     if (now - last < 400) ease(now - last)
     last = now
+    // 앨범이 화면을 다 가리면 배터리를 아껴요
+    if (gameStore.getState().openSpot === 'album') return
     tick(dt)
     renderer.render(scene, camera)
   }

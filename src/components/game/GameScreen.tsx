@@ -8,7 +8,7 @@ import { PixelButton, SceneScreen } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { isPartyId } from '@/characters/look'
 import { memoryStore, useMemories } from '@/memories/local'
-import { connectRoom } from '@/room/room'
+import { connectRoom, useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
 import { GameWorld } from './GameWorld'
 import { Joystick } from './Joystick'
@@ -41,6 +41,29 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
     memoryStore.getState().load(code)
   }, [code])
   useEffect(() => connectRoom(code, profile), [code, profile])
+  useEffect(() => {
+    // 주소 끝에 ?admin을 붙이면 관리자 창이 바로 떠요
+    if (new URLSearchParams(location.search).has('admin')) gameStore.getState().openSpotWindow('admin')
+  }, [])
+
+  // 엔딩은 서버만 열 수 있어요. 이 휴대폰에서 처음 볼 때만 새해 축하 화면을 띄워요.
+  const open = useRoom((s) => s.code === code && !!s.status?.open)
+  useEffect(() => {
+    if (!open) return
+    const key = `glamping-ending-seen-${code}`
+    let first = true
+    try {
+      first = !localStorage.getItem(key)
+      localStorage.setItem(key, '1')
+    } catch {}
+    gameStore.getState().openEnding(first)
+    return () => gameStore.setState({ endingOpen: false, stageClear: false })
+  }, [open, code])
+
+  const toAlbum = () => {
+    gameStore.getState().dismissStageClear()
+    gameStore.getState().openSpotWindow('album')
+  }
 
   return (
     <div
@@ -67,9 +90,9 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
           <SceneScreen
             scene="newyear"
             onBack={() => gameStore.getState().dismissStageClear()}
-            text={'2027년 새해가 밝았어요! 함께 불꽃놀이를 감상해요!'}
+            text={'2027년 새해가 왔어요! 함께 불꽃놀이를 감상해요!'}
             aside={
-              <PixelButton onClick={() => gameStore.getState().dismissStageClear()} className={css({ fontSize: '15px' })}>
+              <PixelButton onClick={toAlbum} className={css({ fontSize: '15px' })}>
                 추억 보러 가기
               </PixelButton>
             }
@@ -79,7 +102,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
         </div>
       )}
 
-      <SpotWindow />
+      <SpotWindow code={code} />
       <RotateOverlay />
     </div>
   )

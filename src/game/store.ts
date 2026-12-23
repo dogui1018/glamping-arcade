@@ -10,13 +10,16 @@ import type { SpotId } from './spots'
 type Input = 'up' | 'down' | 'left' | 'right' | 'A' | 'B'
 const KONAMI: Input[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'B', 'A']
 
+/** 스팟 말고도 뜨는 창: 관리자, 엔딩 앨범 */
+export type WindowId = SpotId | 'admin' | 'album'
+
 type GameState = {
   /** 조이스틱 방향 (-1..1). 세기는 길이로 */
   stick: { x: number; y: number }
   /** 스팟 밖에서 A를 누를 때마다 1씩 올라가요 */
   actionTick: number
   nearSpot: SpotId | null
-  openSpot: SpotId | 'admin' | null
+  openSpot: WindowId | null
   endingOpen: boolean
   stageClear: boolean
   inputs: Input[]
@@ -25,8 +28,9 @@ type GameState = {
   pressB: () => void
   pushDirection: (d: Input) => void
   setNearSpot: (s: SpotId | null) => void
-  openSpotWindow: (s: SpotId | 'admin' | null) => void
-  openEnding: () => void
+  openSpotWindow: (s: WindowId | null) => void
+  /** 엔딩이 열렸어요. celebrate면 새해 화면부터 보여줘요 */
+  openEnding: (celebrate: boolean) => void
   dismissStageClear: () => void
 }
 
@@ -59,7 +63,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   pushDirection: (d) => set({ inputs: withKonami(get().inputs, d).inputs }),
   setNearSpot: (s) => get().nearSpot !== s && set({ nearSpot: s }),
   openSpotWindow: (s) => set({ openSpot: s }),
-  openEnding: () => set({ endingOpen: true, stageClear: true, openSpot: null }),
+  openEnding: (celebrate) => set(celebrate ? { endingOpen: true, stageClear: true, openSpot: null } : { endingOpen: true }),
   dismissStageClear: () => set({ stageClear: false }),
 }))
 
