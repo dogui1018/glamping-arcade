@@ -7,6 +7,7 @@ import { gameStore, useGameStore } from '@/game/store'
 import { sfx } from '@/game/sound'
 import { addBot, dropBot, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
 import { COUNT_TIME, GAMES, PEEK_TIME, PENALTIES, RACE_GOAL, SPIN_TIME, eul, gameInfo, type GameId } from '@/party/games'
+import { spendPass, useFish } from '@/quest/fish'
 import { BIG, PlaceHud } from './PlaceHud'
 
 /** 화면이 스스로 다시 그려지게 하는 시계 (초) */
@@ -27,7 +28,7 @@ function useAge(from: number, live: boolean) {
 const names = (s: PartyState, ids: string[]) => ids.map((id) => s.players.find((p) => p.id === id)?.name ?? '').join(', ')
 
 /** S-04 레트로 TV: 게임 고르기 → 모이기 → 하기 → 벌칙 */
-export function PartyHud() {
+export function PartyHud({ code }: { code: string }) {
   const s = useParty((p) => p.state)
   const mine = useParty(inGame)
   const host = useParty(isHost)
@@ -45,7 +46,7 @@ export function PartyHud() {
       </PlaceHud>
     )
   if (s.phase === 'lobby') return <Lobby s={s} host={host} onBack={back} />
-  return <Round key={s.gid + s.game} s={s} host={host} onBack={back} />
+  return <Round key={s.gid + s.game} code={code} s={s} host={host} onBack={back} />
 }
 
 function Menu({ status, onPick, onBack }: { status: string; onPick: (g: GameId) => void; onBack: () => void }) {
@@ -164,8 +165,9 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
 }
 const small = css({ fontSize: '14px', minHeight: '36px', paddingBlock: '4px' })
 
-function Round({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () => void }) {
+function Round({ code, s, host, onBack }: { code: string; s: PartyState; host: boolean; onBack: () => void }) {
   const me = useParty((p) => p.me!.id)
+  const passes = useFish((f) => f.passes)
   const phaseAt = useParty((p) => p.phaseAt)
   const taps = useParty((p) => p.taps)
   const age = useAge(phaseAt, s.phase !== 'over')
@@ -215,7 +217,7 @@ function Round({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
     status = `${names(s, s.losers)} · ${s.why}`
   } else if (s.phase === 'wheel') {
     hot = age > SPIN_TIME
-    status = hot ? `${names(s, s.losers)}: ${PENALTIES[s.penalty ?? 0]}!` : '두구두구두구…'
+    status = hot ? `${names(s, s.losers)}: ${PENALTIES[s.penalty ?? 0].replace(/!$/, '')}!` : '두구두구두구…'
   } else if (game === 'bomb') {
     hot = myTurn
     status = myTurn ? '폭탄이 왔어요! 친구를 눌러 던지세요!' : `${names(s, [d.turn!])}님이 폭탄을 들고 있어요`
@@ -280,6 +282,18 @@ function Round({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
       {showBig && (
         <PixelButton className={css({ minWidth: '136px', minHeight: '84px', fontSize: '23px', touchAction: 'none' })} onPointerDown={act}>
           {big}
+        </PixelButton>
+      )}
+      {s.phase === 'over' && s.losers.includes(me) && passes > 0 && (
+        <PixelButton
+          variant="secondary"
+          onClick={() => {
+            if (!spendPass(code)) return
+            sfx.seal()
+            send({ pass: true })
+          }}
+        >
+          면제권 쓰기 ({passes}장)
         </PixelButton>
       )}
       {s.phase === 'over' && canWheel && (

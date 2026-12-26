@@ -27,14 +27,14 @@ export function SpotWindow({ code }: { code: string }) {
   const close = () => gameStore.getState().pressB()
   if (open === 'album') return <AlbumScreen code={code} />
   if (open === 'movie') return <MovieWindow code={code} />
-  if (open === 'fish') return <FishingHud />
+  if (open === 'fish') return <FishingHud code={code} />
   if (open === 'fire') return <RoastHud />
   if (open === 'sheep') return <SheepHud code={code} seed={myId} />
   if (open === 'photo') return <PhotoHud />
   if (open === 'tent') return <CaravanScene />
   if (open === 'info') return <PlazaScene />
   if (open === 'gate') return <GateScene />
-  if (open === 'arcade') return <PartyHud />
+  if (open === 'arcade') return <PartyHud code={code} />
   if (open !== 'admin') return null
   return (
     <div

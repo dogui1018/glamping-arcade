@@ -29,6 +29,8 @@ import {
 import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
 import { QUESTS, refreshQuests } from '@/quest/quests'
+import { CATCH } from '@/game/fishing'
+import { dexCount, refreshFish, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
 import { PartyStage } from './PartyStage'
 import { Portrait } from './Portrait'
@@ -88,16 +90,23 @@ function PartyEditor({ code }: { code: string }) {
   const myName = nickname.trim()
   // 퀘스트 선물은 주머니를 채워야 열려요
   const progress = useProgress(code)
-  useEffect(() => void refreshQuests(code), [code])
-  const locks: Record<string, string | undefined> = Object.fromEntries(
-    (
-      [
-        ['camera', 'photo'],
-        ['crown', 'game'],
-        ['ram', 'bless'],
-      ] as const
-    ).map(([item, id]) => [item, progress[id].done ? undefined : QUESTS.find((q) => q.id === id)!.todo]),
-  )
+  const dex = useFish((s) => dexCount(s.dex))
+  useEffect(() => {
+    void refreshQuests(code)
+    void refreshFish(code)
+  }, [code])
+  const locks: Record<string, string | undefined> = {
+    ...Object.fromEntries(
+      (
+        [
+          ['camera', 'photo'],
+          ['crown', 'game'],
+          ['ram', 'bless'],
+        ] as const
+      ).map(([item, id]) => [item, progress[id].done ? undefined : `퀘스트 선물이에요: ${QUESTS.find((q) => q.id === id)!.todo}`]),
+    ),
+    fish: dex === CATCH.length ? undefined : `낚시 도감을 다 채우면 받아요 (${dex}/${CATCH.length})`,
+  }
   const update = (patch: Partial<Look>) => setLooks((l) => ({ ...l, [gender]: { ...l[gender], ...patch } }))
   const color = (slot: Slot, label: string) => <Swatches label={label} value={look.colors[slot]} onChange={(v) => update({ colors: { ...look.colors, [slot]: v } })} />
 
@@ -382,7 +391,7 @@ function Picks<T extends string>({
               key={o.id}
               type="button"
               aria-pressed={on}
-              onClick={() => (lock ? toast(`퀘스트 선물이에요: ${lock}`, 'info') : onPick(o.id))}
+              onClick={() => (lock ? toast(lock, 'info') : onPick(o.id))}
               className={css({
                 display: 'flex',
                 flexDirection: 'column',

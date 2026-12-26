@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { loadGlb } from './people'
 import { hourNow, lightAt, type Light } from './daylight'
 import { MemoryChest } from './places'
-import { launcher, luckyPouch, sheep, sheepStatue, signpost, silkLantern } from './newyear'
+import { catchModel } from './fishing'
+import { launcher, luckyPouch, sheep, sheepStatue, signpost, silkLantern, trophyBoard } from './newyear'
 
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
 
@@ -373,6 +374,9 @@ export async function buildCamp(scene: THREE.Scene) {
   ticks.push((t) => lambs.forEach((l, i) => (l.position.y = Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 6 * 0.28)))
   place(launcher(), 5.2, 15.4, { rot: -0.2, block: 0.7 })
   place(luckyPouch('#f08c36'), 7.4, 15, { rot: 7.4 })
+  const trophy = trophyBoard(catchModel)
+  place(trophy.root, 15.9, 3.6, { rot: 0.12, y: -0.15 })
+  ticks.push((t) => (trophy.hook.rotation.y = Math.sin(t * 0.9) * 0.25))
   // 복순이의 복주머니 세 개. 퀘스트를 채울수록 커져요
   const pouches = (
     [
@@ -495,7 +499,7 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, night: () => now.night }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, trophy, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh

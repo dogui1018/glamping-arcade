@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-/** 퀘스트 보상: 왕관, 붉은 양 모자, 카메라 목걸이. 차렷 자세로 서 있을 때의 좌표로 만들어요 (앞이 +z) */
+/** 퀘스트와 도감 보상: 물고기 모자, 왕관, 붉은 양 모자, 카메라 목걸이. 차렷 자세로 서 있을 때의 좌표로 만들어요 (앞이 +z) */
 const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o })
 type V3 = [number, number, number]
 const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 = [1, 1, 1]) => {
@@ -111,5 +111,64 @@ export function makeCamera() {
     ])
     add(g, new THREE.TubeGeometry(line, 20, 0.022, 8), strap)
   }
+  return g
+}
+
+/** 도감을 다 모으면: 머리를 앙 물고 있는 물고기 모자 */
+export function makeFishHat(color: string) {
+  const g = new THREE.Group()
+  const [back, belly, fin] = [std(color || '#f4643c', { roughness: 0.5 }), std('#fff4e6', { roughness: 0.55, side: THREE.DoubleSide }), std('#ffb08a', { roughness: 0.6 })]
+  back.side = THREE.DoubleSide
+  add(g, new THREE.SphereGeometry(0.56, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.52), back, [0, 1.83, -0.06], [-0.1, 0, 0], [0.98, 1, 1.12])
+  // 하얀 입술과 이빨
+  add(g, new THREE.TorusGeometry(0.55, 0.06, 12, 44), belly, [0, 1.84, -0.05], [Math.PI / 2 - 0.1, 0, 0], [0.98, 1.12, 1])
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.24
+    add(g, new THREE.ConeGeometry(0.05, 0.12, 8), std('#ffffff'), [Math.sin(a) * 0.54, 1.83, Math.cos(a) * 0.6 - 0.05], [Math.PI, 0, 0])
+  }
+  for (const s of [-1, 1]) {
+    add(g, ball(0.15), std('#ffffff', { roughness: 0.25 }), [s * 0.42, 2.12, 0.24])
+    add(g, ball(0.085), std('#1d1a2b', { roughness: 0.15 }), [s * 0.47, 2.14, 0.34])
+    add(g, ball(1), fin, [s * 0.66, 1.92, -0.12], [0, s * 0.5, s * 0.7], [0.2, 0.035, 0.13])
+    // 비늘 점
+    for (const [x, y, z] of [
+      [0.3, 2.3, 0],
+      [0.42, 2.14, -0.18],
+      [0.22, 2.34, -0.26],
+    ])
+      add(g, ball(0.055), belly, [s * x, y, z], [0, 0, 0], [1, 0.8, 1])
+  }
+  const flat = (pts: [number, number][]) => {
+    const sh = new THREE.Shape()
+    pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)))
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 }).translate(0, 0, -0.025)
+  }
+  // 등지느러미와 꼬리
+  add(
+    g,
+    flat([
+      [0.3, 0],
+      [0.14, 0.24],
+      [-0.06, 0.18],
+      [-0.22, 0.24],
+      [-0.34, 0],
+    ]),
+    fin,
+    [0, 2.32, -0.08],
+    [0, -Math.PI / 2, 0],
+  )
+  add(
+    g,
+    flat([
+      [0, 0.08],
+      [0.4, 0.34],
+      [0.32, 0],
+      [0.4, -0.3],
+      [0, -0.08],
+    ]),
+    fin,
+    [0, 1.98, -0.62],
+    [0, Math.PI / 2, 0.25],
+  )
   return g
 }

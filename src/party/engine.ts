@@ -36,7 +36,7 @@ export type PartyState = {
   why: string
   penalty: number | null
 }
-type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true }
+type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true; pass?: true }
 
 type Store = {
   state: PartyState | null
@@ -206,6 +206,12 @@ function handle(id: string, v: Input) {
     commit({ players, losers: s.losers.filter((l) => l !== id), d: s.d.turn === id ? { ...s.d, turn: next, from: undefined } : s.d })
     if (s.phase === 'play' && s.d.turn === id) botTurn()
     return
+  }
+  if (v.pass && s.phase === 'over' && s.losers.includes(id)) {
+    // 벌칙 면제권: 나만 빠져요. 아무도 안 남으면 룰렛이 '이번엔 통과!'에 멈춰요
+    const losers = s.losers.filter((l) => l !== id)
+    const why = `${s.players.find((p) => p.id === id)!.name}님은 면제권을 썼어요!`
+    return losers.length ? commit({ losers, why }) : commit({ phase: 'wheel', penalty: PENALTIES.length - 1, why: '면제권 사용!' })
   }
   if (v.wheel && (s.phase === 'over' || s.phase === 'wheel')) {
     if (s.phase === 'over') commit({ phase: 'wheel', penalty: Math.floor(Math.random() * PENALTIES.length) })

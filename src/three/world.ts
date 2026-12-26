@@ -4,7 +4,7 @@ import { gameStore, type WindowId } from '@/game/store'
 import { SPOTS, type SpotId } from '@/game/spots'
 import type { Look } from '@/characters/look'
 import type { Motion } from '@/room/live'
-import { fishing } from '@/game/fishing'
+import { fishing, type Kind } from '@/game/fishing'
 import { party } from '@/party/engine'
 import { scene3d } from '@/game/scene3d'
 import { buildCamp } from './camp'
@@ -48,6 +48,8 @@ export type World = {
   boom: () => void
   /** 퀘스트 진행: 내 복주머니(0~1), 모두 채운 친구들, 황금 양 */
   setQuests: (q: { pouches: number[]; stars: string[]; me?: string; golden: boolean }) => void
+  /** 선착장 간판에 걸 오늘의 월척 */
+  setTrophy: (top: { nickname: string; kind: Kind; cm: number } | null) => void
   /** 미니게임 무대. 있으면 캠프 대신 무대를 그려요 */
   setStage: (s: Stage | null) => void
   /** 미니맵에 그릴 위치들 */
@@ -404,6 +406,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       if (got) face = 0.45
       if (f.step === 'ready' || f.step === 'cast') rod.aim(pos.x, 5.25, Math.PI)
       rod.set(f.step, f)
+      rod.open(f.loot)
       toEye.set(...((got ? [pos.x + 0.4, 2.1, 11] : [pos.x + 4.4, 2.9, 9.6]) as [number, number, number]))
       toAim.set(...((got ? [pos.x - 0.35, 1.55, 5.2] : [pos.x + 0.9, 1.25, 2.6]) as [number, number, number]))
     } else {
@@ -652,6 +655,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       myTag.position.copy(at)
       scene.add(myTag)
     },
+    setTrophy: camp.trophy.set,
     setStage: (s) => {
       stage = s
     },
