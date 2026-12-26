@@ -1,4 +1,4 @@
-// 엔딩 영화에서만 쓰는 KayKit(CC0) 동작을 골라 담아요. 실행: node scripts/prepare_film_clips.mjs
+// 엔딩 영화와 낚시에 쓰는 KayKit(CC0) 동작을 골라 담아요. 실행: node scripts/prepare_film_clips.mjs
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, resample } from '@gltf-transform/functions'
@@ -11,6 +11,7 @@ const clips = {
   Simulation: ['Lie_Idle', 'Push_Ups'],
   CombatMelee: ['Melee_2H_Attack_Spin'],
   Special: ['Skeletons_Taunt'],
+  Tools: ['Fishing_Cast', 'Fishing_Idle', 'Fishing_Bite', 'Fishing_Struggling', 'Fishing_Catch'],
 }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 for (const [k, keep] of Object.entries(clips)) {

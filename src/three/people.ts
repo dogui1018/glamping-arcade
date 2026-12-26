@@ -158,12 +158,29 @@ export function loadGlb(path: string) {
   return p
 }
 
-export type ClipName = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Running_A' | 'Waving' | 'Cheering' | 'Sit_Floor_Down' | 'Sit_Floor_Idle' | 'Sit_Floor_StandUp' | 'Jump_Full_Short'
+export type ClipName =
+  | 'Idle_A'
+  | 'Idle_B'
+  | 'Walking_A'
+  | 'Running_A'
+  | 'Waving'
+  | 'Cheering'
+  | 'Sit_Floor_Down'
+  | 'Sit_Floor_Idle'
+  | 'Sit_Floor_StandUp'
+  | 'Jump_Full_Short'
+  | 'Fishing_Cast'
+  | 'Fishing_Idle'
+  | 'Fishing_Bite'
+  | 'Fishing_Struggling'
+  | 'Fishing_Catch'
 /** 엔딩 영화에서만 쓰는 동작 (scripts/prepare_film_clips.mjs) */
 export type FilmClip = 'Dodge_Left' | 'Dodge_Right' | 'Lie_Idle' | 'Push_Ups' | 'Melee_2H_Attack_Spin' | 'Skeletons_Taunt'
 const FILM = ['movementadvanced', 'simulation', 'combatmelee', 'special'].map((n) => `film_${n}`)
 async function loadClips(film: boolean) {
-  const packs = await Promise.all(['anim_general', 'anim_movementbasic', 'anim_simulation', 'film_movementbasic', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)))
+  const packs = await Promise.all(
+    ['anim_general', 'anim_movementbasic', 'anim_simulation', 'film_movementbasic', 'film_tools', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)),
+  )
   return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }
 
@@ -299,5 +316,10 @@ export class Person {
 
   update(dt: number) {
     this.mixer.update(dt)
+  }
+
+  /** 손에 물건을 쥐여 줄 때 써요 */
+  bone(name: string) {
+    return this.rig.getObjectByName(name)
   }
 }

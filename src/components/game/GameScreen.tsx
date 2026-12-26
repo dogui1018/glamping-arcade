@@ -36,6 +36,7 @@ export function GameScreen({ code }: { code: string }) {
 
 function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
   const stageClear = useGameStore((s) => s.stageClear)
+  const fishing = useGameStore((s) => s.openSpot === 'fish')
   const sealed = useSealedCount()
   const waiting = useMemories((s) => s.items.filter((m) => m.status === 'pending').length)
   useEffect(() => {
@@ -80,8 +81,8 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameWorld code={code} me={profile} />
-      <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />
-      <Joystick />
+      {!fishing && <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />}
+      {!fishing && <Joystick />}
       <ActionButtons />
 
       {stageClear && (

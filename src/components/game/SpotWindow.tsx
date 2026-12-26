@@ -13,7 +13,8 @@ import { syncNow, useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
 import { AdminPanel } from './AdminPanel'
 import { AlbumScreen } from './AlbumScreen'
-import { FishingBody, FortuneBody, MarshmallowBody } from './Activities'
+import { FortuneBody, MarshmallowBody } from './Activities'
+import { FishingHud } from './FishingHud'
 import { MovieWindow } from './MovieWindow'
 import { watchMovie } from './watchMovie'
 
@@ -23,6 +24,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (!open) return null
   const close = () => gameStore.getState().pressB()
   if (open === 'album') return <AlbumScreen code={code} />
+  if (open === 'fish') return <FishingHud />
   if (open === 'movie') return <MovieWindow code={code} />
 
   // 카라반, 모닥불, 게임기는 3D 캠프 사진을 배경으로 써요
@@ -59,7 +61,6 @@ function FramedWindow({ id, code, onBack }: { id: WindowId; code: string; onBack
         {id === 'gate' && <GateBody />}
         {id === 'admin' && <AdminPanel code={code} />}
         {id === 'fire' && <MarshmallowBody />}
-        {id === 'fish' && <FishingBody />}
         {id === 'sheep' && <FortuneBody seed={myId} />}
       </div>
     </section>

@@ -30,6 +30,7 @@ export function ActionButtons() {
   const open = useGameStore((s) => s.openSpot)
   const spot = SPOTS.find((s) => s.id === near)
   const hot = !!spot && !open
+  if (open === 'fish') return null // 낚시할 때는 낚시 버튼만 보여요
 
   return (
     <>

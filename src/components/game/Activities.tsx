@@ -8,7 +8,7 @@ import { sfx } from '@/game/sound'
 import { shout } from '@/game/shout'
 
 /** 창을 닫고 내 머리 위 말풍선으로 친구들에게 알려요 */
-const share = (text: string) => {
+export const share = (text: string) => {
   gameStore.getState().pressB()
   shout(text)
 }
@@ -91,100 +91,6 @@ export function MarshmallowBody() {
           </PixelButton>
         )}
         {state === 'done' && <PixelButton onClick={() => share(`🍡 ${s.name} 마시멜로!`)}>친구들에게 자랑</PixelButton>}
-      </div>
-    </div>
-  )
-}
-
-// ---------- 낚시 ----------
-const CATCH: { name: string; icon: string; weight: number; size?: [number, number] }[] = [
-  { name: '붕어', icon: '🐟', weight: 26, size: [12, 31] },
-  { name: '빙어', icon: '🐟', weight: 22, size: [6, 14] },
-  { name: '송어', icon: '🐠', weight: 16, size: [25, 58] },
-  { name: '커다란 잉어', icon: '🐡', weight: 8, size: [52, 91] },
-  { name: '가재', icon: '🦞', weight: 8 },
-  { name: '누가 버린 장화', icon: '🥾', weight: 9 },
-  { name: '젖은 양말 한 짝', icon: '🧦', weight: 5 },
-  { name: '반짝이는 보물상자', icon: '🎁', weight: 3 },
-  { name: '행운의 붉은 양 인형', icon: '🐏', weight: 3 },
-]
-export function FishingBody() {
-  const [state, setState] = useState<'ready' | 'waiting' | 'bite' | 'got' | 'missed'>('ready')
-  const [got, setGot] = useState('')
-  const [why, setWhy] = useState('')
-  useEffect(() => {
-    if (state === 'waiting') {
-      const id = setTimeout(
-        () => {
-          sfx.bite()
-          setState('bite')
-        },
-        1600 + Math.random() * 4200,
-      )
-      return () => clearTimeout(id)
-    }
-    if (state === 'bite') {
-      const id = setTimeout(() => {
-        sfx.lose()
-        setWhy('앗, 놓쳤어요. 물고기가 미끼만 먹고 갔어요.')
-        setState('missed')
-      }, 950)
-      return () => clearTimeout(id)
-    }
-  }, [state])
-  const pull = () => {
-    if (state === 'waiting') {
-      sfx.lose()
-      setWhy('너무 빨라요! 찌가 쑥 들어갈 때 당겨야 해요.')
-      return setState('missed')
-    }
-    let roll = Math.random() * CATCH.reduce((n, c) => n + c.weight, 0)
-    const c = CATCH.find((x) => (roll -= x.weight) < 0) ?? CATCH[0]
-    const cm = c.size ? ` ${Math.round(c.size[0] + Math.random() ** 1.6 * (c.size[1] - c.size[0]))}cm` : ''
-    sfx.splash()
-    setTimeout(sfx.win, 250)
-    setGot(`${c.icon} ${c.name}${cm}`)
-    setState('got')
-  }
-  const busy = state === 'waiting' || state === 'bite'
-  return (
-    <div className={col}>
-      <div className={css({ position: 'relative', width: '240px', height: '110px', borderRadius: '16px', overflow: 'hidden', bg: '#2f6fa8' })} aria-hidden>
-        <div className={css({ position: 'absolute', inset: '40px 0 0', background: 'linear-gradient(#4fa3cf, #23507f)' })} />
-        {busy && (
-          <div
-            className={css({ position: 'absolute', left: '110px', width: '20px', height: '30px', borderRadius: '10px', transition: 'top 0.12s' })}
-            style={{ top: state === 'bite' ? 46 : 24, background: 'linear-gradient(#e8483f 50%, #fff 50%)' }}
-          />
-        )}
-        <span className={css({ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '46px' })}>{state === 'got' ? got.split(' ')[0] : ''}</span>
-      </div>
-      <p role="status" className={note} style={state === 'bite' ? { color: '#FFC55C', fontWeight: 700 } : undefined}>
-        {
-          {
-            ready: '낚싯대를 던지고, 찌가 쑥 들어가면 바로 당기세요!',
-            waiting: '조용히 기다리는 중…',
-            bite: '물었다! 지금 당겨요!!',
-            got: `${got.slice(got.indexOf(' ') + 1)} 낚았어요!`,
-            missed: why,
-          }[state]
-        }
-      </p>
-      <div className={row}>
-        {busy ? (
-          <PixelButton onClick={pull}>당기기!</PixelButton>
-        ) : (
-          <PixelButton
-            variant={state === 'got' ? 'secondary' : undefined}
-            onClick={() => {
-              sfx.splash()
-              setState('waiting')
-            }}
-          >
-            {state === 'ready' ? '던지기' : '다시 던지기'}
-          </PixelButton>
-        )}
-        {state === 'got' && <PixelButton onClick={() => share(`${got} 낚았다!`)}>친구들에게 자랑</PixelButton>}
       </div>
     </div>
   )

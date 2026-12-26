@@ -189,6 +189,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
 
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)
+  const fishing = useGameStore((s) => s.openSpot === 'fish')
   const watching = useGameStore((s) => s.openSpot === 'movie')
   useEffect(() => muteSound(!soundOn), [soundOn])
   useEffect(() => {
@@ -231,11 +232,11 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           {failed ? '3D 화면을 열지 못했어요. 새로고침해 주세요.' : '캠프를 차리는 중…'}
         </p>
       )}
-      {world && <MiniMap world={world} />}
+      {world && !fishing && <MiniMap world={world} />}
       {chat && <ChatBox onClose={() => setChat(false)} />}
       <div
         className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '6px' })}
-        style={{ right: 'calc(12px + env(safe-area-inset-right))' }}
+        style={{ right: 'calc(12px + env(safe-area-inset-right))', display: fishing ? 'none' : undefined }}
       >
         {EMOTES.map(([id, icon, label]) => (
           <button
