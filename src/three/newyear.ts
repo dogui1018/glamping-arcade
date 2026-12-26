@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -126,7 +127,7 @@ const board = (text: string, w: number, h: number, bg: string, fg: string, size:
   g.fillStyle = fg
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.font = `${size}px 'Jua', 'Noto Sans KR', sans-serif`
+  g.font = `${size}px ${TITLE_FONT}`
   const lines = text.split('\n')
   lines.forEach((l, i) => g.fillText(l, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * size * 1.15 + 3))
   const t = new THREE.CanvasTexture(c)

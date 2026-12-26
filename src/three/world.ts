@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import { gameStore, type WindowId } from '@/game/store'
 import { SPOTS, type SpotId } from '@/game/spots'
 import type { Look } from '@/characters/look'
@@ -71,8 +72,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const size = new ResizeObserver(fit)
   size.observe(el)
 
-  await document.fonts.load("700 44px 'Noto Sans KR'").catch(() => {})
-  await document.fonts.load("104px 'Jua'").catch(() => {})
+  await document.fonts.load(`700 44px ${BODY_FONT}`).catch(() => {})
+  await document.fonts.load(`104px ${TITLE_FONT}`).catch(() => {})
   void readyFonts(ALL_WORDS)
   const [camp, me] = await Promise.all([buildCamp(scene), Person.create(look)])
 
@@ -487,7 +488,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       // 톡 튀어나오듯 커져요
       const v = Math.min(1, (t - b.from) * 4)
       const { w, h } = b.sprite.userData as { w: number; h: number }
-      b.sprite.scale.set(w, h, 1).multiplyScalar(Math.max(0.01, 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2))
+      b.sprite.scale.set(w, h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(b.sprite.position) / 13) * Math.max(0.01, 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2))
     })
 
     let near: (typeof marks)[number] | null = null

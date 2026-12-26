@@ -1,0 +1,19 @@
+/* 나눔스퀘어라운드 (SIL OFL). 제목은 가장 굵은 것, 본문은 굵은 것을 써요 */
+@font-face {
+  font-family: 'NanumSquareRound Title';
+  src: url('/fonts/NanumSquareRoundEB.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NanumSquareRound';
+  src: url('/fonts/NanumSquareRoundB.woff2') format('woff2');
+  font-weight: 100 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NanumSquareRound';
+  src: url('/fonts/NanumSquareRoundEB.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}

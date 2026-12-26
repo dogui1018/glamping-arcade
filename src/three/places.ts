@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SEAL_TIME, scene3d } from '@/game/scene3d'
 import type { SpotId } from '@/game/spots'
@@ -129,10 +130,10 @@ export class Scroll {
     g.strokeRect(46, 34, 808, 492)
     g.textAlign = 'center'
     g.fillStyle = '#c4343a'
-    g.font = "150px 'Jua', sans-serif"
+    g.font = `150px ${TITLE_FONT}`
     g.fillText(f.title, 450, 214)
     g.fillStyle = '#4a2a22'
-    g.font = "700 40px 'Noto Sans KR', sans-serif"
+    g.font = `700 40px ${BODY_FONT}`
     const words = f.line.split(' ')
     const lines = ['']
     for (const w of words) {
@@ -141,7 +142,7 @@ export class Scroll {
     }
     lines.forEach((l, i) => g.fillText(l, 450, 306 + i * 56 + (lines.length === 1 ? 24 : 0)))
     g.fillStyle = '#9a5a3a'
-    g.font = "700 34px 'Noto Sans KR', sans-serif"
+    g.font = `700 34px ${BODY_FONT}`
     g.fillText(`행운의 물건 · ${f.item}`, 450, 468)
     this.map.needsUpdate = true
   }

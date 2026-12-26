@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { bragText, type Brag } from '@/game/brag'
 import { catchModel } from './fishing'
@@ -6,7 +7,7 @@ import { sheep } from './newyear'
 
 /** 머리 위에 뜨는 말풍선과 자랑 카드. 아래 꼬리 끝이 머리를 가리켜요 */
 type G = CanvasRenderingContext2D
-const BODY = "'Noto Sans KR', sans-serif"
+const BODY = BODY_FONT
 const TAIL = 24
 
 /** 꼬리 달린 둥근 네모 */
@@ -36,9 +37,10 @@ function sprite(c: HTMLCanvasElement, unit: number) {
 
 /** 한글 글씨체는 글자 묶음별로 받아 와요. 쓸 글자를 먼저 받아 두지 않으면 몇 글자만 다른 모양으로 나와요 */
 export const readyFonts = (text: string) =>
-  Promise.race([Promise.all([`42px 'Jua'`, `500 31px ${BODY}`, `700 40px ${BODY}`].map((f) => document.fonts.load(f, text))), new Promise((r) => setTimeout(r, 2500))]).catch(
-    () => {},
-  )
+  Promise.race([
+    Promise.all([`42px ${TITLE_FONT}`, `500 31px ${BODY}`, `700 40px ${BODY}`].map((f) => document.fonts.load(f, text))),
+    new Promise((r) => setTimeout(r, 2500)),
+  ]).catch(() => {})
 
 /** 보통 말: 크림색 말풍선 */
 export function chatBubble(text: string) {
@@ -276,7 +278,7 @@ export function bragCard(renderer: THREE.WebGLRenderer, b: Brag) {
   g.textBaseline = 'alphabetic'
   g.fillStyle = luck ? '#c4343a' : '#ffffff'
   let size = luck ? 48 : 46
-  do g.font = `${size}px 'Jua', sans-serif`
+  do g.font = `${size}px ${TITLE_FONT}`
   while (g.measureText(text.title).width > W - x - 44 && size-- > 24)
   if (!luck) {
     g.shadowColor = 'rgba(15,10,40,0.45)'

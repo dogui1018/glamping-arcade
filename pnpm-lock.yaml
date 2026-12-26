@@ -8,12 +8,9 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/jua':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/noto-sans-kr':
-        specifier: ^5.3.2
-        version: 5.3.2
+      '@fontsource/gamja-flower':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@supabase/supabase-js':
         specifier: ^2.120.0
         version: 2.120.0
@@ -219,11 +216,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource/jua@5.3.1':
-    resolution: {integrity: sha512-kr1/y7S2SUu2febF/eaRM7OduyGh69Uf/ihHrtkp8Gg+tgdBtxE6RMqycasRjGEs//HA1Em2Ls+L74C1kfAb6A==}
-
-  '@fontsource/noto-sans-kr@5.3.2':
-    resolution: {integrity: sha512-gCoLi2nOiym9pniPK9UQXMHZmRu8ZNJgn72DU7hfOXPtTmiz81cBUWZkxCJtbpU5zPiHXzoLmjRRsrgUXPUtCg==}
+  '@fontsource/gamja-flower@6.0.0':
+    resolution: {integrity: sha512-wGe4m5hruX7Jt6KYIPRWHogLG8OeNV8Y7ZdDFPB7O8yjHeJ/YmeR88jVuUogW4vIBEJKJXm78ZHh/MKUi+6swA==}
 
   '@gltf-transform/core@4.5.1':
     resolution: {integrity: sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g==}
@@ -2494,9 +2488,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource/jua@5.3.1': {}
-
-  '@fontsource/noto-sans-kr@5.3.2': {}
+  '@fontsource/gamja-flower@6.0.0': {}
 
   '@gltf-transform/core@4.5.1':
     dependencies:

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Look } from '@/characters/look'
 import { sfx } from '@/game/sound'
@@ -688,7 +689,7 @@ export class PartyStage {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2
         g.fillStyle = i === goal % 12 ? '#e8483f' : '#3a2a4a'
-        g.font = `700 ${i === goal % 12 ? 74 : 46}px 'Jua', sans-serif`
+        g.font = `700 ${i === goal % 12 ? 74 : 46}px ${TITLE_FONT}`
         g.fillText(String(i || 12), 256 + Math.sin(a) * 196, 256 - Math.cos(a) * 196)
       }
       map.needsUpdate = true
@@ -756,7 +757,7 @@ export class PartyStage {
       g.rotate((i / n) * Math.PI * 2)
       g.fillStyle = '#2a1a3a'
       g.textAlign = 'center'
-      g.font = "62px 'Jua', sans-serif"
+      g.font = `62px ${TITLE_FONT}`
       const words = text.split(' ')
       const half = Math.ceil(words.length / 2)
       const lines = text.length > 6 ? [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean) : [text]

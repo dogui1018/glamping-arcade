@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGlb } from './people'
@@ -622,7 +623,7 @@ function banner(scene: THREE.Scene, mesh: MeshFn) {
     m.rotation.z = Math.sin(x * 0.4) * 0.14
     const tex = canvasTexture(128, 128, (g) => {
       g.fillStyle = '#fff6e0'
-      g.font = "bold 104px 'Jua', sans-serif"
+      g.font = `bold 104px ${TITLE_FONT}`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText(ch, 64, 70)

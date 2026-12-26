@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import { BODY_FONT } from '@/config/fonts'
 
 /** 이름표와 말풍선 (항상 카메라를 봐요). 긴 글은 두세 줄로 나눠요 */
 export function label(text: string, opts: { bg: string; fg: string; size?: number; wrap?: number }) {
   const c = document.createElement('canvas')
   const g = c.getContext('2d')!
-  const font = "700 44px 'Noto Sans KR', sans-serif"
+  const font = `700 44px ${BODY_FONT}`
   g.font = font
   const lines: string[] = []
   for (let rest = text; rest;) {
