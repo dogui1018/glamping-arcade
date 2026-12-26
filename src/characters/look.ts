@@ -26,28 +26,32 @@ export const PALETTE = {
 export type ColorId = '' | keyof typeof PALETTE
 export type Look = {
   head: PersonId
-  hat: 'none' | 'hiker' | 'elfa' | 'witch'
+  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch'
   glasses: 'none' | 'mina' | 'witch' | 'driver'
   top: PersonId
   bottom: PersonId
   bag: 'none' | 'cat' | 'sheep' | 'hiker'
   /** 부위별 색. 빈 글자면 원래 색이에요. 피부, 얼굴, 단추 같은 작은 장식은 바뀌지 않아요 */
   colors: Record<Slot, ColorId>
+  /** 2부터는 머리와 캡이 나뉘어 있어요 */
+  v: 2
 }
 
 type Option<T> = { id: T; label: string }
 export const HEADS: Option<PersonId>[] = [
-  { id: 'jun', label: '파란 머리와 캡' },
-  { id: 'mina', label: '청록 단발과 캡' },
+  { id: 'jun', label: '삐죽 머리' },
+  { id: 'mina', label: '뒤로 묶은 단발' },
   { id: 'driver', label: '짧은 머리' },
   { id: 'elfb', label: '앞머리 숏컷' },
-  { id: 'elfa', label: '묶은 머리' },
+  { id: 'elfa', label: '양갈래' },
   { id: 'witch', label: '긴 단발' },
   { id: 'hiker', label: '턱수염' },
 ]
 export const HATS: Option<Look['hat']>[] = [
   { id: 'none', label: '없음' },
-  { id: 'hiker', label: '캡 모자' },
+  { id: 'hiker', label: '등산 캡' },
+  { id: 'jun', label: '거꾸로 쓴 캡' },
+  { id: 'mina', label: '야구 캡' },
   { id: 'elfa', label: '방울 모자' },
   { id: 'witch', label: '마녀 모자' },
 ]
@@ -79,15 +83,12 @@ export const BAGS: Option<Look['bag']>[] = [
   { id: 'sheep', label: '붉은 양 가방' },
   { id: 'hiker', label: '등산 배낭' },
 ]
-/** 캡이 머리에 붙어 있어서 다른 모자를 못 쓰는 머리 */
-export const CAPPED: PersonId[] = ['mina', 'jun']
-
 const NO_COLORS: Record<Slot, ColorId> = { hair: '', hat: '', top: '', top2: '', bottom: '', shoes: '', bag: '' }
-const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', colors: NO_COLORS } as const
+const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', colors: NO_COLORS, v: 2 } as const
 
 /** 미리 만들어 둔 모습 (남2·여2). 처음 들어온 친구의 시작 모습과 로봇, 예시 영화에 써요 */
 const PARTY = {
-  p1: { name: '민준', gender: '남', look: { ...PLAIN, head: 'jun', top: 'jun', bottom: 'jun', bag: 'cat' } },
+  p1: { name: '민준', gender: '남', look: { ...PLAIN, head: 'jun', hat: 'jun', top: 'jun', bottom: 'jun', bag: 'cat' } },
   p2: { name: '서준', gender: '남', look: { ...PLAIN, head: 'driver', top: 'driver', bottom: 'driver' } },
   p3: { name: '하은', gender: '여', look: { ...PLAIN, head: 'elfa', hat: 'elfa', top: 'elfa', bottom: 'elfa' } },
   p4: { name: '지우', gender: '여', look: { ...PLAIN, head: 'witch', glasses: 'witch', top: 'hiker', bottom: 'hiker', colors: { ...NO_COLORS, top: 'pink' } } },
@@ -118,6 +119,7 @@ export const headsFor = (g: Gender) => {
 
 export function randomLook(g: Gender): Look {
   return {
+    v: 2,
     head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
     hat: pick(HATS).id,
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
@@ -138,7 +140,9 @@ export function normalizeLook(id: PartyId, raw: unknown): Look {
   const c = (r.colors && typeof r.colors === 'object' ? r.colors : {}) as Record<string, unknown>
   return {
     head: one(HEADS, r.head, d.head),
-    hat: one(HATS, r.hat, 'none'),
+    v: 2,
+    // 예전에 저장한 모습은 이 두 머리에 캡이 붙어 있었어요
+    hat: r.v !== 2 && (r.head === 'jun' || r.head === 'mina') ? r.head : one(HATS, r.hat, 'none'),
     glasses: one(GLASSES, r.glasses, 'none'),
     top: one(TOPS, r.top, d.top),
     bottom: one(BOTTOMS, r.bottom, d.bottom),

@@ -8,7 +8,6 @@ import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
   BOTTOMS,
-  CAPPED,
   GENDER_ID,
   GLASSES,
   HATS,
@@ -59,10 +58,11 @@ const C = {
   muted: '#CBC4D2',
 }
 
-type Tab = 'head' | 'hat' | 'top' | 'bottom' | 'bag'
+type Tab = 'head' | 'hat' | 'glasses' | 'top' | 'bottom' | 'bag'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'head', label: '머리' },
-  { id: 'hat', label: '모자·안경' },
+  { id: 'hat', label: '모자' },
+  { id: 'glasses', label: '안경' },
   { id: 'top', label: '상의' },
   { id: 'bottom', label: '하의' },
   { id: 'bag', label: '가방' },
@@ -209,7 +209,7 @@ function PartyEditor({ code }: { code: string }) {
           <div
             role="tablist"
             aria-label="꾸미기 항목"
-            className={css({ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1', padding: '1', borderRadius: '14px' })}
+            className={css({ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '1', padding: '1', borderRadius: '14px' })}
             style={{ background: C.low, border: `1px solid ${C.outline}` }}
           >
             {TABS.map((t) => (
@@ -239,7 +239,7 @@ function PartyEditor({ code }: { code: string }) {
                   options={headsFor(gender)}
                   value={look.head}
                   onPick={(head) => update({ head })}
-                  look={(v) => ({ ...look, head: v })}
+                  look={(v) => ({ ...look, head: v, hat: 'none' })}
                   crop="head"
                   cols={4}
                 />
@@ -248,21 +248,12 @@ function PartyEditor({ code }: { code: string }) {
             )}
             {tab === 'hat' && (
               <>
-                {CAPPED.includes(look.head) ? (
-                  <>
-                    <Field label="모자">
-                      <p className={css({ fontSize: '13px' })}>지금 머리는 캡을 쓰고 있어요. 다른 모자를 쓰려면 머리 모양을 바꿔 주세요.</p>
-                    </Field>
-                    {color('hat', '캡 색')}
-                  </>
-                ) : (
-                  <>
-                    <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} />
-                    {look.hat !== 'none' && color('hat', '모자 색')}
-                  </>
-                )}
-                <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
+                <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={3} />
+                {look.hat !== 'none' && color('hat', '모자 색')}
               </>
+            )}
+            {tab === 'glasses' && (
+              <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
             )}
             {tab === 'top' && (
               <>

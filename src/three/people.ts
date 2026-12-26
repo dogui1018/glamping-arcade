@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CAPPED, PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
+import { PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
 
@@ -146,6 +146,48 @@ function tidy(id: PersonId, geo: THREE.BufferGeometry) {
   }
 }
 
+/**
+ * 파란 머리와 청록 단발 모델에는 캡이 같이 들어 있어요. 떨어진 조각이라 색상표 칸을 보고 머리와 캡으로 나눠요.
+ * bare: 앞머리 뭉치까지 뺀 머리 (다른 모자를 쓸 때 뚫고 나오지 않게)
+ */
+type Part = 'hair' | 'bare' | 'cap'
+const parts = new Map<string, THREE.BufferGeometry>()
+function split(src: THREE.BufferGeometry, part: Part) {
+  const key = `${src.uuid}_${part}`
+  let geo = parts.get(key)
+  if (geo) return geo
+  const [pos, uv, ix] = [src.attributes.position, src.attributes.uv, src.index!]
+  const find = islands(src)
+  const cap = new Set<number>()
+  const low = new Map<number, number>()
+  const front = new Map<number, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const r = find(i)
+    if (Math.floor(uv.getY(i) * 4) !== 0 || Math.floor(uv.getX(i) * 8) > 3) cap.add(r)
+    low.set(r, Math.min(low.get(r) ?? 9, pos.getY(i)))
+    front.set(r, Math.min(front.get(r) ?? 9, pos.getZ(i)))
+  }
+  const keep: number[] = []
+  for (let i = 0; i < ix.count; i += 3) {
+    const r = find(ix.getX(i))
+    if (cap.has(r) !== (part === 'cap')) continue
+    if (part === 'bare' && low.get(r)! > 1.76 && front.get(r)! > 0.34) continue
+    keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2))
+  }
+  geo = src.clone()
+  geo.setIndex(keep)
+  if (part === 'bare') {
+    // 뒤로 묶은 머리는 모자 아래로 내려 묶어요
+    const back = new Set<number>()
+    for (let i = 0; i < pos.count; i++) if (!cap.has(find(i)) && pos.getZ(i) < -0.75) back.add(find(i))
+    for (let i = 0; i < pos.count; i++) if (back.has(find(i))) geo.attributes.position.setXYZ(i, pos.getX(i), pos.getY(i) - 0.3, pos.getZ(i) + 0.04)
+  }
+  parts.set(key, geo)
+  return geo
+}
+/** 캡이 같이 들어 있는 모델 */
+const HAS_CAP: PersonId[] = ['jun', 'mina']
+
 const loader = new GLTFLoader()
 const cache = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>()
 export function loadGlb(path: string) {
@@ -220,9 +262,8 @@ export class Person {
     const dye = (cell: Cell | undefined, color: string, logo = false): Paint[] => (cell && color ? [{ cell, hex: color, logo }] : [])
     // 상의 모델에는 바지 허리 부분이 붙어 있어요. 지금 입은 바지와 같은 색으로 맞춰요
     const hip = look.top === look.bottom && !c.bottom ? '' : ink(c.bottom) || at(look.bottom).pants
-    const capped = CAPPED.includes(look.head)
     const want: [PersonId, string[], Paint[]][] = [
-      [look.head, ['Head'], [...dye(at(look.head).hair, ink(c.hair)), ...(capped ? dye(at(look.head).hat, ink(c.hat)) : [])]],
+      [look.head, ['Head'], dye(at(look.head).hair, ink(c.hair))],
       [
         look.top,
         ['Body', 'ArmLeft', 'ArmRight'],
@@ -230,7 +271,8 @@ export class Person {
       ],
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
-    if (look.hat !== 'none' && !capped) want.push([look.hat, ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+    const hatAt = want.length
+    if (look.hat !== 'none') want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
     if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], []])
     if (look.bag === 'hiker') want.push(['hiker', ['Backpack'], dye(at('hiker').bag, ink(c.bag))])
     const turn = ++this.turn
@@ -262,10 +304,16 @@ export class Person {
           return
         }
         if (part === 'Head') tidy(id, src.geometry)
-        const m = new THREE.SkinnedMesh(
-          part === 'Head' && look.hat !== 'none' && !capped ? underHat(id, src.geometry) : src.geometry,
-          (src.material as THREE.MeshStandardMaterial).map ? paint(src.material as THREE.Material, paints) : (src.material as THREE.Material),
-        )
+        let geo = src.geometry
+        if (part === 'Head') {
+          const two = HAS_CAP.includes(id)
+          const isCap = i === hatAt && look.hat === id
+          // 원래 짝인 캡이면 머리를 누르지 않아도 딱 맞아요
+          const fits = look.hat === 'none' || look.hat === look.head
+          if (two) geo = split(geo, isCap ? 'cap' : fits ? 'hair' : 'bare')
+          if (!isCap && !fits) geo = underHat(id, geo)
+        }
+        const m = new THREE.SkinnedMesh(geo, (src.material as THREE.MeshStandardMaterial).map ? paint(src.material as THREE.Material, paints) : (src.material as THREE.Material))
         m.name = src.name
         m.castShadow = true
         m.receiveShadow = true
