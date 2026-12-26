@@ -14,6 +14,7 @@ import { GameWorld } from './GameWorld'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
 import { HudBar } from './HudBar'
+import { QuestTracker } from './QuestTracker'
 import { PartyInvite } from './PartyHud'
 import { SpotWindow } from './SpotWindow'
 import { watchMovie } from './watchMovie'
@@ -111,6 +112,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       )}
 
       <PartyInvite />
+      <QuestTracker code={code} />
       <SpotWindow code={code} />
       <RotateOverlay />
     </div>

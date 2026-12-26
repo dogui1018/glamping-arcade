@@ -5,6 +5,7 @@ import { useStore } from 'zustand'
 import { supabase } from '@/lib/supabase'
 import { useSession, type Profile } from '@/stores/session'
 import { markUploaded, memoryStore } from '@/memories/local'
+import { refreshQuests } from '@/quest/quests'
 
 /**
  * M2 방 연결. 서버에 입장하고, 방 상태를 가져오고, 기기에 있는 추억을 올려요.
@@ -61,6 +62,7 @@ async function syncOnce(code: string, profile: Profile) {
     if (roomStore.getState().code === code) {
       roomStore.setState({ status, link: 'online' })
       armEnding(status)
+      void refreshQuests(code)
     }
     return status
   }

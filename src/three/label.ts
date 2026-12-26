@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { BODY_FONT } from '@/config/fonts'
 
 /** 이름표와 말풍선 (항상 카메라를 봐요). 긴 글은 두세 줄로 나눠요 */
-export function label(text: string, opts: { bg: string; fg: string; size?: number; wrap?: number }) {
+export function label(text: string, opts: { bg: string; fg: string; size?: number; wrap?: number; gold?: boolean }) {
   const c = document.createElement('canvas')
   const g = c.getContext('2d')!
   const font = `700 44px ${BODY_FONT}`
@@ -21,8 +21,19 @@ export function label(text: string, opts: { bg: string; fg: string; size?: numbe
   g.fillStyle = opts.bg
   g.beginPath()
   g.roundRect(2, 2, w - 4, h - 4, 26)
+  if (opts.gold) {
+    // 복주머니를 모두 채운 친구의 금색 이름표
+    const l = g.createLinearGradient(0, 0, w, h)
+    ;['#fff3b8', '#ffc83a', '#fff6cf', '#f3a91f'].forEach((c, i) => l.addColorStop(i / 3, c))
+    g.fillStyle = l
+  }
   g.fill()
-  g.fillStyle = opts.fg
+  if (opts.gold) {
+    g.lineWidth = 5
+    g.strokeStyle = '#b5651d'
+    g.stroke()
+  }
+  g.fillStyle = opts.gold ? '#6b2f12' : opts.fg
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   lines.forEach((l, i) => g.fillText(l, w / 2, 40 + i * 54))

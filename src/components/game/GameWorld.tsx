@@ -13,6 +13,8 @@ import type { Emote, World } from '@/three/world'
 import type { PartyStage } from '@/three/partyStage'
 import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
 import { toast } from '@/components/ui'
+import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
+import { useProgress } from '@/quest/useProgress'
 import { MiniMap } from './MiniMap'
 
 const EMOTES: [Emote, string, string][] = [
@@ -143,6 +145,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           world.boom()
           sfx.boom()
         }
+        if (act === 'quest') void refreshQuests(code)
       },
       onMove: (id, m) => {
         // 방금 입장한 친구는 멤버 목록에 아직 없어요. 목록을 새로 받아요.
@@ -160,7 +163,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       setWire(null)
       live.leave()
     }
-  }, [world, roomId, myId, me])
+  }, [world, roomId, myId, me, code])
 
   // 점프, 말풍선, 폭죽: 내 화면에 바로 보이고 친구들에게도 보내요
   const wire = useRef<ReturnType<typeof joinLive>['act']>(undefined)
@@ -185,6 +188,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         sfx.boom()
         wire.current?.('boom')
       }
+      if (s.questTick !== old.questTick) wire.current?.('quest')
       if (s.openSpot && s.openSpot !== old.openSpot) sfx.open()
     })
     return () => {
@@ -240,6 +244,25 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       stage?.dispose()
     }
   }, [world, playing])
+
+  // 친구가 한 명 이상 있는 판이 끝나면 웃음 주머니에 담아요 (로봇하고만 한 판은 빼요)
+  useEffect(
+    () =>
+      party.subscribe((s, old) => {
+        if (s.state?.phase !== 'over' || (old.state?.gid === s.state.gid && old.state.phase === 'over')) return
+        if (!inGame(s) || s.state.players.filter((p) => !p.bot).length < 2) return
+        countGame(code)
+        gameStore.setState((g) => ({ questTick: g.questTick + 1 }))
+      }),
+    [code],
+  )
+
+  // 퀘스트 진행을 3D에: 동상 앞 복주머니, 금색 이름표, 황금 양
+  const progress = useProgress(code)
+  const board = useQuest((s) => s.board)
+  useEffect(() => {
+    world?.setQuests({ pouches: QUESTS.map((q) => progress[q.id].n / progress[q.id].goal), stars: finishers(board), me: myId, golden: isGolden(board) })
+  }, [world, progress, board, myId])
 
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)

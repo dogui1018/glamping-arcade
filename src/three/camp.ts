@@ -372,13 +372,15 @@ export async function buildCamp(scene: THREE.Scene) {
   ]
   ticks.push((t) => lambs.forEach((l, i) => (l.position.y = Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 6 * 0.28)))
   place(launcher(), 5.2, 15.4, { rot: -0.2, block: 0.7 })
-  ;(
+  place(luckyPouch('#f08c36'), 7.4, 15, { rot: 7.4 })
+  // 복순이의 복주머니 세 개. 퀘스트를 채울수록 커져요
+  const pouches = (
     [
-      ['#d9373c', -3, 16],
-      ['#2f62b8', -2.2, 16.3],
-      ['#f08c36', 7.4, 15],
+      ['#d9373c', -7.5, 14.6],
+      ['#2f62b8', -6.5, 15.2],
+      ['#f0a92e', -5.4, 15.5],
     ] as const
-  ).forEach(([c, x, z]) => place(luckyPouch(c), x, z, { rot: x }))
+  ).map(([c, x, z]) => place(luckyPouch(c), x, z, { rot: 0.35 }))
   for (const x of [-3.7, 3.7]) {
     const l = place(silkLantern(), x * 1.06, 9.32, { y: 3.35, scale: 1.25 })
     ticks.push((t) => (l.rotation.z = Math.sin(t * 1.3 + x) * 0.07))
@@ -493,7 +495,7 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, night: () => now.night }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh

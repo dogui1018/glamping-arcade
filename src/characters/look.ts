@@ -26,11 +26,12 @@ export const PALETTE = {
 export type ColorId = '' | keyof typeof PALETTE
 export type Look = {
   head: PersonId
-  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch'
+  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram'
   glasses: 'none' | 'mina' | 'witch' | 'driver'
   top: PersonId
   bottom: PersonId
   bag: 'none' | 'cat' | 'sheep' | 'hiker'
+  neck: 'none' | 'camera'
   /** 부위별 색. 빈 글자면 원래 색이에요. 피부, 얼굴, 단추 같은 작은 장식은 바뀌지 않아요 */
   colors: Record<Slot, ColorId>
   /** 2부터는 머리와 캡이 나뉘어 있어요 */
@@ -54,6 +55,8 @@ export const HATS: Option<Look['hat']>[] = [
   { id: 'mina', label: '야구 캡' },
   { id: 'elfa', label: '방울 모자' },
   { id: 'witch', label: '마녀 모자' },
+  { id: 'crown', label: '왕관' },
+  { id: 'ram', label: '붉은 양 모자' },
 ]
 export const GLASSES: Option<Look['glasses']>[] = [
   { id: 'none', label: '없음' },
@@ -83,8 +86,13 @@ export const BAGS: Option<Look['bag']>[] = [
   { id: 'sheep', label: '붉은 양 가방' },
   { id: 'hiker', label: '등산 배낭' },
 ]
+export const NECKS: Option<Look['neck']>[] = [
+  { id: 'none', label: '없음' },
+  { id: 'camera', label: '카메라 목걸이' },
+]
+
 const NO_COLORS: Record<Slot, ColorId> = { hair: '', hat: '', top: '', top2: '', bottom: '', shoes: '', bag: '' }
-const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', colors: NO_COLORS, v: 2 } as const
+const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', neck: 'none', colors: NO_COLORS, v: 2 } as const
 
 /** 미리 만들어 둔 모습 (남2·여2). 처음 들어온 친구의 시작 모습과 로봇, 예시 영화에 써요 */
 const PARTY = {
@@ -121,7 +129,8 @@ export function randomLook(g: Gender): Look {
   return {
     v: 2,
     head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
-    hat: pick(HATS).id,
+    hat: pick(HATS.filter((h) => h.id !== 'crown' && h.id !== 'ram')).id, // 보상은 직접 얻어야 해요
+    neck: 'none',
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
     top: pick(TOPS).id,
     bottom: pick(BOTTOMS).id,
@@ -146,6 +155,7 @@ export function normalizeLook(id: PartyId, raw: unknown): Look {
     glasses: one(GLASSES, r.glasses, 'none'),
     top: one(TOPS, r.top, d.top),
     bottom: one(BOTTOMS, r.bottom, d.bottom),
+    neck: one(NECKS, r.neck, 'none'),
     bag: one(BAGS, old[String(r.bag)] ?? r.bag, 'none'),
     colors: Object.fromEntries(SLOTS.map((k) => [k, typeof c[k] === 'string' && (c[k] as string) in PALETTE ? c[k] : ''])) as Record<Slot, ColorId>,
   }

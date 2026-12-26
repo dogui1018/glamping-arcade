@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
 import { IconButton, toast } from '@/components/ui'
@@ -11,6 +11,7 @@ import {
   GENDER_ID,
   GLASSES,
   HATS,
+  NECKS,
   PALETTE,
   TOPS,
   defaultLook,
@@ -27,6 +28,8 @@ import {
 } from '@/characters/look'
 import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
+import { QUESTS, refreshQuests } from '@/quest/quests'
+import { useProgress } from '@/quest/useProgress'
 import { PartyStage } from './PartyStage'
 import { Portrait } from './Portrait'
 
@@ -65,7 +68,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'glasses', label: '안경' },
   { id: 'top', label: '상의' },
   { id: 'bottom', label: '하의' },
-  { id: 'bag', label: '가방' },
+  { id: 'bag', label: '가방·목걸이' },
 ]
 
 function PartyEditor({ code }: { code: string }) {
@@ -83,6 +86,18 @@ function PartyEditor({ code }: { code: string }) {
   const [tab, setTab] = useState<Tab>('head')
   const look = looks[gender]
   const myName = nickname.trim()
+  // 퀘스트 선물은 주머니를 채워야 열려요
+  const progress = useProgress(code)
+  useEffect(() => void refreshQuests(code), [code])
+  const locks: Record<string, string | undefined> = Object.fromEntries(
+    (
+      [
+        ['camera', 'photo'],
+        ['crown', 'game'],
+        ['ram', 'bless'],
+      ] as const
+    ).map(([item, id]) => [item, progress[id].done ? undefined : QUESTS.find((q) => q.id === id)!.todo]),
+  )
   const update = (patch: Partial<Look>) => setLooks((l) => ({ ...l, [gender]: { ...l[gender], ...patch } }))
   const color = (slot: Slot, label: string) => <Swatches label={label} value={look.colors[slot]} onChange={(v) => update({ colors: { ...look.colors, [slot]: v } })} />
 
@@ -248,7 +263,7 @@ function PartyEditor({ code }: { code: string }) {
             )}
             {tab === 'hat' && (
               <>
-                <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={3} />
+                <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} locks={locks} />
                 {look.hat !== 'none' && color('hat', '모자 색')}
               </>
             )}
@@ -281,6 +296,16 @@ function PartyEditor({ code }: { code: string }) {
               <>
                 <Picks label="가방" options={BAGS} value={look.bag} onPick={(bag) => update({ bag })} look={(v) => ({ ...look, bag: v })} crop="back" cols={4} />
                 {look.bag !== 'none' && color('bag', '가방 색')}
+                <Picks
+                  label="목걸이"
+                  options={NECKS}
+                  value={look.neck}
+                  onPick={(neck) => update({ neck })}
+                  look={(v) => ({ ...look, neck: v })}
+                  crop="top"
+                  cols={4}
+                  locks={locks}
+                />
               </>
             )}
           </div>
@@ -334,6 +359,7 @@ function Picks<T extends string>({
   look,
   crop,
   cols,
+  locks = {},
 }: {
   label: string
   options: { id: T; label: string }[]
@@ -342,18 +368,21 @@ function Picks<T extends string>({
   look: (id: T) => Look
   crop: Crop
   cols: number
+  /** 아직 못 쓰는 것과 여는 방법 */
+  locks?: Record<string, string | undefined>
 }) {
   return (
     <Field label={label}>
       <div className={css({ display: 'grid', gap: '6px' })} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {options.map((o) => {
           const on = o.id === value
+          const lock = on ? undefined : locks[o.id]
           return (
             <button
               key={o.id}
               type="button"
               aria-pressed={on}
-              onClick={() => onPick(o.id)}
+              onClick={() => (lock ? toast(`퀘스트 선물이에요: ${lock}`, 'info') : onPick(o.id))}
               className={css({
                 display: 'flex',
                 flexDirection: 'column',
@@ -378,9 +407,11 @@ function Picks<T extends string>({
                   background: 'radial-gradient(circle at 50% 45%, #8A7FB8, #4A4272)',
                 })}
               >
-                <Portrait look={look(o.id)} crop={crop} className={thumb} />
+                <span style={lock ? { filter: 'grayscale(0.9) brightness(0.55)' } : undefined}>
+                  <Portrait look={look(o.id)} crop={crop} className={thumb} />
+                </span>
               </span>
-              {o.label}
+              {lock ? <span className={css({ opacity: 0.65 })}>{o.label} (잠김)</span> : o.label}
             </button>
           )
         })}

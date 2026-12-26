@@ -70,7 +70,7 @@ export function RoastHud() {
 }
 
 /** 붉은 양 동상: 쓰다듬으면 양이 통통 튀고 3D 두루마리가 펼쳐져요 */
-export function FortuneHud({ seed }: { seed: string }) {
+export function FortuneHud({ seed, onBack }: { seed: string; onBack: () => void }) {
   const open = useScene3d((s) => !!s.fortune)
   useEffect(() => () => scene3d.setState({ fortune: null }), [])
   // 같은 날에는 같은 운세가 나와요
@@ -88,7 +88,7 @@ export function FortuneHud({ seed }: { seed: string }) {
     scene3d.setState({ fortune: pick })
   }
   return (
-    <PlaceHud hot={open} status={open ? '오늘의 새해 운세예요. 하루에 한 번 바뀌어요' : '2027년은 붉은 양의 해! 쓰다듬으면 운세를 알려줘요'} onPress={pet}>
+    <PlaceHud hot={open} status={open ? '오늘의 새해 운세예요. 하루에 한 번 바뀌어요' : '쓰다듬으면 오늘의 운세를 알려줘요'} onPress={pet} onBack={onBack}>
       {open ? (
         <PixelButton onClick={() => share({ type: 'luck', ...pick.at })}>자랑하기</PixelButton>
       ) : (

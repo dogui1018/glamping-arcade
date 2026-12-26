@@ -11,11 +11,12 @@ import { useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
 import { AdminPanel } from './AdminPanel'
 import { AlbumScreen } from './AlbumScreen'
-import { FortuneHud, RoastHud } from './Activities'
+import { RoastHud } from './Activities'
 import { FishingHud } from './FishingHud'
 import { MovieWindow } from './MovieWindow'
 import { PartyHud } from './PartyHud'
 import { PhotoHud } from './PhotoHud'
+import { SheepHud } from './SheepHud'
 import { PlaceHud } from './PlaceHud'
 import { watchMovie } from './watchMovie'
 
@@ -28,7 +29,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (open === 'movie') return <MovieWindow code={code} />
   if (open === 'fish') return <FishingHud />
   if (open === 'fire') return <RoastHud />
-  if (open === 'sheep') return <FortuneHud seed={myId} />
+  if (open === 'sheep') return <SheepHud code={code} seed={myId} />
   if (open === 'photo') return <PhotoHud />
   if (open === 'tent') return <CaravanScene />
   if (open === 'info') return <PlazaScene />

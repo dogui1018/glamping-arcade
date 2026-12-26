@@ -20,6 +20,8 @@ type GameState = {
   actionTick: number
   /** 폭죽을 쏠 때마다 1씩 올라가요 */
   boomTick: number
+  /** 덕담을 쓰거나 게임을 끝낼 때 1씩. 친구들 진행을 새로 받게 해요 */
+  questTick: number
   nearSpot: SpotId | null
   openSpot: WindowId | null
   endingOpen: boolean
@@ -46,6 +48,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   stick: { x: 0, y: 0 },
   actionTick: 0,
   boomTick: 0,
+  questTick: 0,
   nearSpot: null,
   openSpot: null,
   endingOpen: false,

@@ -8,11 +8,15 @@ import { SONG, SONG_MIN, type Song } from './song'
  * 사진이 12장 이상이면 노래(song.ts)에 맞추고, 그보다 적으면 짧은 연주곡(120BPM, 한 마디 2초)에 맞춰요.
  */
 export type FilmShot = { src: string | Blob; caption: string; name: string; takenAt: number }
-export type FilmInput = { title: string; cast: { name: string; look: Look }[]; shots: FilmShot[] }
+/** 한 친구가 받은 덕담들. cast는 등장인물 번호 (없으면 -1) */
+export type FilmLetter = { to: string; cast: number; notes: { from: string; body: string }[] }
+export type FilmInput = { title: string; cast: { name: string; look: Look }[]; shots: FilmShot[]; letters?: FilmLetter[] }
 
 export const W = 1280
 export const H = 720
 const FADE = 0.45
+/** 덕담 하나를 읽는 시간 */
+const NOTE = 2.7
 const TITLE = 6
 const CAST = 2
 const DAY = 4
@@ -32,6 +36,9 @@ type Scene = { at: number; dur: number } & (
   | { kind: 'dance' }
   | { kind: 'count' }
   | { kind: 'finale'; hit: number; titleAt: number; ids: number[] }
+  | { kind: 'pouch' }
+  | { kind: 'letter'; letter: FilmLetter }
+  | { kind: 'bye' }
 )
 type Style = 'stand' | 'line' | 'cinema' | 'run'
 type Card = { img: HTMLCanvasElement; blur: HTMLCanvasElement; tall: boolean }
@@ -165,6 +172,25 @@ export function planSong(input: Pick<FilmInput, 'cast' | 'shots'>, song: Song) {
   return { scenes, finaleAt: song.finaleAt, total: song.total }
 }
 
+/** 엔딩 뒤 이야기: 봉인해 둔 덕담이 한 친구씩 손글씨로 열려요. 덕담이 없으면 빈 목록 */
+export function planLetters(letters: FilmLetter[], from: number) {
+  const scenes: Scene[] = []
+  let at = from
+  const add = (s: object, dur: number) => {
+    scenes.push({ ...s, at, dur } as Scene)
+    at += dur
+  }
+  if (!letters.length) return { scenes, end: from }
+  add({ kind: 'pouch' }, 5.4)
+  for (const l of letters)
+    for (let i = 0; i < l.notes.length; i += 3) {
+      const notes = l.notes.slice(i, i + 3)
+      add({ kind: 'letter', letter: { ...l, notes } }, 2.6 + notes.length * NOTE)
+    }
+  add({ kind: 'bye' }, 6.5)
+  return { scenes, end: at }
+}
+
 async function loadImage(src: string | Blob) {
   const url = typeof src === 'string' ? src : URL.createObjectURL(src)
   const img = new Image()
@@ -243,6 +269,8 @@ export class Film {
   readonly scenes: Scene[]
   readonly total: number
   readonly finaleAt: number
+  /** 덕담 이야기가 시작되는 때. 없으면 null */
+  readonly lettersAt: number | null
   /** 노래에 맞춘 영화인지. 사진이 적으면 null */
   readonly song: Song | null
   private shots: FilmShot[]
@@ -263,8 +291,10 @@ export class Film {
     this.shots = shots
     this.song = shots.length >= SONG_MIN ? SONG : null
     const p = this.song ? planSong({ cast: input.cast, shots }, this.song) : plan({ cast: input.cast, shots })
-    this.scenes = p.scenes
-    this.total = p.total
+    const extra = planLetters(input.letters ?? [], p.total)
+    this.scenes = [...p.scenes, ...extra.scenes]
+    this.lettersAt = extra.scenes.length ? p.total : null
+    this.total = extra.end
     this.finaleAt = p.finaleAt
   }
 
@@ -312,6 +342,8 @@ export class Film {
       input.cast.map((c) => c.name).join('') +
       '0123456789월일오전후:년에도 함께하자다음날아침며칠뒤사진장친구명·–' +
       '모두잠든밤z' +
+      (input.letters ?? []).flatMap((l) => [l.to, ...l.notes.flatMap((n) => [n.from, n.body])]).join('') +
+      '복순이의마음주머니친구들이봉인해둔덕담열려요에게가새해복많이받아!' +
       SONG.lines.map((l) => l[2]).join('')
     const [night, camp] = await Promise.all([
       loadImage('/game3d/scenes/newyear.jpg'),
@@ -478,6 +510,9 @@ export class Film {
     else if (s.kind === 'count') this.count(ctx, s.at + u)
     else if (s.kind === 'sleep') this.sleep(ctx, u)
     else if (s.kind === 'dance') this.dance(ctx, s.at + u)
+    else if (s.kind === 'pouch') this.pouch(ctx, s, u)
+    else if (s.kind === 'letter') this.letter(ctx, s, u)
+    else if (s.kind === 'bye') this.bye(ctx, s, u)
     else this.finale(ctx, i, s, u)
     ctx.restore()
   }
@@ -1092,6 +1127,184 @@ export class Film {
     ctx.restore()
     const people = cast.length || new Set(this.shots.map((s) => s.name)).size
     text(ctx, `친구 ${people}명 · 사진 ${this.shots.length}장`, W / 2, 308, { font: `700 30px ${BODY_FONT}`, color: GOLD, alpha: out((v - 1.4) / 0.9) })
+  }
+
+  /** 밤 광장 배경 */
+  private dusk(ctx: CanvasRenderingContext2D, u: number, dark: number) {
+    const base = ctx.globalAlpha
+    cover(ctx, this.bg.night, -45 + Math.sin(u * 0.12) * 32, -20, W + 90, H + 50)
+    ctx.fillStyle = `rgba(18,10,46,${dark})`
+    ctx.fillRect(0, 0, W, H)
+    twinkle(ctx, u)
+    ctx.globalAlpha = base
+  }
+
+  /** 마음 주머니가 열리고 종이가 날아올라요 */
+  private pouch(ctx: CanvasRenderingContext2D, s: Scene, u: number) {
+    this.dusk(ctx, u, 0.5)
+    const base = ctx.globalAlpha
+    const open = out((u - 2.3) / 0.7)
+    const e = pop((u - 0.3) / 0.6)
+    const shake = u > 1.5 && u < 2.3 ? Math.sin(u * 42) * 0.07 : 0
+    const [x, y] = [W / 2, 470]
+    if (open > 0) {
+      const glow = ctx.createRadialGradient(x, y - 110, 10, x, y - 110, 420)
+      glow.addColorStop(0, `rgba(255,224,138,${0.75 * open})`)
+      glow.addColorStop(1, 'rgba(255,190,90,0)')
+      ctx.fillStyle = glow
+      ctx.fillRect(0, 0, W, H)
+      for (let k = 0; k < 14; k++) {
+        const v = (u - 2.4 - rand(k + 4) * 1.1) / 2.6
+        if (v <= 0 || v >= 1) continue
+        ctx.save()
+        ctx.globalAlpha = base * clamp(v * 6) * clamp((1 - v) * 3)
+        ctx.translate(x + (rand(k + 40) - 0.5) * 900 * out(v), y - 130 - v * (260 + rand(k + 9) * 240))
+        ctx.rotate(Math.sin(u * 2 + k) * 0.6)
+        ctx.fillStyle = k % 3 ? '#FFF6DF' : '#FFD9DE'
+        ctx.fillRect(-34, -23, 68, 46)
+        ctx.strokeStyle = 'rgba(150,100,80,0.5)'
+        ctx.lineWidth = 2
+        for (const d of [-9, 1, 11]) {
+          ctx.beginPath()
+          ctx.moveTo(-24, d)
+          ctx.lineTo(d === 11 ? 6 : 24, d)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+    }
+    ctx.save()
+    ctx.translate(x, y + (1 - e) * 200)
+    ctx.rotate(shake)
+    const big = 7.4 * (0.7 + 0.3 * e) * (1 + open * 0.06)
+    ctx.scale(big, big * (1 - open * 0.04))
+    ctx.translate(-15, -20)
+    const mouth = new Path2D(`M9 3 L12 ${6 - open * 3} L15 3 L18 ${6 - open * 3} L21 3 L19.5 9.5 L10.5 9.5 Z`)
+    const bag = new Path2D('M10 10 C4 13 2 19 3 24 C4 28 8 29 15 29 C22 29 26 28 27 24 C28 19 26 13 20 10 Z')
+    ctx.fillStyle = '#D9A02A'
+    ctx.fill(mouth)
+    ctx.fillStyle = '#F0A92E'
+    ctx.fill(bag)
+    ctx.fillStyle = 'rgba(255,240,190,0.35)'
+    ctx.beginPath()
+    ctx.ellipse(9.5, 17, 2.4, 5, 0.4, 0, 7)
+    ctx.fill()
+    ctx.fillStyle = '#C4343A'
+    ctx.beginPath()
+    ctx.roundRect(8.6, 8.2, 12.8, 2.9, 1.4)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(15, 19.8, 4.4, 0, 7)
+    ctx.fill()
+    ctx.fillStyle = '#FFF3DC'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `5.4px ${TITLE_FONT}`
+    ctx.fillText('복', 15, 20)
+    ctx.restore()
+    ctx.globalAlpha = base
+    text(ctx, '마음 주머니가 열려요', W / 2, 118 + (1 - out(u / 0.8)) * 24, { font: `72px ${TITLE_FONT}`, alpha: out(u / 0.8) })
+    text(ctx, '친구들이 봉인해 둔 새해 덕담', W / 2, 192, { font: `46px ${HAND_FONT}`, color: GOLD, alpha: out((u - 0.6) / 0.8) })
+  }
+
+  /** 한 친구에게 온 덕담 편지 */
+  private letter(ctx: CanvasRenderingContext2D, s: Extract<Scene, { kind: 'letter' }>, u: number) {
+    const { letter } = s
+    this.dusk(ctx, u + s.at, 0.62)
+    const base = ctx.globalAlpha
+    const strip = this.strips[letter.cast]
+    const e = out((u - 0.05) / 0.7)
+    if (strip) {
+      const read = u < 1.1 || u > s.dur - 1.5
+      const f = pick(strip, read ? 'cheer' : 'wave', u, read ? 1.4 : undefined)
+      const h = 500
+      const w = (h * f.width) / f.height
+      ctx.drawImage(f, 250 - w / 2 - (1 - e) * 420, 688 - h, w, h)
+    }
+    const [pw, ph] = [790, 580]
+    ctx.save()
+    ctx.translate(840 + (1 - e) * 900, 356)
+    ctx.rotate(((1.4 + (1 - e) * 9) * Math.PI) / 180)
+    ctx.shadowColor = 'rgba(6,3,22,0.6)'
+    ctx.shadowBlur = 34
+    ctx.shadowOffsetY = 12
+    ctx.fillStyle = '#FFF7E4'
+    ctx.beginPath()
+    ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 18)
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.strokeStyle = 'rgba(196,120,90,0.24)'
+    ctx.lineWidth = 2
+    for (let y = -ph / 2 + 150; y < ph / 2 - 20; y += 48) {
+      ctx.beginPath()
+      ctx.moveTo(-pw / 2 + 40, y)
+      ctx.lineTo(pw / 2 - 40, y)
+      ctx.stroke()
+    }
+    // 붉은 봉투 띠와 도장
+    ctx.fillStyle = '#C4343A'
+    ctx.beginPath()
+    ctx.roundRect(-pw / 2, -ph / 2, pw, 16, [18, 18, 0, 0])
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(pw / 2 - 74, -ph / 2 + 74, 34, 0, 7)
+    ctx.fill()
+    text(ctx, '복', pw / 2 - 74, -ph / 2 + 76, { font: `38px ${TITLE_FONT}`, color: '#FFE9B8', shadow: false })
+    text(ctx, `${letter.to}에게`, -pw / 2 + 46, -ph / 2 + 82, { font: `52px ${TITLE_FONT}`, color: '#8A2A30', align: 'left', shadow: false })
+    // 하나씩 왼쪽부터 써 내려가요. 글이 길면 종이에 다 들어가게 조금 작게 써요
+    const gap = letter.notes.length > 2 ? 0.72 : 1.25
+    let size = 46
+    const linesOf = (body: string) => this.lines(ctx, body, `${size}px ${HAND_FONT}`, pw - 110)
+    while (size > 30 && letter.notes.reduce((n, x) => n + (linesOf(x.body).length + gap) * size * 1.04, 0) > ph - 160) size -= 2
+    const row = size * 1.04
+    let y = -ph / 2 + 174
+    letter.notes.forEach((n, k) => {
+      const v = u - 0.8 - k * NOTE
+      const lines = linesOf(n.body)
+      if (v > 0) {
+        lines.forEach((l, i) => {
+          const p = clamp((v - i * 0.5) / 0.7)
+          if (p <= 0) return
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(-pw / 2 + 40, y + i * row - 32, (pw - 80) * p, 64)
+          ctx.clip()
+          text(ctx, l, -pw / 2 + 52, y + i * row, { font: `${size}px ${HAND_FONT}`, color: '#3A2A3E', align: 'left', shadow: false })
+          ctx.restore()
+        })
+        text(ctx, `— ${n.from}`, pw / 2 - 54, y + lines.length * row - 4, {
+          font: `${Math.round(size * 0.78)}px ${HAND_FONT}`,
+          color: '#B5523C',
+          align: 'right',
+          shadow: false,
+          alpha: clamp((v - 0.5 - lines.length * 0.4) / 0.4),
+        })
+      }
+      y += (lines.length + gap) * row
+    })
+    ctx.restore()
+    ctx.globalAlpha = base
+  }
+
+  private bye(ctx: CanvasRenderingContext2D, s: Scene, u: number) {
+    this.dusk(ctx, u + s.at, 0.4)
+    const base = ctx.globalAlpha
+    fireworks(ctx, u + 0.6, s.dur)
+    ctx.globalAlpha = base
+    const n = this.strips.length
+    const step = Math.min(240, 1100 / Math.max(1, n))
+    this.strips.forEach((strip, k) => {
+      const f = pick(strip, 'wave', u + k * 0.3)
+      const h = Math.min(330, step * 1.55)
+      const w = (h * f.width) / f.height
+      ctx.drawImage(f, W / 2 + (k - (n - 1) / 2) * step - w / 2, H - 20 - h * pop((u - 0.15 - k * 0.1) / 0.5), w, h)
+    })
+    text(ctx, '새해 복 많이 받아!', W / 2, 200 + (1 - out(u / 0.7)) * 26, { font: `100px ${HAND_FONT}`, alpha: out(u / 0.7) })
+    // 마지막에는 천천히 어두워져요
+    ctx.globalAlpha = base * clamp((u - s.dur + 1.4) / 1.3)
+    ctx.fillStyle = '#07041A'
+    ctx.fillRect(0, 0, W, H)
+    ctx.globalAlpha = base
   }
 
   private lines(ctx: CanvasRenderingContext2D, s: string, font: string, width: number) {

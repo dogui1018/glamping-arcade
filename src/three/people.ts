@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
+import { makeCamera, makeCrown, makeRamHat } from './prizes'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
 export const PEOPLE = {
@@ -236,7 +237,8 @@ export class Person {
   private current?: THREE.AnimationAction
   private name?: ClipName | FilmClip
   private turn = 0
-  private bag?: THREE.Object3D
+  /** 뼈에 매달아 둔 직접 만든 물건: 가방, 보상 모자, 목걸이 */
+  private extras: THREE.Object3D[] = []
 
   private constructor(
     private rig: THREE.Object3D,
@@ -272,7 +274,8 @@ export class Person {
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
     const hatAt = want.length
-    if (look.hat !== 'none') want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+    const prizeHat = look.hat === 'crown' || look.hat === 'ram' ? look.hat : null
+    if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram') want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
     if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], []])
     if (look.bag === 'hiker') want.push(['hiker', ['Backpack'], dye(at('hiker').bag, ink(c.bag))])
     const turn = ++this.turn
@@ -286,8 +289,7 @@ export class Person {
       if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone)
     })
     old.forEach((o) => o.removeFromParent())
-    this.bag?.removeFromParent()
-    this.bag = undefined
+    this.extras.splice(0).forEach((o) => o.removeFromParent())
     want.forEach(([id, parts, paints], i) => {
       sources[i].scene.traverse((o) => {
         const src = o as THREE.SkinnedMesh
@@ -309,7 +311,7 @@ export class Person {
           const two = HAS_CAP.includes(id)
           const isCap = i === hatAt && look.hat === id
           // 원래 짝인 캡이면 머리를 누르지 않아도 딱 맞아요
-          const fits = look.hat === 'none' || look.hat === look.head
+          const fits = look.hat === 'none' || look.hat === 'crown' || look.hat === look.head
           if (two) geo = split(geo, isCap ? 'cap' : fits ? 'hair' : 'bare')
           if (!isCap && !fits) geo = underHat(id, geo)
         }
@@ -326,13 +328,16 @@ export class Person {
           src.bindMatrix,
         )
         this.rig.add(m)
-        // 직접 만든 가방은 가슴 뼈에 매달아요
-        if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) {
-          const k = src.skeleton.bones.findIndex((b) => b.name === 'chest')
-          this.bag = makeBag(look.bag, ink(c.bag))
-          this.bag.applyMatrix4(src.skeleton.boneInverses[k])
-          bones.get('chest')!.add(this.bag)
+        // 직접 만든 물건은 뼈에 매달아요 (차렷 자세 좌표를 그 뼈 기준으로 바꿔서)
+        const hang = (name: string, o: THREE.Object3D) => {
+          const k = src.skeleton.bones.findIndex((b) => b.name === name)
+          o.applyMatrix4(src.skeleton.boneInverses[k])
+          bones.get(name)!.add(o)
+          this.extras.push(o)
         }
+        if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) hang('chest', makeBag(look.bag, ink(c.bag)))
+        if (part === 'Body' && look.neck === 'camera') hang('chest', makeCamera())
+        if (part === 'Head' && prizeHat && id === look.head) hang('head', prizeHat === 'crown' ? makeCrown(ink(c.hat)) : makeRamHat(ink(c.hat)))
       })
     })
   }

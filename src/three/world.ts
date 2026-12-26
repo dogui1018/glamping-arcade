@@ -46,6 +46,8 @@ export type World = {
   say: (text: string, id?: string) => void
   /** 폭죽 쏘기 */
   boom: () => void
+  /** 퀘스트 진행: 내 복주머니(0~1), 모두 채운 친구들, 황금 양 */
+  setQuests: (q: { pouches: number[]; stars: string[]; me?: string; golden: boolean }) => void
   /** 미니게임 무대. 있으면 캠프 대신 무대를 그려요 */
   setStage: (s: Stage | null) => void
   /** 미니맵에 그릴 위치들 */
@@ -79,7 +81,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
   scene.add(me.root)
   me.root.position.set(0.6, 0, 5.4)
-  const myTag = label(name, { bg: '#ffc55c', fg: '#3a2208' })
+  let myTag = label(name, { bg: '#ffc55c', fg: '#3a2208' })
   scene.add(myTag)
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: '#ffc55c', transparent: true, opacity: 0.9, depthWrite: false }))
   halo.rotation.x = -Math.PI / 2
@@ -96,7 +98,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     nickname: string
     person?: Person
     tag?: THREE.Sprite
-    tagLive?: boolean
+    tagLive?: string
     heading: number
     gone?: boolean
   }
@@ -118,15 +120,21 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     bubbles.delete(key)
   }
 
+  let stars = new Set<string>()
   const tagFor = (f: Buddy, on: boolean) => {
-    if (f.tag && f.tagLive === on) return
+    const id = [...friends].find(([, x]) => x === f)?.[0] ?? ''
+    const gold = on && stars.has(id)
+    const kind = `${on}${gold}`
+    if (f.tag && f.tagLive === kind) return
     if (f.tag) {
       scene.remove(f.tag)
       f.tag.material.map?.dispose()
       f.tag.material.dispose()
     }
-    f.tagLive = on
-    f.tag = label(on ? f.nickname : `${f.nickname} · 쉬는 중`, on ? { bg: '#8fe3c0', fg: '#123326', size: 0.5 } : { bg: 'rgba(28,24,58,0.85)', fg: '#d9d2ee', size: 0.42 })
+    const at = f.tag?.position
+    f.tagLive = kind
+    f.tag = label(on ? f.nickname : `${f.nickname} · 쉬는 중`, on ? { bg: '#8fe3c0', fg: '#123326', size: 0.5, gold } : { bg: 'rgba(28,24,58,0.85)', fg: '#d9d2ee', size: 0.42 })
+    if (at) f.tag.position.copy(at)
     scene.add(f.tag)
   }
   /** 자리에 앉혀요 (접속하지 않았을 때) */
@@ -307,6 +315,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const scroll = new Scroll()
   scene.add(scroll.root)
   const holySheep = camp.statue.getObjectByName('sheep')!
+  const fluff = (holySheep.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial
+  const fill = [0, 0, 0]
+  let golden = 0
+  let wantGold = 0
   let petted = 9
   let angling = false
   let zoom = 0
@@ -474,6 +486,21 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     // 쓰다듬으면 붉은 양이 기분 좋게 통통 튀어요
     petted = scene3d.getState().fortune ? petted + dt : 0
     const joy = petted > 0 && petted < 1.6 ? Math.abs(Math.sin(petted * 6)) * (1 - petted / 1.6) : 0
+    camp.pouches.forEach((p, i) => {
+      p.userData.v = (p.userData.v ?? 0) + (fill[i] - (p.userData.v ?? 0)) * Math.min(1, dt * 2.5)
+      const v = p.userData.v as number
+      const full = fill[i] >= 1
+      const puff = full ? 1 + Math.sin(t * 3 + i * 2) * 0.03 : 1
+      p.scale.set((0.55 + v * 0.8) * puff, (0.42 + v * 0.95) * (2 - puff), (0.55 + v * 0.8) * puff)
+      p.position.y = full ? Math.abs(Math.sin(t * 2.2 + i)) ** 4 * 0.12 : 0
+    })
+    if (golden !== wantGold) {
+      golden = wantGold
+      fluff.color.set(golden ? '#ffc22e' : '#cf3436')
+      fluff.metalness = golden ? 0.55 : 0
+      fluff.roughness = golden ? 0.32 : 0.8
+      fluff.emissive.set(golden ? '#a85f00' : '#000000')
+    }
     holySheep.position.y = 0.82 + joy * 0.42
     holySheep.scale.set(1.55 + joy * 0.08, 1.55 - joy * 0.12, 1.55 + joy * 0.08)
     moveFriends(dt)
@@ -611,6 +638,20 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     },
     jump,
     say,
+    setQuests: (q) => {
+      q.pouches.forEach((v, i) => (fill[i] = Math.min(1, v)))
+      wantGold = q.golden ? 1 : 0
+      const before = !!stars.has('me')
+      stars = new Set(q.stars)
+      if (q.me && stars.has(q.me)) stars.add('me')
+      friends.forEach((f, id) => f.tag && tagFor(f, live.has(id)))
+      if (before === stars.has('me')) return
+      const at = myTag.position
+      scene.remove(myTag)
+      myTag = label(name, { bg: '#ffc55c', fg: '#3a2208', gold: stars.has('me') })
+      myTag.position.copy(at)
+      scene.add(myTag)
+    },
     setStage: (s) => {
       stage = s
     },

@@ -31,8 +31,19 @@ const at = (i: number, n: number) =>
 const make = (srcs: (string | Blob)[]): FilmInput => ({
   title: '2027 글램핑',
   cast,
+  letters,
   shots: srcs.map((src, i): FilmShot => ({ src, caption: CAPTIONS[i % CAPTIONS.length], name: NAMES[(i * 3) % 4], takenAt: Math.floor(at(i, srcs.length)) })),
 })
+/** 덕담 예시: 네 명이 서로 한 마디씩 */
+const WISHES = [
+  '올해는 하고 싶은 일 다 이뤄지길! 내가 제일 크게 응원할게',
+  '아프지 말고 웃을 일만 가득하자',
+  '작년에 고마웠어. 올해도 맛있는 거 많이 먹으러 다니자',
+  '새해에는 늦잠 좀 자고 천천히 가도 돼',
+  '너랑 있으면 늘 재밌어. 내년에도 꼭 같이 오기!',
+  '취업 대박! 붙으면 네가 쏘는 거다',
+]
+const letters = NAMES.map((to, i) => ({ to, cast: i, notes: NAMES.filter((n) => n !== to).map((from, k) => ({ from, body: WISHES[(i * 2 + k) % WISHES.length] })) }))
 const samples = (n: number) => Array.from({ length: n }, (_, i) => `/movie/sample/${(i % 12) + 1}.jpg`)
 
 /** 엔딩을 열지 않고 영화를 시험해 보는 페이지. 고른 사진은 이 휴대폰 밖으로 나가지 않아요. */
