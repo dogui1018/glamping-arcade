@@ -288,8 +288,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     pace = dt / Math.max(0.001, (now - last) / 1000)
     if (now - last < 400) ease(now - last)
     last = now
-    // 앨범이 화면을 다 가리면 배터리를 아껴요
-    if (gameStore.getState().openSpot === 'album') return void (vx = vz = 0)
+    // 앨범이나 영화가 화면을 다 가리면 배터리를 아껴요
+    if (['album', 'movie'].includes(gameStore.getState().openSpot ?? '')) return void (vx = vz = 0)
     tick(dt)
     renderer.render(scene, camera)
   }

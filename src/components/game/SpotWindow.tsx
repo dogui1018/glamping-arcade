@@ -11,6 +11,8 @@ import { syncNow, useRoom } from '@/room/room'
 import { useSealedCount } from '@/room/useSealedCount'
 import { AdminPanel } from './AdminPanel'
 import { AlbumScreen } from './AlbumScreen'
+import { MovieWindow } from './MovieWindow'
+import { watchMovie } from './watchMovie'
 
 /** 스팟에서 A를 누르면 뜨는 창. 열려 있는 동안 캐릭터는 멈춰요. */
 export function SpotWindow({ code }: { code: string }) {
@@ -18,6 +20,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (!open) return null
   const close = () => gameStore.getState().pressB()
   if (open === 'album') return <AlbumScreen code={code} />
+  if (open === 'movie') return <MovieWindow code={code} />
 
   // 카라반, 모닥불, 게임기는 3D 캠프 사진을 배경으로 써요
   const scene = open === 'tent' ? <CaravanScene onBack={close} /> : open === 'info' ? <PlazaScene onBack={close} /> : open === 'arcade' ? <GameScene onBack={close} /> : null
@@ -183,7 +186,10 @@ function GateBody() {
     return (
       <>
         <Note>엔딩이 열렸어요! 모두가 봉인해 둔 추억을 함께 봐요.</Note>
-        <PixelButton onClick={() => gameStore.getState().openSpotWindow('album')}>추억 앨범 열기</PixelButton>
+        <PixelButton onClick={watchMovie}>엔딩 영화 보기</PixelButton>
+        <PixelButton variant="secondary" onClick={() => gameStore.getState().openSpotWindow('album')}>
+          추억 앨범 열기
+        </PixelButton>
       </>
     )
   return (

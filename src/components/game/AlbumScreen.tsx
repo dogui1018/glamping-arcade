@@ -10,6 +10,7 @@ import { loadAlbum, savePhoto, useAlbum } from '@/memories/album'
 import { photoUrl, useMemories } from '@/memories/local'
 import { useRoom } from '@/room/room'
 import { useSession } from '@/stores/session'
+import { watchMovie } from './watchMovie'
 
 type Shot = { id: string; url?: string; caption: string; takenAt: number; nickname: string; owner: string; onlyMine?: boolean }
 
@@ -87,8 +88,13 @@ export function AlbumScreen({ code }: { code: string }) {
           )}
         </div>
         {shown.length > 1 && (
-          <PixelButton onClick={() => open(0, true)} className={css({ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 })}>
-            처음부터 보기
+          <PixelButton variant="secondary" onClick={() => open(0, true)} className={css({ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 })}>
+            이어 보기
+          </PixelButton>
+        )}
+        {items.length > 0 && (
+          <PixelButton onClick={watchMovie} className={css({ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 })}>
+            영화 보기
           </PixelButton>
         )}
       </header>

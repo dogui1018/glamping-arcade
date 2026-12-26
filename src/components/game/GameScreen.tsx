@@ -15,6 +15,7 @@ import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
 import { HudBar } from './HudBar'
 import { SpotWindow } from './SpotWindow'
+import { watchMovie } from './watchMovie'
 import { RotateOverlay } from './RotateOverlay'
 
 /** W-01 게임 화면: 3D 캠프 위에 React 조작 UI를 겹쳐요. */
@@ -92,9 +93,14 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
             onBack={() => gameStore.getState().dismissStageClear()}
             text={'2027년 새해가 왔어요! 함께 불꽃놀이를 감상해요!'}
             aside={
-              <PixelButton onClick={toAlbum} className={css({ fontSize: '15px' })}>
-                추억 보러 가기
-              </PixelButton>
+              <div className={css({ display: 'flex', gap: '10px' })}>
+                <PixelButton variant="secondary" onClick={toAlbum} className={css({ fontSize: '15px' })}>
+                  앨범 보기
+                </PixelButton>
+                <PixelButton onClick={watchMovie} className={css({ fontSize: '15px' })}>
+                  영화 보기
+                </PixelButton>
+              </div>
             }
           >
             <Confetti />
