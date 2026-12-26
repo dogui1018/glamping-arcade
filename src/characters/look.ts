@@ -85,7 +85,7 @@ export const CAPPED: PersonId[] = ['mina', 'jun']
 const NO_COLORS: Record<Slot, ColorId> = { hair: '', hat: '', top: '', top2: '', bottom: '', shoes: '', bag: '' }
 const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', colors: NO_COLORS } as const
 
-/** 4인 파티 자리 (남2·여2)와 기본 모습 */
+/** 미리 만들어 둔 모습 (남2·여2). 처음 들어온 친구의 시작 모습과 로봇, 예시 영화에 써요 */
 const PARTY = {
   p1: { name: '민준', gender: '남', look: { ...PLAIN, head: 'jun', top: 'jun', bottom: 'jun', bag: 'cat' } },
   p2: { name: '서준', gender: '남', look: { ...PLAIN, head: 'driver', top: 'driver', bottom: 'driver' } },
@@ -103,9 +103,22 @@ export const defaultLook = (id: PartyId): Look => ({ ...PARTY[id].look, colors: 
 
 const pick = <T>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]
 const anyColor = (): ColorId => (Math.random() < 0.35 ? '' : pick(Object.keys(PALETTE) as ColorId[]))
-export function randomLook(): Look {
+/** 꾸미기 화면에서는 남자/여자만 골라요. 저장할 때는 각각 p1, p4로 적어요 */
+export type Gender = '남' | '여'
+export const GENDER_ID: Record<Gender, PartyId> = { 남: 'p1', 여: 'p4' }
+export const genderOf = (id: PartyId): Gender => PARTY[id].gender
+/** 처음 들어온 친구의 모습. 모두 똑같이 시작하지 않게 둘 중 하나예요 */
+export const firstLook = (g: Gender) => defaultLook(pick(PARTY_IDS.filter((id) => PARTY[id].gender === g)))
+const MALE_HEADS: PersonId[] = ['jun', 'driver', 'elfb', 'hiker']
+/** 고른 쪽 머리를 앞에 보여줘요. 다른 쪽 머리도 고를 수 있어요 */
+export const headsFor = (g: Gender) => {
+  const own = (h: Option<PersonId>) => MALE_HEADS.includes(h.id) === (g === '남')
+  return [...HEADS.filter(own), ...HEADS.filter((h) => !own(h))]
+}
+
+export function randomLook(g: Gender): Look {
   return {
-    head: pick(HEADS).id,
+    head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
     hat: pick(HATS).id,
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
     top: pick(TOPS).id,
