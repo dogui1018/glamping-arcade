@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { isPartyId, normalizeLook } from '@/characters/look'
-import { useRoom } from '@/room/room'
+import { joinLive } from '@/room/live'
+import { syncNow, useRoom } from '@/room/room'
 import { useSession, type Profile } from '@/stores/session'
 import type { Emote, World } from '@/three/world'
 
@@ -53,6 +54,23 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       members.filter((m) => m.id !== myId).map((m) => ({ id: m.id, nickname: m.nickname, look: normalizeLook(isPartyId(m.character) ? m.character : 'p1', m.look) })),
     )
   }, [world, members, myId])
+
+  // 같은 방 친구들과 움직임을 주고받아요
+  const roomId = useRoom((s) => (s.code === code ? s.status?.room_id : undefined))
+  useEffect(() => {
+    if (!world || !roomId || !myId) return
+    let asked = 0
+    return joinLive(roomId, myId, {
+      mine: world.mine,
+      onMove: (id, m) => {
+        // 방금 입장한 친구는 멤버 목록에 아직 없어요. 목록을 새로 받아요.
+        if (world.friendMoved(id, m) || Date.now() - asked < 5000) return
+        asked = Date.now()
+        syncNow()
+      },
+      onLeave: world.friendLeft,
+    })
+  }, [world, roomId, myId])
 
   return (
     <>

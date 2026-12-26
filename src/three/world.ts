@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { gameStore } from '@/game/store'
 import { SPOTS } from '@/game/spots'
 import type { Look } from '@/characters/look'
+import type { Motion } from '@/room/live'
 import { buildCamp } from './camp'
 import { Person, type ClipName } from './people'
 
@@ -35,7 +36,7 @@ function label(text: string, opts: { bg: string; fg: string; size?: number }) {
   return s
 }
 
-/** 서버에 입장한 친구들이 쉬는 자리. 실시간 위치를 받기 전까지 여기에 있어요 */
+/** 접속하지 않은 친구들이 쉬는 자리. 게임을 켜면 여기서 일어나 직접 걸어 다녀요 */
 const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
   { x: -2.9, z: 2.2, rot: 2.2, clip: 'Sit_Floor_Idle' },
   { x: 2.1, z: 3.6, rot: 3.6, clip: 'Waving' },
@@ -48,7 +49,16 @@ const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
 export type Friend = { id: string; nickname: string; look: Look }
 
 export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle'
-export type World = { dispose: () => void; emote: (c: Emote) => void; setFriends: (list: Friend[]) => void }
+export type World = {
+  dispose: () => void
+  emote: (c: Emote) => void
+  setFriends: (list: Friend[]) => void
+  /** 지금 내 위치와 움직임 (친구들에게 보낼 것) */
+  mine: () => Motion
+  /** 친구가 움직였어요. 아직 모르는 친구면 false */
+  friendMoved: (id: string, m: Motion) => boolean
+  friendLeft: (id: string) => void
+}
 
 export async function createWorld(el: HTMLElement, name: string, look: Look): Promise<World> {
   const coarse = matchMedia('(pointer: coarse)').matches
@@ -84,7 +94,33 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   scene.add(halo)
 
   // 친구들: 서버 멤버 목록이 바뀌면 들어오고 나가요
-  const friends = new Map<string, { key: string; person?: Person; tag?: THREE.Sprite; gone?: boolean }>()
+  type Buddy = { key: string; seat: number; nickname: string; person?: Person; tag?: THREE.Sprite; tagLive?: boolean; heading: number; gone?: boolean }
+  const friends = new Map<string, Buddy>()
+  /** 지금 접속해 있는 친구들의 마지막 소식과 받은 시각 */
+  const live = new Map<string, { m: Motion; at: number }>()
+
+  const tagFor = (f: Buddy, on: boolean) => {
+    if (f.tag && f.tagLive === on) return
+    if (f.tag) {
+      scene.remove(f.tag)
+      f.tag.material.map?.dispose()
+      f.tag.material.dispose()
+    }
+    f.tagLive = on
+    f.tag = label(on ? f.nickname : `${f.nickname} · 쉬는 중`, on ? { bg: '#8fe3c0', fg: '#123326', size: 0.5 } : { bg: 'rgba(28,24,58,0.85)', fg: '#d9d2ee', size: 0.42 })
+    scene.add(f.tag)
+  }
+  /** 자리에 앉혀요 (접속하지 않았을 때) */
+  const sitDown = (f: Buddy) => {
+    if (!f.person) return
+    const s = SEATS[f.seat]
+    const sit = s.clip === 'Sit_Floor_Idle'
+    f.person.root.position.set(s.x, camp.heightAt(s.x, s.z) + (sit ? 0.08 : 0), s.z)
+    f.heading = f.person.root.rotation.y = s.rot
+    f.person.play(s.clip)
+    tagFor(f, false)
+    f.tag!.position.set(s.x, f.person.root.position.y + (sit ? 2.1 : 2.95), s.z)
+  }
   const setFriends = (list: Friend[]) => {
     const seats = list.slice(0, SEATS.length)
     for (const [id, f] of friends) {
@@ -96,26 +132,86 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }
     seats.forEach((m, i) => {
       if (friends.has(m.id)) return
-      const entry: { key: string; person?: Person; tag?: THREE.Sprite; gone?: boolean } = { key: JSON.stringify([m, i]) }
+      const entry: Buddy = { key: JSON.stringify([m, i]), seat: i, nickname: m.nickname, heading: 0 }
       friends.set(m.id, entry)
       Person.create(m.look)
         .then((p) => {
           if (entry.gone || dead) return
-          const s = SEATS[i]
-          const sit = s.clip === 'Sit_Floor_Idle'
-          p.root.position.set(s.x, camp.heightAt(s.x, s.z) + (sit ? 0.08 : 0), s.z)
-          p.root.rotation.y = s.rot
-          p.play(s.clip)
           entry.person = p
-          entry.tag = label(m.nickname, { bg: 'rgba(28,24,58,0.85)', fg: '#fff3dc', size: 0.44 })
-          entry.tag.position.set(s.x, p.root.position.y + (sit ? 2.1 : 2.95), s.z)
-          scene.add(p.root, entry.tag)
+          sitDown(entry)
+          const now = live.get(m.id)
+          if (now) standUp(entry, now.m)
+          scene.add(p.root)
         })
         .catch((e) => {
           console.warn('친구 캐릭터를 못 불러왔어요', e)
-          friends.delete(m.id)
+          if (friends.get(m.id) === entry) friends.delete(m.id)
         })
     })
+  }
+  /** 접속한 친구를 보내온 자리에 바로 세워요 */
+  const standUp = (f: Buddy, m: Motion) => {
+    if (!f.person) return
+    f.person.root.position.set(m.x, camp.heightAt(m.x, m.z), m.z)
+    f.heading = m.h
+    tagFor(f, true)
+  }
+  const friendMoved = (id: string, m: Motion) => {
+    const fresh = !live.has(id)
+    live.set(id, { m, at: performance.now() })
+    const f = friends.get(id)
+    if (f && fresh) standUp(f, m)
+    return !!f
+  }
+  const friendLeft = (id: string) => {
+    live.delete(id)
+    const f = friends.get(id)
+    if (f) sitDown(f)
+  }
+  /** 마지막 소식에서 이어 걷게 하고, 실제 자리와 어긋난 만큼 부드럽게 맞춰요 */
+  const moveFriends = (dt: number) => {
+    const now = performance.now()
+    friends.forEach((f, id) => {
+      const p = f.person
+      if (!p) return
+      const l = live.get(id)
+      if (l) {
+        const { m } = l
+        const age = Math.min(2.2, (now - l.at) / 1000)
+        let tx = m.x + m.vx * age
+        let tz = m.z + m.vz * age
+        if ((m.vx || m.vz) && !camp.canStand(tx, tz)) [tx, tz] = camp.canStand(m.x, m.z) ? lastFree(m, age) : [m.x, m.z]
+        const at = p.root.position
+        const dx = tx - at.x
+        const dz = tz - at.z
+        const gap = Math.hypot(dx, dz)
+        const speed = Math.hypot(m.vx, m.vz)
+        if (gap > 7) at.set(tx, at.y, tz)
+        else {
+          const step = Math.min(gap, Math.max(gap * (1 - Math.exp(-9 * dt)), Math.min(gap, 1.2 * dt)))
+          if (gap > 0.001) at.set(at.x + (dx / gap) * step, at.y, at.z + (dz / gap) * step)
+        }
+        const walking = speed > 0.2 || gap > 0.25
+        const want = speed > 0.2 ? Math.atan2(m.vx, m.vz) : gap > 0.4 ? Math.atan2(dx, dz) : m.h
+        const d = Math.atan2(Math.sin(want - f.heading), Math.cos(want - f.heading))
+        f.heading += d * (1 - Math.exp(-12 * dt))
+        p.root.rotation.y = f.heading
+        if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
+        else p.play((m.e as ClipName | undefined) ?? 'Idle_A')
+        at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
+        f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
+      }
+      p.update(dt)
+    })
+  }
+  /** 나무나 물에 닿기 바로 전 자리 */
+  const lastFree = (m: Motion, age: number): [number, number] => {
+    let [x, z] = [m.x, m.z]
+    for (let a = 0.05; a < age; a += 0.05) {
+      if (!camp.canStand(m.x + m.vx * a, m.z + m.vz * a)) break
+      ;[x, z] = [m.x + m.vx * a, m.z + m.vz * a]
+    }
+    return [x, z]
   }
 
   // 스팟: 바닥 원이 실제 반응 범위예요
@@ -160,7 +256,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   window.addEventListener('blur', blur)
 
   let dead = false
-  let emoting = false
+  let emoting: Emote | null = null
+  let pace = 1
+  let vx = 0
+  let vz = 0
   let view = 0
   let heading = Math.PI
   me.root.rotation.y = heading
@@ -185,10 +284,12 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const frame = () => {
     const now = performance.now()
     const dt = Math.min(0.05, (now - last) / 1000)
+    // 느린 폰에서는 실제로 더 천천히 걸어요. 친구들에게도 그 속도로 알려줘요.
+    pace = dt / Math.max(0.001, (now - last) / 1000)
     if (now - last < 400) ease(now - last)
     last = now
     // 앨범이 화면을 다 가리면 배터리를 아껴요
-    if (gameStore.getState().openSpot === 'album') return
+    if (gameStore.getState().openSpot === 'album') return void (vx = vz = 0)
     tick(dt)
     renderer.render(scene, camera)
   }
@@ -205,11 +306,15 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (Math.abs(x) >= Math.abs(y)) y = 0
     else x = 0
     const power = Math.min(1, Math.hypot(x, y))
+    vx = vz = 0
     if (power > 0.15) {
-      emoting = false
+      emoting = null
       const nx = pos.x + x * SPEED * dt
       const nz = pos.z + y * SPEED * dt
-      if (camp.canStand(nx, nz)) pos.set(nx, 0, nz)
+      if (camp.canStand(nx, nz)) {
+        pos.set(nx, pos.y, nz)
+        ;[vx, vz] = [x * SPEED * pace, y * SPEED * pace]
+      }
       const want = Math.atan2(x, y)
       let d = want - heading
       d = Math.atan2(Math.sin(d), Math.cos(d))
@@ -220,7 +325,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     pos.y += (camp.heightAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12)
 
     me.update(dt)
-    friends.forEach((f) => f.person?.update(dt))
+    moveFriends(dt)
     camp.ticks.forEach((f) => f(t, dt))
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
     halo.position.set(pos.x, pos.y + 0.06, pos.z)
@@ -253,12 +358,15 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     camp.sun.target.position.set(look3.x, 0, look3.z)
   }
   renderer.setAnimationLoop(frame)
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __w: { me, scene, camera, renderer, frame, tick, pos }, __store: gameStore })
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __w: { me, scene, camera, renderer, frame, tick, pos, friends, live }, __store: gameStore })
 
   return {
     setFriends,
+    friendMoved,
+    friendLeft,
+    mine: () => ({ x: pos.x, z: pos.z, vx, vz, h: Math.atan2(Math.sin(heading), Math.cos(heading)), e: emoting ?? undefined }),
     emote: (c) => {
-      emoting = true
+      emoting = c
       me.play(c)
     },
     dispose: () => {
