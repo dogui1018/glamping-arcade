@@ -81,9 +81,10 @@ export default defineConfig({
         black: { value: '#000000' },
       },
       fonts: {
-        body: { value: "'Noto Sans KR', sans-serif" },
-        caption: { value: "'Noto Sans KR', sans-serif" },
-        title: { value: "'Jua', 'Noto Sans KR', sans-serif" },
+        body: { value: "'NanumSquareRound', sans-serif" },
+        caption: { value: "'NanumSquareRound', sans-serif" },
+        hand: { value: "'Gamja Flower', 'NanumSquareRound', sans-serif" },
+        title: { value: "'NanumSquareRound Title', sans-serif" },
         mono: { value: "ui-monospace, 'SFMono-Regular', monospace" },
       },
       // 4px 그리드

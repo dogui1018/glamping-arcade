@@ -14,6 +14,8 @@ import { GameWorld } from './GameWorld'
 import { Joystick } from './Joystick'
 import { ActionButtons } from './ActionButtons'
 import { HudBar } from './HudBar'
+import { QuestTracker } from './QuestTracker'
+import { PartyInvite } from './PartyHud'
 import { SpotWindow } from './SpotWindow'
 import { watchMovie } from './watchMovie'
 import { RotateOverlay } from './RotateOverlay'
@@ -36,6 +38,7 @@ export function GameScreen({ code }: { code: string }) {
 
 function GameView({ code, profile }: { code: string; profile: NonNullable<ReturnType<typeof useSession.getState>['profile']> }) {
   const stageClear = useGameStore((s) => s.stageClear)
+  const close = useGameStore((s) => !!s.openSpot && s.openSpot !== 'admin') // 어딘가에 다가가 있으면 이동 버튼은 숨겨요
   const sealed = useSealedCount()
   const waiting = useMemories((s) => s.items.filter((m) => m.status === 'pending').length)
   useEffect(() => {
@@ -80,8 +83,8 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameWorld code={code} me={profile} />
-      <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />
-      <Joystick />
+      {!close && <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />}
+      {!close && <Joystick />}
       <ActionButtons />
 
       {stageClear && (
@@ -108,6 +111,8 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
         </div>
       )}
 
+      <PartyInvite />
+      <QuestTracker code={code} />
       <SpotWindow code={code} />
       <RotateOverlay />
     </div>

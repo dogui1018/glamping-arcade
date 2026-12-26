@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 
 /**
  * M5 실시간 이동. 서버에 저장하지 않고 같은 방 친구에게 바로 전해요.
- * 무료 한도를 아끼려고 매 순간 보내지 않고, 방향이 바뀔 때와 걷는 동안 1.5초마다만 보내요.
+ * 무료 한도를 아끼려고 매 순간 보내지 않고, 방향이 바뀔 때와 걷는 동안 0.7초마다만 보내요.
  * 받는 쪽은 그 사이를 같은 방향, 같은 속도로 이어서 걷게 해요 (src/three/world.ts).
  */
 export type Motion = {
@@ -19,16 +19,34 @@ export type Motion = {
   /** 하고 있는 동작 (인사, 환호, 앉기) */
   e?: string
 }
-type Handlers = { mine: () => Motion; onMove: (id: string, m: Motion) => void; onLeave: (id: string) => void }
+/** 한 번 일어나고 끝나는 일: 점프, 말풍선, 폭죽 */
+export type Act = 'jump' | 'say' | 'boom' | 'quest'
+export type LiveProfile = { nickname: string; character: string; look: unknown }
+type Handlers = {
+  mine: () => Motion
+  profile: LiveProfile
+  onMove: (id: string, m: Motion) => void
+  /** 친구의 이름과 모습. 서버 목록보다 먼저, 바로 와요 */
+  onProfile: (id: string, p: LiveProfile) => void
+  onAct: (id: string, act: Act, text: string) => void
+  onLeave: (id: string) => void
+  /** 미니게임 소식 (src/party/engine.ts) */
+  onGame: (msg: unknown) => void
+}
+
+// 창을 닫을 때 서버 연결 도구도 바로 연결을 끊어요. 먼저 등록한 쪽이 먼저 불려서,
+// 그 도구가 만들어지기 전인 여기서 미리 등록해야 "나갔어요"를 보낼 수 있어요.
+let goodbye: (() => void) | null = null
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => goodbye?.())
 
 const MIN_GAP = 110
-const KEEP_WALKING = 1500
+const KEEP_WALKING = 700
 const KEEP_STILL = 12_000
 /** 이만큼 소식이 없으면 나간 것으로 봐요 */
 const LOST = 30_000
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle']
+const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle', 'Roasting']
 
 /** 남이 보낸 값이라 숫자가 맞는지 보고 써요 */
 function parse(raw: unknown): (Motion & { id: string }) | null {
@@ -40,9 +58,9 @@ function parse(raw: unknown): (Motion & { id: string }) | null {
   return { id: m.id, x, z, vx, vz, h, e: EMOTES.includes(m.e as string) ? (m.e as string) : undefined }
 }
 
-export function joinLive(roomId: string, myId: string, { mine, onMove, onLeave }: Handlers) {
+export function joinLive(roomId: string, myId: string, { mine, profile, onMove, onProfile, onAct, onLeave, onGame }: Handlers) {
   const db = supabase()
-  if (!db) return () => {}
+  if (!db) return { leave: () => {}, act: () => {}, game: () => {} }
   let ch: RealtimeChannel | null = null
   let ready = false
   let sent = ''
@@ -51,10 +69,10 @@ export function joinLive(roomId: string, myId: string, { mine, onMove, onLeave }
   let downSince = Date.now()
   const seen = new Map<string, number>()
 
-  const post = (event: 'move' | 'hi' | 'bye') => {
+  const post = (event: 'move' | 'hi' | 'here' | 'bye') => {
     if (!ready || !ch) return
     const m = mine()
-    const body = { id: myId, x: r2(m.x), z: r2(m.z), vx: r2(m.vx), vz: r2(m.vz), h: r2(m.h), e: m.e }
+    const body = { id: myId, x: r2(m.x), z: r2(m.z), vx: r2(m.vx), vz: r2(m.vz), h: r2(m.h), e: m.e, ...((event === 'hi' || event === 'here') && { p: profile }) }
     sent = key(m)
     sentAt = Date.now()
     void ch.send({ type: 'broadcast', event, payload: body })
@@ -66,6 +84,9 @@ export function joinLive(roomId: string, myId: string, { mine, onMove, onLeave }
     const m = parse(raw)
     if (!m || m.id === myId) return
     seen.set(m.id, Date.now())
+    const p = (raw as { p?: Partial<LiveProfile> }).p
+    if (p && typeof p.nickname === 'string' && p.nickname && typeof p.character === 'string')
+      onProfile(m.id, { nickname: p.nickname.slice(0, 12), character: p.character, look: p.look })
     onMove(m.id, m)
   }
   const leave = (id: string) => {
@@ -80,8 +101,15 @@ export function joinLive(roomId: string, myId: string, { mine, onMove, onLeave }
       .on('broadcast', { event: 'hi' }, ({ payload }) => {
         hear(payload)
         // 새로 온 친구에게 내 자리를 알려줘요. 여럿이 한꺼번에 답하지 않게 조금씩 어긋나게.
-        setTimeout(() => !document.hidden && post('move'), 100 + Math.random() * 500)
+        setTimeout(() => !document.hidden && post('here'), 60 + Math.random() * 300)
       })
+      .on('broadcast', { event: 'here' }, ({ payload }) => hear(payload))
+      .on('broadcast', { event: 'act' }, ({ payload }) => {
+        const a = payload as { id?: unknown; k?: unknown; v?: unknown }
+        if (typeof a?.id !== 'string' || a.id === myId || !['jump', 'say', 'boom', 'quest'].includes(a.k as string)) return
+        onAct(a.id, a.k as Act, typeof a.v === 'string' ? a.v.slice(0, 40) : '')
+      })
+      .on('broadcast', { event: 'game' }, ({ payload }) => onGame(payload))
       .on('broadcast', { event: 'bye' }, ({ payload }) => {
         const m = parse(payload)
         if (m) leave(m.id)
@@ -126,18 +154,28 @@ export function joinLive(roomId: string, myId: string, { mine, onMove, onLeave }
     shut()
     open()
   }
-  const onHide = () => post('bye')
+  const onHide = () => {
+    post('bye')
+    ready = false
+  }
   document.addEventListener('visibilitychange', onVisible)
-  window.addEventListener('pagehide', onHide)
+  goodbye = onHide
   window.addEventListener('online', onVisible)
 
-  return () => {
+  const act = (k: Act, v = '') => {
+    if (ready && ch) void ch.send({ type: 'broadcast', event: 'act', payload: { id: myId, k, v } })
+  }
+  const leaveAll = () => {
     post('bye')
     stopped = true
     clearInterval(tick)
     document.removeEventListener('visibilitychange', onVisible)
-    window.removeEventListener('pagehide', onHide)
+    if (goodbye === onHide) goodbye = null
     window.removeEventListener('online', onVisible)
     shut()
   }
+  const game = (msg: object) => {
+    if (ready && ch) void ch.send({ type: 'broadcast', event: 'game', payload: msg })
+  }
+  return { leave: leaveAll, act, game }
 }

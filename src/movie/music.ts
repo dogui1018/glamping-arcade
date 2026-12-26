@@ -4,7 +4,9 @@ import { FINALE, type Film } from './film'
 const PART = 16
 /** 조각이 겹치는 순간에도 소리가 찌그러지지 않게 조금 낮춰요 */
 const LEVEL = 0.8
-type Name = 'song' | 'intro' | 'a' | 'b' | 'c' | 'end'
+/** 밤 노래(sound/night.mp3) 한 바퀴 길이 */
+const NIGHT = 53.28
+type Name = 'song' | 'intro' | 'a' | 'b' | 'c' | 'end' | 'night'
 
 let ctx: AudioContext | null = null
 /** 버튼을 누른 그 순간에 불러야 휴대폰이 소리를 허락해요 */
@@ -21,7 +23,7 @@ const buffers = new Map<Name, Promise<AudioBuffer>>()
 function load(ac: AudioContext, name: Name) {
   let p = buffers.get(name)
   if (!p) {
-    p = fetch(`/movie/${name}.mp3`)
+    p = fetch(name === 'night' ? '/sound/night.mp3' : `/movie/${name}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`음악 응답 ${r.status}`))))
       .then((b) => ac.decodeAudioData(b))
     buffers.set(name, p)
@@ -49,7 +51,10 @@ export class Music {
     unlockAudio()
     if (!ctx) return
     const ac = ctx
-    const list = film.song ? [{ name: 'song' as const, at: 0, until: film.total + 4 }] : score(film.finaleAt)
+    const main = film.lettersAt ?? film.total
+    const list: { name: Name; at: number; until: number }[] = film.song ? [{ name: 'song', at: 0, until: main + 4 }] : score(film.finaleAt)
+    // 덕담이 열리는 동안에는 잔잔한 밤 노래를 되풀이해요
+    if (film.lettersAt !== null) for (let at = film.lettersAt + 0.3; at < film.total; at += NIGHT) list.push({ name: 'night', at, until: film.total + 0.5 })
     this.parts = await Promise.all(list.map(async (p) => ({ ...p, buffer: await load(ac, p.name) })))
     this.master = ac.createGain()
     this.master.gain.value = LEVEL

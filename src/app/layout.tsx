@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from 'next'
-// 디자인 시안(Stitch)의 글꼴: 제목 Jua, 본문 Noto Sans KR (패키지에 들어 있어 외부 요청 없이 써요)
-import '@fontsource/jua/index.css'
-import '@fontsource/noto-sans-kr/400.css'
-import '@fontsource/noto-sans-kr/700.css'
+// 글씨체: 제목과 본문은 나눔스퀘어라운드, 친구가 적은 글은 손글씨 감자꽃마을 (모두 무료, 우리 서버에서 받아요)
+import './fonts.css'
+import '@fontsource/gamja-flower/index.css'
 import './globals.css'
 import { ToastViewport } from '@/components/ui'
 

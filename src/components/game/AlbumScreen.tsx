@@ -317,7 +317,7 @@ function Viewer({ shots, at, playing, onMove, onPlay, onBroken, onClose }: Viewe
         </div>
         <div className={css({ flex: 1, minHeight: 0, overflowY: 'auto', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: '8px' })}>
           <p className={css({ fontFamily: 'title', fontSize: '18px', color: 'spark' })}>{m.nickname}</p>
-          {m.caption && <p className={css({ fontSize: '17px', lineHeight: 1.55, overflowWrap: 'anywhere' })}>{m.caption}</p>}
+          {m.caption && <p className={css({ fontFamily: 'hand', fontSize: '25px', lineHeight: 1.3, overflowWrap: 'anywhere' })}>{m.caption}</p>}
           <p className={css({ textStyle: 'caption', color: 'fg.muted' })}>{when(m.takenAt)}</p>
           {m.onlyMine && <p className={css({ textStyle: 'caption', color: '#FFB9A3' })}>엔딩 전에 올라가지 못해서 이 휴대폰에서만 보여요. 저장해서 친구들에게 보내 주세요.</p>}
         </div>

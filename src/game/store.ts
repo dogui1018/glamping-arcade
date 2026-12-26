@@ -16,8 +16,12 @@ export type WindowId = SpotId | 'admin' | 'album' | 'movie'
 type GameState = {
   /** 조이스틱 방향 (-1..1). 세기는 길이로 */
   stick: { x: number; y: number }
-  /** 스팟 밖에서 A를 누를 때마다 1씩 올라가요 */
+  /** 점프할 때마다 1씩 올라가요 (스팟 밖에서 A를 눌러도 점프) */
   actionTick: number
+  /** 폭죽을 쏠 때마다 1씩 올라가요 */
+  boomTick: number
+  /** 덕담을 쓰거나 게임을 끝낼 때 1씩. 친구들 진행을 새로 받게 해요 */
+  questTick: number
   nearSpot: SpotId | null
   openSpot: WindowId | null
   endingOpen: boolean
@@ -26,6 +30,7 @@ type GameState = {
   setStick: (x: number, y: number) => void
   pressA: () => void
   pressB: () => void
+  jump: () => void
   pushDirection: (d: Input) => void
   setNearSpot: (s: SpotId | null) => void
   openSpotWindow: (s: WindowId | null) => void
@@ -42,6 +47,8 @@ function withKonami(inputs: Input[], next: Input) {
 export const gameStore = createStore<GameState>()((set, get) => ({
   stick: { x: 0, y: 0 },
   actionTick: 0,
+  boomTick: 0,
+  questTick: 0,
   nearSpot: null,
   openSpot: null,
   endingOpen: false,
@@ -53,8 +60,14 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     if (hit) return set({ inputs: [], openSpot: 'admin' })
     const s = get()
     // 창이 닫혀 있고 스팟 근처면 창을 열어요.
+    if (!s.openSpot && s.nearSpot === 'boom') return set({ inputs, boomTick: s.boomTick + 1 })
     if (!s.openSpot && s.nearSpot) return set({ inputs, openSpot: s.nearSpot })
-    set({ inputs, actionTick: s.actionTick + 1 })
+    set({ inputs })
+    get().jump()
+  },
+  jump: () => {
+    const s = get()
+    if (!s.openSpot && !s.stageClear) set({ actionTick: s.actionTick + 1 })
   },
   pressB: () => {
     const { inputs } = withKonami(get().inputs, 'B')

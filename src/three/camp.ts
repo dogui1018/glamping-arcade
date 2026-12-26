@@ -1,7 +1,11 @@
 import * as THREE from 'three'
+import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGlb } from './people'
+import { hourNow, lightAt, type Light } from './daylight'
+import { MemoryChest } from './places'
+import { launcher, luckyPouch, sheep, sheepStatue, signpost, silkLantern } from './newyear'
 
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
 
@@ -9,6 +13,32 @@ export type Blocker = { x: number; z: number; r: number }
 const PIER = { x0: 14.2, x1: 25, z0: 4.8, z1: 7.2 }
 const LAKE = { x: 25, z: 5, rx: 11, rz: 14 }
 const inLake = (x: number, z: number, pad = 0) => ((x - LAKE.x) / (LAKE.rx + pad)) ** 2 + ((z - LAKE.z) / (LAKE.rz + pad)) ** 2 < 1
+
+/** 등불 자리. 앞의 두 개(광장, 선착장)만 진짜 조명이에요 */
+const LAMPS: [number, number][] = [
+  [6.6, 9.4],
+  [13.4, 8.3],
+  [-6.4, 9.2],
+  [13.4, 3.7],
+  [-6.6, 0.6],
+  [3.4, -7.2],
+]
+/** 길과 광장처럼 풀을 심지 않는 곳 */
+const ROADS: [number, number, number, number, number][] = [
+  [0, 0, -8.6, -1.7, 2.1],
+  [0, 0, 1.2, -6.6, 2.1],
+  [0, 0, 8.4, -2.5, 2.1],
+  [0.4, 0, 0.4, 12, 2.2],
+  [0.4, 6, 14.8, 6, 2],
+]
+function onPath(x: number, z: number) {
+  if (Math.hypot(x, z) < 5.4 || Math.hypot(x, z - 13) < 6.6 || Math.hypot(x - 8, z + 4) < 4 || Math.hypot(x + 8.2, z + 1.8) < 2.6) return true
+  return ROADS.some(([ax, az, bx, bz, w]) => {
+    const [dx, dz] = [bx - ax, bz - az]
+    const u = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    return Math.hypot(x - ax - dx * u, z - az - dz * u) < w
+  })
+}
 
 export function rng(seed: number) {
   return () => {
@@ -43,15 +73,58 @@ function groundTexture() {
       g.ellipse(r() * S, r() * S, 30 + r() * 80, 20 + r() * 50, r() * 3, 0, Math.PI * 2)
       g.fill()
     }
-    const path = (pts: number[][], w: number) => {
-      for (const [c, d] of [
-        ['rgba(80,85,60,0.55)', 0.7],
-        ['#b08d66', 0],
-        ['#c4a077', -0.7],
-      ] as const) {
-        g.strokeStyle = c
+    // 모닥불에서 다섯 곳으로 뻗는 넓은 길. 테두리를 모두 먼저 그려야 갈림길이 끊겨 보이지 않아요
+    const roads: [number, number[][]][] = [
+      [
+        3,
+        [
+          [0, 0],
+          [-4, -1.2],
+          [-8.6, -1.7],
+        ],
+      ],
+      [
+        3,
+        [
+          [0, 0],
+          [1.1, -3],
+          [1.2, -6.6],
+        ],
+      ],
+      [
+        3,
+        [
+          [0, 0],
+          [4, -1.4],
+          [8.4, -2.5],
+        ],
+      ],
+      [
+        3.2,
+        [
+          [0, 0],
+          [0.4, 5],
+          [0.4, 12],
+        ],
+      ],
+      [
+        2.8,
+        [
+          [0.4, 6],
+          [6, 6.2],
+          [14.8, 6],
+        ],
+      ],
+    ]
+    for (const [c, d] of [
+      ['rgba(80,85,60,0.55)', 0.7],
+      ['#b08d66', 0],
+      ['#c4a077', -0.7],
+    ] as const) {
+      g.strokeStyle = c
+      g.lineCap = g.lineJoin = 'round'
+      for (const [w, pts] of roads) {
         g.lineWidth = (w + d) * k
-        g.lineCap = g.lineJoin = 'round'
         g.beginPath()
         pts.forEach(([x, z], i) => {
           if (!i) return g.moveTo(p(x), p(z))
@@ -63,46 +136,6 @@ function groundTexture() {
         g.stroke()
       }
     }
-    path(
-      [
-        [0, 0],
-        [-4, -1.5],
-        [-8.5, -2],
-      ],
-      1.7,
-    )
-    path(
-      [
-        [0, 0],
-        [1.4, -3],
-        [1.2, -6.5],
-      ],
-      1.7,
-    )
-    path(
-      [
-        [0, 0],
-        [4, -1],
-        [8, -2],
-      ],
-      1.7,
-    )
-    path(
-      [
-        [0, 0],
-        [0.5, 5],
-        [0, 12],
-      ],
-      2,
-    )
-    path(
-      [
-        [0.4, 6],
-        [6, 6.6],
-        [14.5, 6],
-      ],
-      1.7,
-    )
     // 모닥불 둘레 흙바닥
     const glow = g.createRadialGradient(p(0), p(0), k, p(0), p(0), 5.4 * k)
     glow.addColorStop(0, '#c9a57c')
@@ -141,28 +174,40 @@ const glowTexture = () =>
     g.fillRect(0, 0, 128, 128)
   })
 
-export async function buildCamp(scene: THREE.Scene, quality: 'high' | 'low') {
+export async function buildCamp(scene: THREE.Scene) {
   const blockers: Blocker[] = []
   const ticks: ((t: number, dt: number) => void)[] = []
   const glowMap = glowTexture()
+  /** 밤에만 켜지는 불빛들 */
+  const glows: { mat: THREE.SpriteMaterial; base: number }[] = []
+  const nightLights: { l: THREE.PointLight; base: number }[] = []
+  const nightLight = (l: THREE.PointLight) => {
+    scene.add(l)
+    nightLights.push({ l, base: l.intensity })
+  }
   const glow = (color: string, size: number, opacity: number, at: THREE.Vector3Like) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false, fog: false }))
     s.scale.setScalar(size)
     s.position.set(at.x, at.y, at.z)
     scene.add(s)
+    glows.push({ mat: s.material, base: opacity })
     return s
   }
 
+  let now = lightAt(hourNow())
+
   // ---------- 하늘과 빛 ----------
-  scene.fog = new THREE.Fog('#3a3a78', 30, 75)
+  const fog = (scene.fog = new THREE.Fog('#3a3a78', 30, 75))
+  const skyColors = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() } }
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(120, 24, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
+      uniforms: skyColors,
       vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader:
-        'varying vec3 p; void main(){ float h = clamp(p.y*1.7+.03,0.,1.); vec3 c = mix(vec3(.62,.36,.62), vec3(.22,.2,.5), smoothstep(0.,.28,h)); c = mix(c, vec3(.05,.06,.2), smoothstep(.2,.85,h)); gl_FragColor = vec4(c,1.); }',
+        'uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 p; void main(){ float h = clamp(p.y*1.7+.03,0.,1.); vec3 c = mix(low, mid, smoothstep(0.,.28,h)); c = mix(c, top, smoothstep(.2,.85,h)); gl_FragColor = linearToOutputTexel(vec4(c,1.)); }',
     }),
   )
   scene.add(sky)
@@ -180,17 +225,19 @@ export async function buildCamp(scene: THREE.Scene, quality: 'high' | 'low') {
       3,
     ),
   )
-  scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: '#fff6e0', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false })))
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.6, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff0c4', fog: false }))
+  const starMat = new THREE.PointsMaterial({ color: '#fff6e0', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false })
+  scene.add(new THREE.Points(stars, starMat))
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.6, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff0c4', fog: false, transparent: true }))
   moon.position.set(24, 19, -84)
   scene.add(moon)
   glow('#ffe6a8', 26, 0.4, moon.position)
 
-  scene.add(new THREE.HemisphereLight('#8f9bff', '#4c4a3a', 1.25))
+  const fill = new THREE.HemisphereLight('#8f9bff', '#4c4a3a', 1.25)
+  scene.add(fill)
   const sun = new THREE.DirectionalLight('#a9b8ff', 1.5)
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024)
-  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 })
+  sun.shadow.mapSize.setScalar(1024)
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 })
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.04
   scene.add(sun, sun.target)
@@ -206,20 +253,22 @@ export async function buildCamp(scene: THREE.Scene, quality: 'high' | 'low') {
   scene.add(ground)
 
   const time = { value: 0 }
+  const dayMix = { value: 0 }
   const lake = new THREE.Mesh(
     new THREE.CircleGeometry(1, 56),
     new THREE.ShaderMaterial({
-      uniforms: { t: time },
+      uniforms: { t: time, day: dayMix },
       transparent: true,
       vertexShader: 'varying vec2 w; void main(){ vec4 q = modelMatrix*vec4(position,1.); w = q.xz; gl_Position = projectionMatrix*viewMatrix*q; }',
-      fragmentShader: `uniform float t; varying vec2 w;
+      fragmentShader: `uniform float t; uniform float day; varying vec2 w;
         float n(vec2 p){ return sin(p.x*1.3+t*.7)*sin(p.y*1.9-t*.5)+sin(p.x*2.7-t*.9+p.y*1.1)*.5; }
         void main(){
           vec2 d = (w-vec2(${LAKE.x}.,${LAKE.z}.))/vec2(${LAKE.rx}.,${LAKE.rz}.); float e = length(d);
           float v = n(w)+n(w*2.3+4.)*.5;
           vec3 c = mix(vec3(.13,.18,.44), vec3(.24,.27,.6), smoothstep(-1.,1.4,v));
           c = mix(c, vec3(.36,.45,.72), smoothstep(.82,1.,e));
-          float moon = smoothstep(2.6,0.,abs(w.x-24.-w.y*.02))*smoothstep(.95,1.3,v);
+          c = mix(c, mix(vec3(.16,.5,.72), vec3(.42,.76,.88), smoothstep(-1.,1.4,v)), day);
+          float moon = (1.-day)*smoothstep(2.6,0.,abs(w.x-24.-w.y*.02))*smoothstep(.95,1.3,v);
           c += vec3(1.,.86,.55)*moon*.9 + vec3(.9,.9,1.)*smoothstep(1.86,1.95,v)*.3;
           c += vec3(1.)*smoothstep(.955,.975,e+.012*sin(t*1.4+w.x*3.+w.y*2.))*.4;
           gl_FragColor = vec4(c,1.);
@@ -285,128 +334,157 @@ export async function buildCamp(scene: THREE.Scene, quality: 'high' | 'low') {
   }
 
   await Promise.all([
-    // 모닥불 둘레
+    // 모닥불 둘레 (걸어 다니는 길에는 막는 물건을 두지 않아요)
     put('fire_base', 0, 0, { scale: 1.35, block: 1.35 }),
     put('fire_logs', 0, 0, { scale: 1.35, y: 0.08 }),
     put('rug_oval_a', -2.9, 2.3, { rot: 0.7, scale: 0.95 }),
     put('pillow_a', -3.6, 2.7, { rot: 0.4, y: 0.08, scale: 1.2 }),
     put('pillow_b', -2.3, 1.8, { rot: 1.4, y: 0.08, scale: 1.2 }),
-    put('table_low', 3.7, 2.3, { rot: -0.7, block: 1.05 }),
-    put('pizzabox_open', 3.5, 2.1, { rot: -0.5, y: 0.5, scale: 0.62 }),
-    put('hot_chocolate_decorated', 4.35, 2.9, { rot: 0.6, y: 0.5, scale: 0.6 }),
-    put('chair_stool_wood', 2.7, -2.3, { block: 0.5 }),
-    put('chair_stool_wood', -2.6, -2.5, { block: 0.5 }),
     // 텐트 두 동
-    put('tent', -9.6, -4.6, { rot: 0.62, scale: 1.65, block: 2.5 }),
-    put('tent', -13.8, 1.2, { rot: 1.35, scale: 1.45, block: 2.2, tint: '#8fd0ff' }),
-    put('crate_buns', -6.4, -5.6, { rot: 0.4, scale: 0.6, block: 0.8 }),
-    put('present_b_green', -11.2, 3.6, { rot: 0.4 }),
+    put('tent', -9.8, -5, { rot: 0.62, scale: 1.65, block: 2.4 }),
+    put('tent', -14, 1.4, { rot: 1.35, scale: 1.45, block: 2.1, tint: '#8fd0ff' }),
+    put('crate_buns', -6.6, -6.4, { rot: 0.4, scale: 0.6, block: 0.6 }),
     // 게임 자리
     put('rug_rectangle_stripes_a', 8, -3.4, { scale: 1.25 }),
     put('table_low', 8, -5.6, { block: 1.1 }),
     put('monitor', 8, -5.7, { y: 0.5, scale: 1.35 }),
     put('gameconsole_handheld', 7.2, -5.1, { y: 0.5, scale: 0.6, rot: 0.3 }),
-    put('couch_pillows', 11.4, -3.2, { rot: -Math.PI / 2, block: 1.5 }),
-    put('armchair_pillows', 4.9, -4, { rot: 1.2, block: 1.0 }),
-    // 새해 광장
-    put('christmas_tree_decorated', -5.4, 14.6, { scale: 1.3, block: 2 }),
-    put('present_a_red', -2.9, 15.6, { rot: 0.3, scale: 1.1, block: 0.4 }),
-    put('present_c_blue', -2.9, 14.2, { rot: -0.4, scale: 1.1, block: 0.4 }),
-    put('present_e_yellow', 3.4, 15.9, { rot: 0.8, scale: 1.1, block: 0.4 }),
-    put('snowman_a', 4.6, 14.6, { rot: -0.4, scale: 0.9, block: 0.9 }),
-    ...[
-      [-3.1, 7.4],
-      [3.3, 7.6],
-      [-5.6, 11],
-      [5.6, 11.2],
-      [13.2, 3.9],
-      [13.2, 8.2],
-      [-6.2, 0.9],
-    ].map(([x, z]) => put('lantern', x, z, { block: 0.35 })),
+    put('couch_pillows', 11.8, -3.4, { rot: -Math.PI / 2, block: 1.4 }),
+    put('table_low', 12, -0.6, { rot: 1.4, block: 0.9 }),
+    put('pizzabox_open', 11.9, -0.8, { rot: 0.9, y: 0.5, scale: 0.62 }),
+    put('hot_chocolate_decorated', 12.1, 0.1, { rot: 0.6, y: 0.5, scale: 0.6 }),
+    ...LAMPS.map(([x, z]) => put('lantern', x, z, { block: 0.3 })),
   ])
-  const lamps: [number, number][] = [
-    [-3.1, 7.4],
-    [3.3, 7.6],
-    [-5.6, 11],
-    [5.6, 11.2],
-    [13.2, 3.9],
-    [13.2, 8.2],
-    [-6.2, 0.9],
-  ]
-  lamps.forEach(([x, z], i) => {
-    glow('#ffc46b', 2.8, 0.75, { x, y: 3.45, z })
-    if (quality === 'high' || i % 3 === 0) {
-      const l = new THREE.PointLight('#ffbe6e', 16, 9, 1.8)
-      l.position.set(x, 3.3, z)
-      scene.add(l)
-    }
-  })
-  for (const [x, z] of [
-    [-9.0, -3.7],
-    [-13.0, 1.4],
-  ]) {
-    const l = new THREE.PointLight('#ffb35c', 14, 6, 1.6)
-    l.position.set(x, 1.3, z)
-    scene.add(l)
+  // 새해 광장: 붉은 양 동상과 새끼 양들
+  const place = (o: THREE.Object3D, x: number, z: number, { rot = 0, scale = 1, block = 0, y = 0 } = {}) => {
+    o.position.set(x, y, z)
+    o.rotation.y = rot
+    o.scale.setScalar(scale)
+    scene.add(o)
+    if (block) blockers.push({ x, z, r: block })
+    return o
   }
+  const statue = place(sheepStatue(), -5.6, 12.6, { rot: 0.42, scale: 1.12, block: 1.7 })
+  const lambs = [
+    place(sheep('#f2806e', { adult: false }), -8.2, 15, { rot: 0.9, scale: 0.5, block: 0.4 }),
+    place(sheep('#fff1df', { adult: false }), 6.9, 11.2, { rot: -0.7, scale: 0.55, block: 0.45 }),
+    place(sheep('#cf3436'), 8.1, 12.4, { rot: -0.9, scale: 0.72, block: 0.6 }),
+  ]
+  ticks.push((t) => lambs.forEach((l, i) => (l.position.y = Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 6 * 0.28)))
+  place(launcher(), 5.2, 15.4, { rot: -0.2, block: 0.7 })
+  place(luckyPouch('#f08c36'), 7.4, 15, { rot: 7.4 })
+  // 복순이의 복주머니 세 개. 퀘스트를 채울수록 커져요
+  const pouches = (
+    [
+      ['#d9373c', -7.5, 14.6],
+      ['#2f62b8', -6.5, 15.2],
+      ['#f0a92e', -5.4, 15.5],
+    ] as const
+  ).map(([c, x, z]) => place(luckyPouch(c), x, z, { rot: 0.35 }))
+  for (const x of [-3.7, 3.7]) {
+    const l = place(silkLantern(), x * 1.06, 9.32, { y: 3.35, scale: 1.25 })
+    ticks.push((t) => (l.rotation.z = Math.sin(t * 1.3 + x) * 0.07))
+  }
+  const sign = place(
+    signpost([
+      { text: '텐트 포토존', side: -1, color: '#8a5fc0' },
+      { text: '레트로 TV', side: 1, color: '#3f7fc4' },
+      { text: '호숫가 선착장', side: 1, color: '#2f9a8c' },
+      { text: '새해 광장', side: -1, color: '#c94148' },
+    ]),
+    3.2,
+    3.3,
+    { rot: -0.12, block: 0.25 },
+  )
+  LAMPS.forEach(([x, z], i) => {
+    glow('#ffc46b', 2.8, 0.75, { x, y: 3.45, z })
+    // 진짜 조명은 무거워서 광장과 선착장 두 곳만 켜고, 나머지는 빛무리로 보여줘요
+    if (i > 1) return
+    const l = new THREE.PointLight('#ffbe6e', 34, 14, 1.7)
+    l.position.set(x, 3.3, z)
+    nightLight(l)
+  })
+  const chest = new MemoryChest(-6.3, -2.6, 0.35)
+  scene.add(chest.root)
+  blockers.push({ x: -6.3, z: -2.6, r: 0.8 })
+  const tentLight = new THREE.PointLight('#ffb35c', 14, 7, 1.6)
+  tentLight.position.set(-9.2, 1.3, -4)
+  nightLight(tentLight)
 
-  caravan(scene, mesh, blockers, glow)
+  caravan(mesh, blockers, glow, nightLight, scene)
   screen(scene, ticks)
   const fades = [banner(scene, mesh)]
   stringLights(scene, mesh, glow, blockers)
-  ticks.push(campfire(scene, glow, quality))
+  const fire = campfire(scene, glow)
+  ticks.push((t) => fire(t, 0.35 + 0.65 * now.night))
 
   // ---------- 숲 ----------
   const trees: Record<string, { x: number; z: number; s: number; rot: number }[]> = {}
   const add = (n: string, x: number, z: number, s: number) => (trees[n] ??= []).push({ x, z, s, rot: r() * 6.28 })
   const kinds = ['tree_4_a', 'tree_4_b', 'tree_4_c', 'tree_4_a', 'tree_1_a', 'tree_1_b', 'tree_7_a']
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 700; i++) {
     const a = r() * Math.PI * 2
     const d = 18.5 + r() * 17
     const [x, z] = [Math.cos(a) * d * 1.08, Math.sin(a) * d + 1]
     // 카메라가 지나는 앞쪽과 호수, 달이 보이는 물길은 비워요
     // 뒤쪽은 하늘이 보이게 듬성듬성 낮게 심어요
     if (z > 15 || (z < -20 && r() > 0.5) || inLake(x, z, 2.4) || (x > 15 && z < -4 && x < 34 && r() > 0.35)) continue
-    if (Object.values(trees).some((l) => l.some((t) => Math.hypot(t.x - x, t.z - z) < 1.9))) continue
+    if (Object.values(trees).some((l) => l.some((t) => Math.hypot(t.x - x, t.z - z) < 2.5))) continue
     add(kinds[Math.floor(r() * kinds.length)], x, z, (z < -14 ? 0.8 : 1.05) + r() * 0.5)
   }
-  for (const [x, z, s] of [
-    [-6.5, -9.5, 1.3],
-    [6.4, -9.6, 1.2],
-    [-14.5, -6.5, 1.35],
-    [12.5, -8.2, 1.25],
-    [-9.5, 9, 1.15],
-    [9.8, 11.6, 1.15],
-    [-15.2, 7, 1.3],
-  ]) {
-    add(kinds[Math.floor(r() * 4)], x, z, s)
-    blockers.push({ x, z, r: 0.75 })
-  }
   const small: typeof trees = {}
-  for (let i = 0; i < 420; i++) {
-    const [x, z] = [(r() - 0.5) * 38, (r() - 0.5) * 38 + 1]
-    const onPath =
-      Math.hypot(x, z) < 5.6 ||
-      Math.hypot(x, z - 13) < 6.2 ||
-      inLake(x, z, 1.8) ||
-      (Math.abs(x) < 1.8 && z > 0) ||
-      (Math.abs(z - 6) < 1.7 && x > 0) ||
-      Math.hypot(x - 8, z + 4) < 3.6 ||
-      (Math.abs(z + 1.7) < 1.6 && x < 0 && x > -10) ||
-      (Math.abs(x - 1.2) < 4.6 && z < -4 && z > -11)
-    if (onPath) continue
-    const far = Math.hypot(x, z) > 16
-    const n = r() < (far ? 0.35 : 0.1) ? ['bush_1_a', 'bush_1_c', 'bush_1_f'][Math.floor(r() * 3)] : r() < 0.06 ? 'rock_1_a' : r() < 0.5 ? 'grass_1_a' : 'grass_2_a'
+  // 걸을 수 있는 곳의 가장자리를 낮은 덤불로 둘러서, 어디까지 갈 수 있는지 보이게 해요
+  for (let i = 0; i < 74; i++) {
+    const a = (i / 74) * Math.PI * 2
+    const [x, z] = [Math.cos(a) * 18.1, Math.sin(a) * 17.9 + 1]
+    if (z > 15.5 || inLake(x, z, 2)) continue
+    const n = ['bush_1_a', 'bush_1_c', 'bush_1_f'][i % 3]
     ;(small[n] ??= []).push({
-      x,
-      z,
-      s: n === 'bush_1_a' ? 2.6 + r() * 1.8 : n === 'bush_1_c' ? 1.3 + r() * 0.7 : n === 'bush_1_f' ? 0.5 + r() * 0.22 : n.startsWith('rock') ? 0.7 + r() * 0.6 : 0.5 + r() * 0.35,
+      x: x + (r() - 0.5) * 0.5,
+      z: z + (r() - 0.5) * 0.5,
+      s: n === 'bush_1_a' ? 3 + r() : n === 'bush_1_c' ? 1.5 + r() * 0.5 : 0.55 + r() * 0.15,
       rot: r() * 6.28,
     })
   }
-  await Promise.all([...Object.entries(trees).map(([n, l]) => plant(n, l, quality === 'high')), ...Object.entries(small).map(([n, l]) => plant(n, l, !n.startsWith('grass')))])
+  // 안쪽에는 밟고 지나가도 되는 낮은 풀만 길 밖에 심어요
+  for (let i = 0; i < 190; i++) {
+    const [x, z] = [(r() - 0.5) * 34, (r() - 0.5) * 34 + 1]
+    if ((x / 17) ** 2 + ((z - 1) / 16.6) ** 2 > 1 || onPath(x, z) || inLake(x, z, 1.8)) continue
+    ;(small[r() < 0.5 ? 'grass_1_a' : 'grass_2_a'] ??= []).push({ x, z, s: 0.42 + r() * 0.26, rot: r() * 6.28 })
+  }
+  await Promise.all([...Object.entries(trees).map(([n, l]) => plant(n, l, false)), ...Object.entries(small).map(([n, l]) => plant(n, l, false))])
 
-  ticks.push((t) => (time.value = t), fireworks(scene, glowMap))
+  const show = fireworks(scene, glowMap)
+  ticks.push(
+    (t) => (time.value = t),
+    (t) => show.tick(t, now.night > 0.6),
+  )
+
+  // ---------- 낮과 밤 ----------
+  const paintSky = (l: Light) => {
+    now = l
+    skyColors.top.value.copy(l.top)
+    skyColors.mid.value.copy(l.mid)
+    skyColors.low.value.copy(l.low)
+    fog.color.copy(l.mid).lerp(l.low, 0.25)
+    fill.color.copy(l.fill)
+    fill.groundColor.copy(l.ground)
+    fill.intensity = l.fillPower
+    sun.color.copy(l.sun)
+    sun.intensity = l.sunPower
+    starMat.opacity = 0.85 * l.night
+    moon.material.opacity = l.night
+    dayMix.value = 1 - l.night
+    glows.forEach((g) => (g.mat.opacity = g.base * l.night))
+    nightLights.forEach((n) => (n.l.intensity = n.base * l.night))
+  }
+  paintSky(lightAt(hourNow()))
+  let checked = 0
+  ticks.push((t) => {
+    if (t - checked < 20) return
+    checked = t
+    paintSky(lightAt(hourNow()))
+  })
 
   /** 발이 설 수 있는 곳인지 */
   const canStand = (x: number, z: number) => {
@@ -417,14 +495,14 @@ export async function buildCamp(scene: THREE.Scene, quality: 'high' | 'low') {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh
 type GlowFn = (color: string, size: number, opacity: number, at: THREE.Vector3Like) => THREE.Sprite
 
 /** 분홍·크림색 레트로 카라반 */
-function caravan(scene: THREE.Scene, mesh: MeshFn, blockers: Blocker[], glow: GlowFn) {
+function caravan(mesh: MeshFn, blockers: Blocker[], glow: GlowFn, nightLight: (l: THREE.PointLight) => void, scene: THREE.Scene) {
   const g = new THREE.Group()
   g.position.set(0.2, 0, -9)
   scene.add(g)
@@ -490,7 +568,7 @@ function caravan(scene: THREE.Scene, mesh: MeshFn, blockers: Blocker[], glow: Gl
   mesh(new RoundedBoxGeometry(1.6, 0.16, 0.16, 2, 0.05), dark, -4.4, 0.72, 0, g)
   const l = new THREE.PointLight('#ffc27a', 22, 9, 1.6)
   l.position.set(1.4, 2.7, -6.2)
-  scene.add(l)
+  nightLight(l)
   glow('#ffc46b', 2.4, 0.35, { x: -1.7, y: 2.7, z: -7.4 })
   for (let x = -3.4; x <= 4; x += 0.9) blockers.push({ x, z: -9, r: 1.35 })
 }
@@ -507,9 +585,6 @@ function screen(scene: THREE.Scene, ticks: ((t: number, dt: number) => void)[]) 
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.13), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }))
   m.position.set(8, 1.38, -5.4)
   scene.add(m)
-  const l = new THREE.PointLight('#6fa8ff', 12, 6, 1.6)
-  l.position.set(8, 1.6, -4.4)
-  scene.add(l)
   const alien = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...']
   let last = -1
   ticks.push((t) => {
@@ -550,7 +625,7 @@ function banner(scene: THREE.Scene, mesh: MeshFn) {
     m.rotation.z = Math.sin(x * 0.4) * 0.14
     const tex = canvasTexture(128, 128, (g) => {
       g.fillStyle = '#fff6e0'
-      g.font = "bold 104px 'Jua', sans-serif"
+      g.font = `bold 104px ${TITLE_FONT}`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText(ch, 64, 70)
@@ -568,11 +643,11 @@ function banner(scene: THREE.Scene, mesh: MeshFn) {
 function stringLights(scene: THREE.Scene, mesh: MeshFn, glow: GlowFn, blockers: Blocker[]) {
   const wood = new THREE.MeshStandardMaterial({ color: '#8a5b40', roughness: 0.9 })
   const poles: [number, number][] = [
-    [-6.6, -3.4],
-    [-3.4, -5.8],
-    [4.6, -5.9],
-    [6.2, 0.6],
-    [-6.6, 4.2],
+    [-5.6, -4.6],
+    [-2.4, -6.6],
+    [4.6, -6.4],
+    [6.4, 2.6],
+    [-6, 3.6],
   ]
   poles.forEach(([x, z]) => {
     mesh(new THREE.CylinderGeometry(0.1, 0.13, 4.8, 10), wood, x, 2.4, z)
@@ -606,7 +681,7 @@ function stringLights(scene: THREE.Scene, mesh: MeshFn, glow: GlowFn, blockers: 
 }
 
 /** 일렁이는 불꽃, 불빛, 불티 */
-function campfire(scene: THREE.Scene, glow: GlowFn, quality: 'high' | 'low') {
+function campfire(scene: THREE.Scene, glow: GlowFn) {
   const flames = [
     ['#ff6a2a', 0.62, 1.7],
     ['#ffa63a', 0.44, 1.35],
@@ -637,10 +712,6 @@ function campfire(scene: THREE.Scene, glow: GlowFn, quality: 'high' | 'low') {
   })
   const light = new THREE.PointLight('#ff9a4a', 90, 17, 1.7)
   light.position.set(0, 1.7, 0)
-  light.castShadow = quality === 'high'
-  light.shadow.mapSize.setScalar(512)
-  light.shadow.bias = -0.004
-  light.shadow.normalBias = 0.05
   scene.add(light)
   const halo = glow('#ff9440', 6.5, 0.5, { x: 0, y: 1.1, z: 0 })
 
@@ -654,11 +725,11 @@ function campfire(scene: THREE.Scene, glow: GlowFn, quality: 'high' | 'low') {
   )
   embers.frustumCulled = false
   scene.add(embers)
-  return (t: number) => {
+  return (t: number, power: number) => {
     flames.forEach((u) => (u.t.value = t))
     const k = 1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.sin(t * 5.1) * 0.05
-    light.intensity = 90 * k
-    ;(halo.material as THREE.SpriteMaterial).opacity = 0.48 * k
+    light.intensity = 90 * k * power
+    ;(halo.material as THREE.SpriteMaterial).opacity = 0.48 * k * power
     const p = geo.attributes.position as THREE.BufferAttribute
     seeds.forEach((e, i) => {
       const u = (t * 0.35 * e.s + e.a) % 1
@@ -672,10 +743,10 @@ function campfire(scene: THREE.Scene, glow: GlowFn, quality: 'high' | 'low') {
 function fireworks(scene: THREE.Scene, map: THREE.Texture) {
   const N = 90
   const colors = ['#ff7fb8', '#8ad8ff', '#ffd76a', '#b79bff', '#9affc8']
-  const shows = [0, 1, 2].map((i) => {
+  const shows = [0, 1, 2, 3, 4, 5].map((i) => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3))
-    const mat = new THREE.PointsMaterial({ map, size: 2.8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i] })
+    const mat = new THREE.PointsMaterial({ map, size: 2.8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: colors[i % 5] })
     const pts = new THREE.Points(geo, mat)
     pts.frustumCulled = false
     scene.add(pts)
@@ -685,26 +756,43 @@ function fireworks(scene: THREE.Scene, map: THREE.Texture) {
       const s = Math.sqrt(1 - y * y)
       return new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s)
     })
-    return { geo, mat, dirs, start: -9, at: new THREE.Vector3(), life: 3.2, turn: i }
+    return { geo, mat, dirs, start: -9, at: new THREE.Vector3(), turn: i, big: 8.5, mine: i > 2 }
   })
-  return (t: number) => {
-    for (const s of shows) {
-      const u = (t - s.start) / 2.2
-      if (u < 0) continue
-      if (u > 1) {
-        s.start = t + 0.4 + ((s.turn * 7) % 5) * 0.45
-        s.turn++
-        const k = s.turn * 37
-        s.at.set(-34 + (k % 80), 11 + (k % 12), -62)
-        s.mat.color.set(colors[k % colors.length])
+  let clock = 0
+  let next = 0
+  return {
+    /** 친구가 쏜 폭죽: 광장 너머 하늘에서 바로 터져요 */
+    launch: (x: number, z: number) => {
+      for (let i = 0; i < 2; i++) {
+        const s = shows[3 + (next++ % 3)]
+        s.start = clock + 0.55 + i * 0.35
+        s.at.set(x + (i ? 5 : -4) + ((next * 7) % 5), 9 + ((next * 5) % 4), z - 19)
+        s.mat.color.set(colors[(next * 3) % colors.length])
+        s.big = 6
         s.mat.opacity = 0
-        continue
       }
-      const p = s.geo.attributes.position as THREE.BufferAttribute
-      const r = 8.5 * (1 - (1 - u) ** 3)
-      s.dirs.forEach((d, i) => p.setXYZ(i, s.at.x + d.x * r, s.at.y + d.y * r - u * u * 2.6, s.at.z + d.z * r))
-      p.needsUpdate = true
-      s.mat.opacity = Math.min(1, (1 - u) * 1.6)
-    }
+    },
+    tick: (t: number, dark: boolean) => {
+      clock = t
+      for (const s of shows) {
+        const u = (t - s.start) / 2.2
+        if (u < 0) continue
+        if (u > 1) {
+          s.mat.opacity = 0
+          if (s.mine || !dark) continue
+          s.start = t + 1.2 + ((s.turn * 7) % 5) * 0.9
+          s.turn++
+          const k = s.turn * 37
+          s.at.set(-34 + (k % 80), 11 + (k % 12), -62)
+          s.mat.color.set(colors[k % colors.length])
+          continue
+        }
+        const p = s.geo.attributes.position as THREE.BufferAttribute
+        const r = s.big * (1 - (1 - u) ** 3)
+        s.dirs.forEach((d, i) => p.setXYZ(i, s.at.x + d.x * r, s.at.y + d.y * r - u * u * 2.6, s.at.z + d.z * r))
+        p.needsUpdate = true
+        s.mat.opacity = Math.min(1, (1 - u) * 1.6)
+      }
+    },
   }
 }
