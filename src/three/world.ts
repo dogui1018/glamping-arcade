@@ -9,6 +9,8 @@ import { scene3d } from '@/game/scene3d'
 import { buildCamp } from './camp'
 import { Angler } from './fishing'
 import { CLOSEUP, Scroll, Skewer } from './places'
+import { ALL_WORDS, readBrag } from '@/game/brag'
+import { bragCard, chatBubble, readyFonts } from './bubble'
 import { label } from './label'
 import { Person, type ClipName } from './people'
 
@@ -71,6 +73,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
   await document.fonts.load("700 44px 'Noto Sans KR'").catch(() => {})
   await document.fonts.load("104px 'Jua'").catch(() => {})
+  void readyFonts(ALL_WORDS)
   const [camp, me] = await Promise.all([buildCamp(scene), Person.create(look)])
 
   scene.add(me.root)
@@ -104,7 +107,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const AIR = 0.72
   const lift = (air: number) => (air > 0 ? 4.6 * (air / AIR) * (1 - air / AIR) : 0) * 1.15
   const hop = (p: Person) => p.play('Jump_Full_Short', { fade: 0.06, once: true, speed: 1.55 })
-  const bubbles = new Map<string, { sprite: THREE.Sprite; until: number }>()
+  const bubbles = new Map<string, { sprite: THREE.Sprite; from: number; until: number }>()
   const dropBubble = (key: string) => {
     const b = bubbles.get(key)
     if (!b) return
@@ -263,8 +266,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     disc.rotation.x = ring.rotation.x = -Math.PI / 2
     disc.position.set(s.x, y, s.z)
     ring.position.set(s.x, y + 0.01, s.z)
-    const far = label(s.title, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.56 })
-    const near = label(`${coarse ? 'A' : 'F'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.62 })
+    const far = label(s.title, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.48 })
+    const near = label(`${coarse ? 'A' : 'F'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.52 })
     far.position.set(s.x, 3.7, s.z)
     near.position.set(s.x, 3.9, s.z)
     near.visible = false
@@ -480,7 +483,11 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     bubbles.forEach((b, key) => {
       const who = key === 'me' ? me : friends.get(key)?.person
       if (t > b.until || !who) return dropBubble(key)
-      b.sprite.position.copy(who.root.position).setY(who.root.position.y + 3.62)
+      b.sprite.position.copy(who.root.position).setY(who.root.position.y + 3.24)
+      // 톡 튀어나오듯 커져요
+      const v = Math.min(1, (t - b.from) * 4)
+      const { w, h } = b.sprite.userData as { w: number; h: number }
+      b.sprite.scale.set(w, h, 1).multiplyScalar(Math.max(0.01, 1 + 2.7 * (v - 1) ** 3 + 1.7 * (v - 1) ** 2))
     })
 
     let near: (typeof marks)[number] | null = null
@@ -510,6 +517,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }
     camera.lookAt(aim2)
     camera.updateMatrixWorld()
+    // 카메라가 다가가도 친구 이름표가 커지지 않게 해요
+    friends.forEach(({ tag }) => tag?.scale.set(tag.userData.w, tag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(tag.position) / 13)))
     scroll.update(dt, t, camera)
     for (const f of camp.fades) {
       const hide = pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
@@ -546,12 +555,25 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     hop(me)
   }
 
+  const say = async (text: string, id?: string) => {
+    const key = id ?? 'me'
+    const brag = readBrag(text)
+    if (!brag) await readyFonts(text)
+    if (dead) return
+    dropBubble(key)
+    if (!text) return
+    const sprite = brag ? bragCard(renderer, brag) : chatBubble(text)
+    scene.add(sprite)
+    bubbles.set(key, { sprite, from: t, until: t + (brag ? 9 : 6) })
+  }
+
   renderer.setAnimationLoop(frame)
   if (new URLSearchParams(location.search).has('debug'))
     Object.assign(window, {
       __fish: fishing,
       __s3: scene3d,
       __party: party,
+      __say: say,
       __w: {
         get stage() {
           return stage
@@ -587,15 +609,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       me.play(c)
     },
     jump,
-    say: (text, id) => {
-      const key = id ?? 'me'
-      dropBubble(key)
-      if (!text) return
-      const sprite = label(text, { bg: 'rgba(255,253,245,0.96)', fg: '#2a2140', size: 0.56, wrap: 15 })
-      sprite.renderOrder = 60
-      scene.add(sprite)
-      bubbles.set(key, { sprite, until: t + 6 })
-    },
+    say,
     setStage: (s) => {
       stage = s
     },

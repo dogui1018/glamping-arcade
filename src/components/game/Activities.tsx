@@ -5,13 +5,14 @@ import { PixelButton } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { scene3d, useScene3d } from '@/game/scene3d'
 import { sfx } from '@/game/sound'
+import { FORTUNES, LUCKY, packBrag, type Brag } from '@/game/brag'
 import { shout } from '@/game/shout'
 import { BIG, PlaceHud } from './PlaceHud'
 
-/** 자리에서 일어나 내 머리 위 말풍선으로 친구들에게 알려요 */
-export const share = (text: string) => {
+/** 자리에서 일어나 내 머리 위에 자랑 카드를 띄워요. 친구들에게도 보여요 */
+export const share = (b: Brag) => {
   gameStore.getState().pressB()
-  shout(text)
+  shout(packBrag(b))
 }
 
 // ---------- 마시멜로 ----------
@@ -57,8 +58,8 @@ export function RoastHud() {
       onPress={press}
     >
       {state === 'done' && (
-        <PixelButton variant="secondary" onClick={() => share(`🍡 ${s.name} 마시멜로!`)}>
-          친구들에게 자랑
+        <PixelButton variant="secondary" onClick={() => share({ type: 'roast', level: ROAST.indexOf(s) })}>
+          자랑하기
         </PixelButton>
       )}
       <PixelButton className={BIG} onClick={press}>
@@ -67,23 +68,6 @@ export function RoastHud() {
     </PlaceHud>
   )
 }
-
-// ---------- 붉은 양 운세 ----------
-const FORTUNES: [string, string][] = [
-  ['대길', '올해는 가는 곳마다 좋은 사람을 만나요.'],
-  ['대길', '미뤄둔 일이 거짓말처럼 술술 풀려요.'],
-  ['대길', '마음먹은 일은 봄이 오기 전에 이루어져요.'],
-  ['중길', '맛있는 걸 나눠 먹을수록 복이 커져요.'],
-  ['중길', '오래 연락 못 한 친구에게 반가운 소식이 와요.'],
-  ['중길', '작은 도전이 큰 자신감으로 돌아와요.'],
-  ['중길', '새로운 취미가 새로운 길을 열어줘요.'],
-  ['소길', '서두르지 않으면 딱 좋은 때가 와요.'],
-  ['소길', '잠을 푹 자면 운도 같이 푹 쉬고 와요.'],
-  ['소길', '지갑은 가볍지만 웃을 일은 많아요.'],
-  ['소길', '잃어버린 물건을 뜻밖의 곳에서 찾아요.'],
-  ['반전', '오늘 설거지를 하면 올해 운이 두 배예요.'],
-]
-const LUCKY = ['빨간 양말', '따뜻한 코코아', '마지막 고기 한 점', '카라반 창가 자리', '친구의 농담', '구운 마시멜로', '새 칫솔', '호숫가 산책', '단체 사진', '귤 한 봉지']
 
 /** 붉은 양 동상: 쓰다듬으면 양이 통통 튀고 3D 두루마리가 펼쳐져요 */
 export function FortuneHud({ seed }: { seed: string }) {
@@ -94,8 +78,9 @@ export function FortuneHud({ seed }: { seed: string }) {
     const day = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
     let h = 7
     for (const c of `${seed}${day}`) h = (h * 31 + c.charCodeAt(0)) >>> 0
-    const [title, line] = FORTUNES[h % FORTUNES.length]
-    return { title, line, item: LUCKY[(h >>> 5) % LUCKY.length] }
+    const at = { fortune: h % FORTUNES.length, item: (h >>> 5) % LUCKY.length }
+    const [title, line] = FORTUNES[at.fortune]
+    return { title, line, item: LUCKY[at.item], at }
   })
   const pet = () => {
     if (open) return
@@ -105,7 +90,7 @@ export function FortuneHud({ seed }: { seed: string }) {
   return (
     <PlaceHud hot={open} status={open ? '오늘의 새해 운세예요. 하루에 한 번 바뀌어요' : '2027년은 붉은 양의 해! 쓰다듬으면 운세를 알려줘요'} onPress={pet}>
       {open ? (
-        <PixelButton onClick={() => share(`🐏 내 운세는 ${pick.title}! 행운은 ${pick.item}`)}>친구들에게 자랑</PixelButton>
+        <PixelButton onClick={() => share({ type: 'luck', ...pick.at })}>자랑하기</PixelButton>
       ) : (
         <PixelButton className={BIG} onClick={pet}>
           쓰다듬기

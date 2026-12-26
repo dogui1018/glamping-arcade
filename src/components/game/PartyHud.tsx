@@ -271,14 +271,14 @@ function Round({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
       {myTurn && game === 'bomb' && (
         <div className={css({ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '88vw' })}>
           {targets(s, me).map((id) => (
-            <PixelButton key={id} onClick={() => send({ to: id })} className={css({ minHeight: '54px', fontSize: '17px' })}>
+            <PixelButton key={id} onClick={() => send({ to: id })} className={css({ minHeight: '50px', fontSize: '15px' })}>
               {names(s, [id])}
             </PixelButton>
           ))}
         </div>
       )}
       {showBig && (
-        <PixelButton className={css({ minWidth: '150px', minHeight: '92px', fontSize: '28px', touchAction: 'none' })} onPointerDown={act}>
+        <PixelButton className={css({ minWidth: '136px', minHeight: '84px', fontSize: '23px', touchAction: 'none' })} onPointerDown={act}>
           {big}
         </PixelButton>
       )}

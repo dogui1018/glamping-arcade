@@ -6,7 +6,7 @@ import { IconButton, frameStyle } from '@/components/ui'
 import { gameStore } from '@/game/store'
 
 /** 엄지로 누르는 큰 버튼 */
-export const BIG = css({ minWidth: '132px', minHeight: '64px', fontSize: '20px' })
+export const BIG = css({ minWidth: '116px', minHeight: '54px', fontSize: '17px' })
 
 type Props = {
   /** 위쪽 안내 한 줄 */
@@ -52,9 +52,9 @@ export function PlaceHud({ status, hot, onPress, onBack = () => gameStore.getSta
           transform: 'translateX(-50%)',
           zIndex: 2,
           fontFamily: 'title',
-          fontSize: '17px',
-          paddingInline: '18px',
-          paddingBlock: '8px',
+          fontSize: '15px',
+          paddingInline: '15px',
+          paddingBlock: '6px',
           whiteSpace: 'nowrap',
           maxWidth: '78vw',
           overflow: 'hidden',

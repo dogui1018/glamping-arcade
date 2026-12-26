@@ -76,8 +76,8 @@ export function FishingHud() {
   return (
     <PlaceHud status={status} hot={step === 'bite' || step === 'got'} onPress={press}>
       {step === 'got' && (
-        <PixelButton variant="secondary" onClick={() => share(`${fish.icon} ${title} 낚았다!`)}>
-          친구들에게 자랑
+        <PixelButton variant="secondary" onClick={() => share({ type: 'fish', kind, cm })}>
+          자랑하기
         </PixelButton>
       )}
       <PixelButton disabled={busy} onClick={press} className={BIG}>

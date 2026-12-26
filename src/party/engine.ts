@@ -327,7 +327,7 @@ export function join() {
   asked = Date.now()
   send({ join: me.name })
 }
-const BOTS = ['로봇 양순이', '로봇 구름이', '로봇 보리']
+const BOTS = ['양순봇', '구름봇', '보리봇']
 export function addBot() {
   const s = now()
   const n = s.players.filter((p) => p.bot).length
