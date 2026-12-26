@@ -18,6 +18,12 @@ const round = css({
   _active: { transform: 'translateY(3px)', filter: 'brightness(0.9)' },
 })
 
+/** 창이 닫혀 있을 때 B 자리는 점프예요. 코나미 커맨드의 B 입력도 겸해요 */
+const jumpOrB = () => {
+  gameStore.getState().pressB()
+  gameStore.getState().jump()
+}
+
 /** 오른손 A(상호작용)·B(닫기) 버튼과, 스팟 근처에서 뜨는 안내(SpotPrompt) */
 export function ActionButtons() {
   const near = useGameStore((s) => s.nearSpot)
@@ -47,7 +53,7 @@ export function ActionButtons() {
           '@media (hover: hover) and (pointer: fine)': { display: 'block' },
         })}
       >
-        방향키·WASD 이동 · Space 상호작용 · Esc 닫기
+        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · Esc 닫기
       </p>
       <div
         className={css({ position: 'absolute', bottom: '4', zIndex: 30, display: 'flex', alignItems: 'end', gap: '3' })}
@@ -68,12 +74,18 @@ export function ActionButtons() {
             })}
           >
             <span className={css({ '@media (hover: hover) and (pointer: fine)': { display: 'none' } })}>A</span>
-            <span className={css({ display: 'none', '@media (hover: hover) and (pointer: fine)': { display: 'inline' } })}>Space</span>: {spot.prompt}
+            <span className={css({ display: 'none', '@media (hover: hover) and (pointer: fine)': { display: 'inline' } })}>F</span>: {spot.prompt}
           </div>
         )}
-        <button type="button" aria-label="B 닫기" className={round} style={frameStyle('purple')} onPointerDown={() => gameStore.getState().pressB()}>
-          B
-        </button>
+        {open ? (
+          <button type="button" aria-label="B 닫기" className={round} style={frameStyle('purple')} onPointerDown={() => gameStore.getState().pressB()}>
+            B
+          </button>
+        ) : (
+          <button type="button" aria-label="점프" className={cx(round, css({ fontSize: '16px' }))} style={frameStyle('purple')} onPointerDown={jumpOrB}>
+            점프
+          </button>
+        )}
         <button
           type="button"
           aria-label="A 상호작용"

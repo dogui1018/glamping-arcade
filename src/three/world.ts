@@ -9,29 +9,37 @@ import { Person, type ClipName } from './people'
 const SPEED = 5.2
 const REACH = 1.9
 
-/** 말풍선 이름표 (항상 카메라를 봐요) */
-function label(text: string, opts: { bg: string; fg: string; size?: number }) {
+/** 이름표와 말풍선 (항상 카메라를 봐요). 긴 글은 두세 줄로 나눠요 */
+function label(text: string, opts: { bg: string; fg: string; size?: number; wrap?: number }) {
   const c = document.createElement('canvas')
   const g = c.getContext('2d')!
   const font = "700 44px 'Noto Sans KR', sans-serif"
   g.font = font
-  const w = Math.ceil(g.measureText(text).width) + 48
+  const lines: string[] = []
+  for (let rest = text; rest;) {
+    const cut = opts.wrap && rest.length > opts.wrap ? (rest.lastIndexOf(' ', opts.wrap) > 4 ? rest.lastIndexOf(' ', opts.wrap) : opts.wrap) : rest.length
+    lines.push(rest.slice(0, cut))
+    rest = rest.slice(cut).trimStart()
+  }
+  const w = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 48
+  const h = 76 + (lines.length - 1) * 54
   c.width = w
-  c.height = 76
+  c.height = h
   g.font = font
   g.fillStyle = opts.bg
   g.beginPath()
-  g.roundRect(2, 2, w - 4, 72, 26)
+  g.roundRect(2, 2, w - 4, h - 4, 26)
   g.fill()
   g.fillStyle = opts.fg
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText(text, w / 2, 40)
+  lines.forEach((l, i) => g.fillText(l, w / 2, 40 + i * 54))
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, fog: false, toneMapped: false }))
-  const h = (opts.size ?? 0.52) * 1
-  s.scale.set((w / 76) * h, h, 1)
+  const k = (opts.size ?? 0.52) / 76
+  s.scale.set(w * k, h * k, 1)
+  s.center.set(0.5, 38 / h)
   s.renderOrder = 50
   return s
 }
@@ -39,11 +47,11 @@ function label(text: string, opts: { bg: string; fg: string; size?: number }) {
 /** 접속하지 않은 친구들이 쉬는 자리. 게임을 켜면 여기서 일어나 직접 걸어 다녀요 */
 const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
   { x: -2.9, z: 2.2, rot: 2.2, clip: 'Sit_Floor_Idle' },
-  { x: 2.1, z: 3.6, rot: 3.6, clip: 'Waving' },
-  { x: 6.7, z: -2.9, rot: 2.9, clip: 'Cheering' },
-  { x: -3.9, z: -0.6, rot: 1.5, clip: 'Idle_B' },
-  { x: -1.8, z: 10.6, rot: 0.6, clip: 'Waving' },
-  { x: 17, z: 6, rot: 0.4, clip: 'Idle_A' },
+  { x: -4.6, z: 1, rot: 1.6, clip: 'Waving' },
+  { x: 5.6, z: -3.9, rot: 2.6, clip: 'Cheering' },
+  { x: -2.4, z: -3.2, rot: 0.6, clip: 'Idle_B' },
+  { x: -1.6, z: 10.2, rot: 0.6, clip: 'Waving' },
+  { x: 15.4, z: 5.3, rot: 0.4, clip: 'Idle_A' },
   { x: 3.8, z: -5.6, rot: 0.3, clip: 'Idle_B' },
 ]
 export type Friend = { id: string; nickname: string; look: Look }
@@ -58,13 +66,19 @@ export type World = {
   /** 친구가 움직였어요. 아직 모르는 친구면 false */
   friendMoved: (id: string, m: Motion) => boolean
   friendLeft: (id: string) => void
+  jump: (id?: string) => void
+  /** 머리 위 말풍선. id가 없으면 나 */
+  say: (text: string, id?: string) => void
+  /** 폭죽 쏘기 */
+  boom: () => void
+  /** 미니맵에 그릴 위치들 */
+  map: () => { me: [number, number]; friends: [number, number][] }
 }
 
 export async function createWorld(el: HTMLElement, name: string, look: Look): Promise<World> {
   const coarse = matchMedia('(pointer: coarse)').matches
-  const quality = coarse ? 'low' : 'high'
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.75 : 2))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -83,7 +97,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
   await document.fonts.load("700 44px 'Noto Sans KR'").catch(() => {})
   await document.fonts.load("104px 'Jua'").catch(() => {})
-  const [camp, me] = await Promise.all([buildCamp(scene, quality), Person.create(look)])
+  const [camp, me] = await Promise.all([buildCamp(scene), Person.create(look)])
 
   scene.add(me.root)
   me.root.position.set(0.6, 0, 5.4)
@@ -94,10 +108,24 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   scene.add(halo)
 
   // 친구들: 서버 멤버 목록이 바뀌면 들어오고 나가요
-  type Buddy = { key: string; seat: number; nickname: string; person?: Person; tag?: THREE.Sprite; tagLive?: boolean; heading: number; gone?: boolean }
+  type Buddy = { air?: number; hop?: number; key: string; seat: number; nickname: string; person?: Person; tag?: THREE.Sprite; tagLive?: boolean; heading: number; gone?: boolean }
   const friends = new Map<string, Buddy>()
   /** 지금 접속해 있는 친구들의 마지막 소식과 받은 시각 */
   const live = new Map<string, { m: Motion; at: number }>()
+
+  /** 통통 뛰기: 0.72초 동안 떠 있어요 */
+  const AIR = 0.72
+  const lift = (air: number) => (air > 0 ? 4.6 * (air / AIR) * (1 - air / AIR) : 0) * 1.15
+  const hop = (p: Person) => p.play('Jump_Full_Short', { fade: 0.06, once: true, speed: 1.55 })
+  const bubbles = new Map<string, { sprite: THREE.Sprite; until: number }>()
+  const dropBubble = (key: string) => {
+    const b = bubbles.get(key)
+    if (!b) return
+    scene.remove(b.sprite)
+    b.sprite.material.map?.dispose()
+    b.sprite.material.dispose()
+    bubbles.delete(key)
+  }
 
   const tagFor = (f: Buddy, on: boolean) => {
     if (f.tag && f.tagLive === on) return
@@ -182,6 +210,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         let tz = m.z + m.vz * age
         if ((m.vx || m.vz) && !camp.canStand(tx, tz)) [tx, tz] = camp.canStand(m.x, m.z) ? lastFree(m, age) : [m.x, m.z]
         const at = p.root.position
+        at.y -= f.hop ?? 0
+        f.air = Math.max(0, (f.air ?? 0) - dt)
+        f.hop = lift(f.air)
         const dx = tx - at.x
         const dz = tz - at.z
         const gap = Math.hypot(dx, dz)
@@ -196,9 +227,11 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         const d = Math.atan2(Math.sin(want - f.heading), Math.cos(want - f.heading))
         f.heading += d * (1 - Math.exp(-12 * dt))
         p.root.rotation.y = f.heading
-        if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
+        if (f.air > 0) hop(p)
+        else if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
         else p.play((m.e as ClipName | undefined) ?? 'Idle_A')
         at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
+        at.y += f.hop
         f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
       }
       p.update(dt)
@@ -226,7 +259,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     disc.position.set(s.x, y, s.z)
     ring.position.set(s.x, y + 0.01, s.z)
     const far = label(s.title, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.56 })
-    const near = label(`${coarse ? 'A' : 'Space'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.62 })
+    const near = label(`${coarse ? 'A' : 'F'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.62 })
     far.position.set(s.x, 3.7, s.z)
     near.position.set(s.x, 3.9, s.z)
     near.visible = false
@@ -243,9 +276,13 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (gameStore.getState().openSpot && (e.target as HTMLElement)?.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
     keys.add(e.code)
     if (e.repeat) return
-    if (e.code === 'Space' || e.code === 'Enter') {
+    if (e.code === 'KeyF' || e.code === 'KeyE' || e.code === 'Enter') {
       e.preventDefault()
       gameStore.getState().pressA()
+    }
+    if (e.code === 'Space') {
+      e.preventDefault()
+      gameStore.getState().jump()
     }
     if (e.code === 'Escape' || e.code === 'KeyX') gameStore.getState().pressB()
   }
@@ -261,6 +298,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let vx = 0
   let vz = 0
   let view = 0
+  let air = 0
+  let up0 = 0
   let heading = Math.PI
   me.root.rotation.y = heading
   const look3 = new THREE.Vector3(0, 1.4, 3)
@@ -311,24 +350,45 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       emoting = null
       const nx = pos.x + x * SPEED * dt
       const nz = pos.z + y * SPEED * dt
-      if (camp.canStand(nx, nz)) {
-        pos.set(nx, pos.y, nz)
-        ;[vx, vz] = [x * SPEED * pace, y * SPEED * pace]
+      const go = (gx: number, gz: number) => {
+        ;[vx, vz] = [((gx - pos.x) / Math.max(dt, 0.001)) * pace, ((gz - pos.z) / Math.max(dt, 0.001)) * pace]
+        pos.set(gx, pos.y, gz)
+      }
+      if (camp.canStand(nx, nz)) go(nx, nz)
+      else {
+        // 물건에 걸리면 멈추지 않고 옆으로 미끄러져 돌아가요
+        for (const side of [1, -1]) {
+          const [sx, sz] = [y * side, x * side]
+          const step = SPEED * power * 0.75 * dt
+          if (!camp.canStand(nx + sx * 1.1, nz + sz * 1.1) || !camp.canStand(pos.x + sx * step, pos.z + sz * step)) continue
+          go(pos.x + sx * step, pos.z + sz * step)
+          break
+        }
       }
       const want = Math.atan2(x, y)
       let d = want - heading
       d = Math.atan2(Math.sin(d), Math.cos(d))
       heading += d * (1 - Math.exp(-14 * dt))
-      me.play(power > 0.75 ? 'Running_A' : 'Walking_A', { speed: power > 0.75 ? 0.95 : 0.7 + power * 0.7 })
-    } else if (!emoting) me.play('Idle_A')
+      if (air <= 0) me.play(power > 0.75 ? 'Running_A' : 'Walking_A', { speed: power > 0.75 ? 0.95 : 0.7 + power * 0.7 })
+    } else if (!emoting && air <= 0) me.play('Idle_A')
     me.root.rotation.y = heading
+    pos.y -= up0
     pos.y += (camp.heightAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12)
+    const ground = pos.y
+    air = Math.max(0, air - dt)
+    up0 = lift(air)
+    pos.y += up0
 
     me.update(dt)
     moveFriends(dt)
     camp.ticks.forEach((f) => f(t, dt))
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
-    halo.position.set(pos.x, pos.y + 0.06, pos.z)
+    halo.position.set(pos.x, ground + 0.06, pos.z)
+    bubbles.forEach((b, key) => {
+      const who = key === 'me' ? me : friends.get(key)?.person
+      if (t > b.until || !who) return dropBubble(key)
+      b.sprite.position.copy(who.root.position).setY(who.root.position.y + 3.62)
+    })
 
     let near: (typeof marks)[number] | null = null
     for (const m of marks) if (Math.hypot(pos.x - m.x, pos.z - m.z) < REACH) near = m
@@ -336,7 +396,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     for (const m of marks) {
       const on = m === near
       m.near.visible = on
-      m.far.visible = !on && m.z < pos.z + 3.5 // 카메라 바로 앞의 이름표는 화면을 가려서 숨겨요
+      m.far.visible = !on && m.z < pos.z + 3.5 && !(pos.z > 9 && m.z < 9) // 카메라 바로 앞의 것과, 광장에서 2027 깃발을 가리는 것은 숨겨요
       m.disc.material.color.set(on ? '#ffc55c' : '#cbb8ff')
       m.disc.material.opacity = on ? 0.42 : 0.14 + Math.sin(t * 2.4) * 0.05
       m.ring.material.color.set(on ? '#ffe09a' : '#efe6ff')
@@ -357,6 +417,32 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     camp.sun.position.set(look3.x + 12, 26, look3.z - 6)
     camp.sun.target.position.set(look3.x, 0, look3.z)
   }
+  // 렉의 원인은 처음 보는 물건이 나타날 때마다 그때서야 준비하는 것이었어요.
+  // 시작하기 전에 캠프 전체를 한 번 그려서 모두 준비해 둬요.
+  tick(0.016)
+  const culled: THREE.Object3D[] = []
+  scene.traverse((o) => {
+    if (o.frustumCulled) culled.push(o)
+    o.frustumCulled = false
+  })
+  const hidden = marks.map((m) => m.near)
+  hidden.forEach((n) => (n.visible = true))
+  await renderer.compileAsync(scene, camera).catch(() => {})
+  renderer.render(scene, camera)
+  culled.forEach((o) => (o.frustumCulled = true))
+  last = performance.now()
+  const jump = (id?: string) => {
+    const f = id ? friends.get(id) : undefined
+    if (id) {
+      if (f && !(f.air && f.air > 0)) f.air = AIR
+      return
+    }
+    if (air > 0) return
+    emoting = null
+    air = AIR
+    hop(me)
+  }
+
   renderer.setAnimationLoop(frame)
   if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __w: { me, scene, camera, renderer, frame, tick, pos, friends, live }, __store: gameStore })
 
@@ -369,6 +455,21 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       emoting = c
       me.play(c)
     },
+    jump,
+    say: (text, id) => {
+      const key = id ?? 'me'
+      dropBubble(key)
+      if (!text) return
+      const sprite = label(text, { bg: 'rgba(255,253,245,0.96)', fg: '#2a2140', size: 0.56, wrap: 15 })
+      sprite.renderOrder = 60
+      scene.add(sprite)
+      bubbles.set(key, { sprite, until: t + 6 })
+    },
+    boom: () => camp.launch(5.2, 15.4),
+    map: () => ({
+      me: [pos.x, pos.z],
+      friends: [...friends].filter(([id, f]) => live.has(id) && f.person).map(([, f]) => [f.person!.root.position.x, f.person!.root.position.z]),
+    }),
     dispose: () => {
       dead = true
       renderer.setAnimationLoop(null)

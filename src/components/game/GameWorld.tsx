@@ -1,18 +1,75 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { isPartyId, normalizeLook } from '@/characters/look'
-import { joinLive } from '@/room/live'
+import { gameStore, useGameStore } from '@/game/store'
+import { setSpeaker, shout } from '@/game/shout'
+import { holdSound, muteSound, nearFire, sfx, startSound, stopSound } from '@/game/sound'
+import { joinLive, type LiveProfile } from '@/room/live'
 import { syncNow, useRoom } from '@/room/room'
 import { useSession, type Profile } from '@/stores/session'
 import type { Emote, World } from '@/three/world'
+import { MiniMap } from './MiniMap'
 
 const EMOTES: [Emote, string, string][] = [
   ['Waving', '👋', '인사하기'],
   ['Cheering', '🎉', '환호하기'],
   ['Sit_Floor_Idle', '🔥', '앉기'],
 ]
+
+const round = css({
+  width: '40px',
+  height: '40px',
+  borderRadius: '12px',
+  fontSize: '19px',
+  cursor: 'pointer',
+  bg: 'rgba(28,24,58,0.8)',
+  border: '1px solid rgba(255,255,255,0.3)',
+  _active: { transform: 'scale(0.92)' },
+})
+
+/** 한마디 적기: 내 머리 위 말풍선으로 6초 동안 보여요 */
+function ChatBox({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState('')
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        shout(text)
+        onClose()
+      }}
+      className={css({ position: 'absolute', left: '50%', top: '54px', transform: 'translateX(-50%)', zIndex: 38, display: 'flex', gap: '8px', width: 'min(440px, 60vw)' })}
+    >
+      <input
+        autoFocus
+        aria-label="친구들에게 한마디"
+        placeholder="친구들에게 한마디"
+        maxLength={40}
+        enterKeyHint="send"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && onClose()}
+        onBlur={() => !text && onClose()}
+        className={css({
+          flex: 1,
+          minWidth: 0,
+          height: '42px',
+          borderRadius: '14px',
+          paddingInline: '14px',
+          fontSize: '16px',
+          bg: '#fffdf5',
+          color: '#2a2140',
+          outline: 'none',
+          userSelect: 'text',
+        })}
+      />
+      <button type="submit" className={css({ height: '42px', paddingInline: '16px', borderRadius: '14px', bg: '#FFB86B', color: '#3A2208', fontWeight: 700, cursor: 'pointer' })}>
+        보내기
+      </button>
+    </form>
+  )
+}
 
 /** 3D 캠프를 붙이고 떼는 래퍼. three.js는 이 화면에서만 불러와요. */
 export function GameWorld({ code, me }: { code: string; me: Profile }) {
@@ -48,20 +105,42 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     }
   }, [me])
 
+  // 친구가 직접 알려준 이름과 모습이 서버 목록보다 새 것이라 먼저 써요. 그래서 바꾼 이름이 바로 보여요.
+  const [told, setTold] = useState<Record<string, LiveProfile>>({})
+  const friends = useMemo(() => {
+    if (!members) return null
+    const known = members.filter((m) => m.id !== myId)
+    const extra = Object.keys(told).filter((id) => id !== myId && !members.some((m) => m.id === id))
+    return [...known.map((m) => ({ ...m, ...told[m.id], id: m.id })), ...extra.map((id) => ({ ...told[id], id }))].map((m) => ({
+      id: m.id,
+      nickname: m.nickname,
+      look: normalizeLook(isPartyId(m.character) ? m.character : 'p1', m.look),
+    }))
+  }, [members, told, myId])
   useEffect(() => {
-    if (!world || !members) return
-    world.setFriends(
-      members.filter((m) => m.id !== myId).map((m) => ({ id: m.id, nickname: m.nickname, look: normalizeLook(isPartyId(m.character) ? m.character : 'p1', m.look) })),
-    )
-  }, [world, members, myId])
+    if (world && friends) world.setFriends(friends)
+  }, [world, friends])
 
   // 같은 방 친구들과 움직임을 주고받아요
   const roomId = useRoom((s) => (s.code === code ? s.status?.room_id : undefined))
   useEffect(() => {
     if (!world || !roomId || !myId) return
     let asked = 0
-    return joinLive(roomId, myId, {
+    const live = joinLive(roomId, myId, {
       mine: world.mine,
+      profile: { nickname: me.nickname, character: me.character, look: me.look ?? {} },
+      onProfile: (id, p) => setTold((all) => (JSON.stringify(all[id]) === JSON.stringify(p) ? all : { ...all, [id]: p })),
+      onAct: (id, act, text) => {
+        if (act === 'jump') world.jump(id)
+        if (act === 'say' && text) {
+          world.say(text, id)
+          sfx.pop()
+        }
+        if (act === 'boom') {
+          world.boom()
+          sfx.boom()
+        }
+      },
       onMove: (id, m) => {
         // 방금 입장한 친구는 멤버 목록에 아직 없어요. 목록을 새로 받아요.
         if (world.friendMoved(id, m) || Date.now() - asked < 5000) return
@@ -70,7 +149,79 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       },
       onLeave: world.friendLeft,
     })
-  }, [world, roomId, myId])
+    wire.current = live.act
+    return () => {
+      wire.current = undefined
+      live.leave()
+    }
+  }, [world, roomId, myId, me])
+
+  // 점프, 말풍선, 폭죽: 내 화면에 바로 보이고 친구들에게도 보내요
+  const wire = useRef<ReturnType<typeof joinLive>['act']>(undefined)
+  useEffect(() => {
+    if (!world) return
+    setSpeaker((text) => {
+      if (!text) return
+      world.say(text)
+      sfx.pop()
+      wire.current?.('say', text)
+    })
+    let boomAt = 0
+    const off = gameStore.subscribe((s, old) => {
+      if (s.actionTick !== old.actionTick) {
+        world.jump()
+        sfx.jump()
+        wire.current?.('jump')
+      }
+      if (s.boomTick !== old.boomTick && Date.now() - boomAt > 700) {
+        boomAt = Date.now()
+        world.boom()
+        sfx.boom()
+        wire.current?.('boom')
+      }
+      if (s.openSpot && s.openSpot !== old.openSpot) sfx.open()
+    })
+    return () => {
+      setSpeaker(null)
+      off()
+    }
+  }, [world])
+
+  // 소리: 첫 터치나 키 입력 때 켜져요
+  const soundOn = useSession((s) => s.soundOn)
+  const watching = useGameStore((s) => s.openSpot === 'movie')
+  useEffect(() => muteSound(!soundOn), [soundOn])
+  useEffect(() => {
+    const hold = () => holdSound(watching || document.hidden)
+    hold()
+    document.addEventListener('visibilitychange', hold)
+    return () => document.removeEventListener('visibilitychange', hold)
+  }, [watching])
+  useEffect(() => {
+    window.addEventListener('pointerdown', startSound)
+    window.addEventListener('keydown', startSound)
+    return () => {
+      window.removeEventListener('pointerdown', startSound)
+      window.removeEventListener('keydown', startSound)
+      stopSound()
+    }
+  }, [])
+  useEffect(() => {
+    if (!world) return
+    const id = setInterval(() => nearFire(Math.hypot(...world.map().me)), 400)
+    return () => clearInterval(id)
+  }, [world])
+
+  const [chat, setChat] = useState(false)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyT' || /INPUT|TEXTAREA/.test((e.target as HTMLElement)?.tagName ?? '') || gameStore.getState().openSpot) return
+      e.preventDefault()
+      setChat(true)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
 
   return (
     <>
@@ -80,6 +231,8 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           {failed ? '3D 화면을 열지 못했어요. 새로고침해 주세요.' : '캠프를 차리는 중…'}
         </p>
       )}
+      {world && <MiniMap world={world} />}
+      {chat && <ChatBox onClose={() => setChat(false)} />}
       <div
         className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '6px' })}
         style={{ right: 'calc(12px + env(safe-area-inset-right))' }}
@@ -94,20 +247,14 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
               world?.emote(id)
               e.currentTarget.blur()
             }}
-            className={css({
-              width: '40px',
-              height: '40px',
-              borderRadius: '12px',
-              fontSize: '19px',
-              cursor: 'pointer',
-              bg: 'rgba(28,24,58,0.8)',
-              border: '1px solid rgba(255,255,255,0.3)',
-              _active: { transform: 'scale(0.92)' },
-            })}
+            className={round}
           >
             {icon}
           </button>
         ))}
+        <button type="button" aria-label="말하기" title="말하기 (T)" onClick={() => setChat(true)} className={round}>
+          💬
+        </button>
       </div>
     </>
   )

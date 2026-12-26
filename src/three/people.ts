@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CAPPED, type Look, type PersonId } from '@/characters/look'
+import { CAPPED, PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { makeBag } from './bags'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
 export const PEOPLE = {
@@ -13,33 +14,136 @@ export const PEOPLE = {
   elfb: 'Helper_B',
   witch: 'Witch',
 } as const satisfies Record<PersonId, string>
-/** 색상표 텍스처에서 피부 칸(왼쪽 위 1/8 × 1/4)만 빼고 색상을 돌린 재질 */
-const tinted = new Map<string, THREE.Material>()
-function withHue(src: THREE.Material, hue: number) {
-  if (!hue) return src
-  const key = `${src.uuid}_${hue}`
-  let m = tinted.get(key)
-  if (!m) {
-    m = src.clone()
-    const a = (hue * Math.PI) / 180
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.hueShift = { value: a }
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float hueShift;').replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-          if (!(vMapUv.x < .125 && vMapUv.y < .25)) {
-            vec3 k = vec3(.57735); vec3 q = diffuseColor.rgb; float cs = cos(hueShift);
-            float before = dot(q, vec3(.3,.59,.11));
-            q = q*cs + cross(k,q)*sin(hueShift) + k*dot(k,q)*(1.-cs);
-            q = max(q, 0.); q *= clamp(before/max(dot(q, vec3(.3,.59,.11)), .02), .5, 1.7);
-            diffuseColor.rgb = min(q, 1.);
-          }`,
-      )
-    }
-    m.customProgramCacheKey = () => 'hue'
-    tinted.set(key, m)
+/** 색상표 텍스처의 칸 (가로 8 × 세로 4). [왼쪽 위 칸, 너비] */
+type Cell = readonly [x: number, y: number, w?: number]
+/** 캐릭터마다 어느 칸이 무슨 색인지. 여기 적힌 칸만 바뀌고 나머지(피부, 흰 티, 단추, 스티커)는 그대로예요 */
+export const CELLS: Record<PersonId, { hair: Cell; hat?: Cell; top?: Cell; top2?: Cell; hip?: Cell; bottom: Cell; shoes: Cell; pants: string; bag?: Cell; logo?: Cell }> = {
+  mina: { hair: [1, 0], hat: [0, 1], top: [1, 1], top2: [4, 0], hip: [0, 1], bottom: [0, 1], shoes: [1, 1], pants: '#68a6d6' },
+  jun: { hair: [1, 0], hat: [5, 1], top: [5, 1], top2: [7, 0], hip: [4, 1], bottom: [4, 1], shoes: [7, 0], pants: '#4b6b80' },
+  hiker: { hair: [1, 0], hat: [3, 1], top: [2, 1], top2: [0, 1], hip: [4, 0], bottom: [4, 0], shoes: [6, 0], pants: '#434d52', bag: [3, 1] },
+  driver: { hair: [1, 0], top: [1, 1], hip: [7, 1], bottom: [7, 1], shoes: [3, 2], pants: '#52728a', logo: [6, 3, 2] },
+  elfa: { hair: [1, 0], hat: [0, 1], top: [0, 1], top2: [0, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
+  elfb: { hair: [1, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
+  witch: { hair: [1, 0], hat: [1, 1], top: [1, 2], top2: [0, 1], bottom: [7, 0], shoes: [6, 0], pants: '#6b5d53' },
+}
+/** 이 상의에 포인트 색을 따로 고를 수 있는지 */
+export const hasTop2 = (id: PersonId) => !!CELLS[id].top2
+
+/** 모자를 쓸 때는 머리카락을 안으로 눌러서 모자를 뚫고 나오지 않게 해요 */
+const pressed = new Map<string, THREE.BufferGeometry>()
+function underHat(id: PersonId, src: THREE.BufferGeometry) {
+  const key = src.uuid
+  let geo = pressed.get(key)
+  if (geo) return geo
+  geo = src.clone()
+  const pos = geo.attributes.position
+  const uv = geo.attributes.uv
+  const [cx, cy] = CELLS[id].hair
+  const find = islands(src)
+  const sizes = new Map<number, number>()
+  for (let i = 0; i < pos.count; i++) sizes.set(find(i), (sizes.get(find(i)) ?? 0) + 1)
+  const head = [...sizes].sort((a, b) => b[1] - a[1])[0][0]
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.floor(uv.getX(i) * 8) !== cx || Math.floor(uv.getY(i) * 4) !== cy) continue
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    if (y < 1.72 || find(i) !== head) continue // 눈썹은 따로 떨어진 조각이라 건드리지 않아요
+    const k = 1 - 0.17 * Math.min(1, (y - 1.72) / 0.12)
+    pos.setXYZ(i, x * k, Math.min(1.72 + (y - 1.72) * 0.72, 2.06), z * k)
   }
+  pos.needsUpdate = true
+  pressed.set(key, geo)
+  return geo
+}
+
+type Paint = { cell: Cell; hex: string; logo?: boolean }
+const painted = new Map<string, THREE.Material>()
+/** 고른 칸만 새 색으로 칠한 재질. 원래처럼 위는 밝고 아래는 어둡게 명암을 넣어요 */
+const MAX = 6
+function paint(src: THREE.Material, list: Paint[]) {
+  const key = `${src.uuid}_${JSON.stringify(list)}`
+  let m = painted.get(key)
+  if (m) return m
+  m = src.clone()
+  const pad = <T>(fill: () => T, given: T[]) => [...given, ...Array.from({ length: MAX - given.length }, fill)]
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.cells = {
+      value: pad(
+        () => new THREE.Vector4(-9, -9, 0, 0),
+        list.map(({ cell: [x, y, w = 1], logo }) => new THREE.Vector4(x, y, w, logo ? 1 : 0)),
+      ),
+    }
+    sh.uniforms.inks = {
+      value: pad(
+        () => new THREE.Color(),
+        list.map((p) => new THREE.Color(p.hex)),
+      ),
+    }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 cells[${MAX}]; uniform vec3 inks[${MAX}];`).replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+        vec2 at = vMapUv * vec2(8., 4.);
+        for (int i = 0; i < ${MAX}; i++) {
+          vec4 c = cells[i];
+          if (at.x < c.x || at.x >= c.x + c.z || at.y < c.y || at.y >= c.y + 1.) continue;
+          // 옷에 찍힌 로고 글자는 남겨요
+          if (c.w > .5 && diffuseColor.b > diffuseColor.g * .8 + .02) continue;
+          float g = fract(at.y);
+          diffuseColor.rgb = mix(mix(inks[i], vec3(1.), .1), inks[i] * .5, g);
+          break;
+        }`,
+    )
+  }
+  // 색이 달라도 셰이더는 하나라서, 친구가 들어올 때 새로 준비하느라 멈추지 않아요
+  m.customProgramCacheKey = () => 'paint'
+  painted.set(key, m)
   return m
+}
+const ink = (id: ColorId) => (id ? PALETTE[id].hex : '')
+
+/** 서로 이어진 조각끼리 묶어요. 돌려주는 함수에 점 번호를 넣으면 그 점이 속한 조각 번호가 나와요 */
+function islands(geo: THREE.BufferGeometry) {
+  const pos = geo.attributes.position
+  const ix = geo.index!
+  const root = Array.from({ length: pos.count }, (_, i) => i)
+  const find = (a: number): number => {
+    while (root[a] !== a) a = root[a] = root[root[a]]
+    return a
+  }
+  const same = new Map<string, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const k = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => v.toFixed(4)).join()
+    const j = same.get(k)
+    if (j === undefined) same.set(k, i)
+    else root[find(i)] = find(j)
+  }
+  for (let i = 0; i < ix.count; i += 3) {
+    root[find(ix.getX(i))] = find(ix.getX(i + 1))
+    root[find(ix.getX(i + 1))] = find(ix.getX(i + 2))
+  }
+  return find
+}
+
+/** 원본 모델에서 어색한 곳을 다듬어요 (한 번만) */
+function tidy(id: PersonId, geo: THREE.BufferGeometry) {
+  if (geo.userData.tidy) return
+  geo.userData.tidy = true
+  const pos = geo.attributes.position
+  const uv = geo.attributes.uv
+  if (id === 'driver') {
+    // 턱과 옆머리의 어두운 피부색(수염 자국)을 보통 피부색으로
+    for (let i = 0; i < uv.count; i++) if (uv.getX(i) < 0.125 && uv.getY(i) < 0.25) uv.setXY(i, 0.035, 0.05 + (2.2 - pos.getY(i)) * 0.11)
+    uv.needsUpdate = true
+  }
+  if (id === 'witch' && geo.index) {
+    // 긴 단발 뒤에 따로 붙어 있는 묶음머리 덩어리를 떼요
+    const ix = geo.index
+    const find = islands(geo)
+    const drop = new Set<number>()
+    for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < -0.6) drop.add(find(i))
+    const keep: number[] = []
+    for (let i = 0; i < ix.count; i += 3) if (!drop.has(find(ix.getX(i)))) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2))
+    geo.setIndex(keep)
+  }
 }
 
 const loader = new GLTFLoader()
@@ -54,12 +158,12 @@ export function loadGlb(path: string) {
   return p
 }
 
-export type ClipName = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Running_A' | 'Waving' | 'Cheering' | 'Sit_Floor_Down' | 'Sit_Floor_Idle' | 'Sit_Floor_StandUp'
+export type ClipName = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Running_A' | 'Waving' | 'Cheering' | 'Sit_Floor_Down' | 'Sit_Floor_Idle' | 'Sit_Floor_StandUp' | 'Jump_Full_Short'
 /** 엔딩 영화에서만 쓰는 동작 (scripts/prepare_film_clips.mjs) */
-export type FilmClip = 'Jump_Full_Short' | 'Dodge_Left' | 'Dodge_Right' | 'Lie_Idle' | 'Push_Ups' | 'Melee_2H_Attack_Spin' | 'Skeletons_Taunt'
-const FILM = ['movementbasic', 'movementadvanced', 'simulation', 'combatmelee', 'special'].map((n) => `film_${n}`)
+export type FilmClip = 'Dodge_Left' | 'Dodge_Right' | 'Lie_Idle' | 'Push_Ups' | 'Melee_2H_Attack_Spin' | 'Skeletons_Taunt'
+const FILM = ['movementadvanced', 'simulation', 'combatmelee', 'special'].map((n) => `film_${n}`)
 async function loadClips(film: boolean) {
-  const packs = await Promise.all(['anim_general', 'anim_movementbasic', 'anim_simulation', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)))
+  const packs = await Promise.all(['anim_general', 'anim_movementbasic', 'anim_simulation', 'film_movementbasic', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)))
   return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }
 
@@ -69,6 +173,7 @@ export class Person {
   private current?: THREE.AnimationAction
   private name?: ClipName | FilmClip
   private turn = 0
+  private bag?: THREE.Object3D
 
   private constructor(
     private rig: THREE.Object3D,
@@ -89,14 +194,24 @@ export class Person {
 
   /** 옷 갈아입기: 같은 이름의 뼈에 다른 캐릭터의 조각을 붙여요 */
   async dress(look: Look) {
-    const want: [PersonId, string[], number][] = [
-      [look.head, ['Head'], look.headHue],
-      [look.top, ['Body', 'ArmLeft', 'ArmRight'], look.topHue],
-      [look.bottom, ['LegLeft', 'LegRight'], look.bottomHue],
+    const c = look.colors
+    const at = (id: PersonId) => CELLS[id]
+    const dye = (cell: Cell | undefined, color: string, logo = false): Paint[] => (cell && color ? [{ cell, hex: color, logo }] : [])
+    // 상의 모델에는 바지 허리 부분이 붙어 있어요. 지금 입은 바지와 같은 색으로 맞춰요
+    const hip = look.top === look.bottom && !c.bottom ? '' : ink(c.bottom) || at(look.bottom).pants
+    const capped = CAPPED.includes(look.head)
+    const want: [PersonId, string[], Paint[]][] = [
+      [look.head, ['Head'], [...dye(at(look.head).hair, ink(c.hair)), ...(capped ? dye(at(look.head).hat, ink(c.hat)) : [])]],
+      [
+        look.top,
+        ['Body', 'ArmLeft', 'ArmRight'],
+        [...dye(at(look.top).top, ink(c.top)), ...dye(at(look.top).logo, ink(c.top), true), ...dye(at(look.top).top2, ink(c.top2)), ...dye(at(look.top).hip, hip)],
+      ],
+      [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
-    if (look.hat !== 'none' && !CAPPED.includes(look.head)) want.push([look.hat, ['Hat'], look.hatHue])
-    if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], 0])
-    if (look.bag !== 'none') want.push([look.bag, ['Backpack'], look.bagHue])
+    if (look.hat !== 'none' && !capped) want.push([look.hat, ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+    if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], []])
+    if (look.bag === 'hiker') want.push(['hiker', ['Backpack'], dye(at('hiker').bag, ink(c.bag))])
     const turn = ++this.turn
     const sources = await Promise.all(want.map(([id]) => loadGlb(`chars/${id}`)))
     if (turn !== this.turn) return // 그사이 또 갈아입었으면 마지막 것만 입혀요
@@ -108,7 +223,9 @@ export class Person {
       if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone)
     })
     old.forEach((o) => o.removeFromParent())
-    want.forEach(([id, parts, hue], i) => {
+    this.bag?.removeFromParent()
+    this.bag = undefined
+    want.forEach(([id, parts, paints], i) => {
       sources[i].scene.traverse((o) => {
         const src = o as THREE.SkinnedMesh
         if (!src.isMesh) return
@@ -123,7 +240,11 @@ export class Person {
           bones.get(bone?.name ?? 'head')?.add(m)
           return
         }
-        const m = new THREE.SkinnedMesh(src.geometry, withHue(src.material as THREE.Material, hue))
+        if (part === 'Head') tidy(id, src.geometry)
+        const m = new THREE.SkinnedMesh(
+          part === 'Head' && look.hat !== 'none' && !capped ? underHat(id, src.geometry) : src.geometry,
+          (src.material as THREE.MeshStandardMaterial).map ? paint(src.material as THREE.Material, paints) : (src.material as THREE.Material),
+        )
         m.name = src.name
         m.castShadow = true
         m.receiveShadow = true
@@ -136,6 +257,13 @@ export class Person {
           src.bindMatrix,
         )
         this.rig.add(m)
+        // 직접 만든 가방은 가슴 뼈에 매달아요
+        if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) {
+          const k = src.skeleton.bones.findIndex((b) => b.name === 'chest')
+          this.bag = makeBag(look.bag, ink(c.bag))
+          this.bag.applyMatrix4(src.skeleton.boneInverses[k])
+          bones.get('chest')!.add(this.bag)
+        }
       })
     })
   }

@@ -12,6 +12,7 @@ import {
   GLASSES,
   HATS,
   HEADS,
+  PALETTE,
   PARTY_IDS,
   TOPS,
   defaultLook,
@@ -19,8 +20,10 @@ import {
   normalizeLook,
   partyInfo,
   randomLook,
+  type ColorId,
   type Look,
   type PartyId,
+  type Slot,
 } from '@/characters/look'
 import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
@@ -80,6 +83,7 @@ function PartyEditor({ code }: { code: string }) {
   const info = partyInfo(active)
   const myName = nickname.trim() || info.name
   const update = (patch: Partial<Look>) => setLooks((l) => ({ ...l, [active]: { ...l[active], ...patch } }))
+  const color = (slot: Slot, label: string) => <Swatches label={label} value={look.colors[slot]} onChange={(v) => update({ colors: { ...look.colors, [slot]: v } })} />
 
   const confirm = () => {
     if (!nickname.trim()) {
@@ -221,19 +225,22 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'head' && (
               <>
                 <Picks label="머리 모양" options={HEADS} value={look.head} onPick={(head) => update({ head })} look={(v) => ({ ...look, head: v })} crop="head" cols={4} />
-                <Hue label="머리 색" value={look.headHue} onChange={(headHue) => update({ headHue })} />
+                {color('hair', '머리 색')}
               </>
             )}
             {tab === 'hat' && (
               <>
                 {CAPPED.includes(look.head) ? (
-                  <Field label="모자">
-                    <p className={css({ fontSize: '13px' })}>지금 머리는 캡을 쓰고 있어요. 다른 모자를 쓰려면 머리 모양을 바꿔 주세요.</p>
-                  </Field>
+                  <>
+                    <Field label="모자">
+                      <p className={css({ fontSize: '13px' })}>지금 머리는 캡을 쓰고 있어요. 다른 모자를 쓰려면 머리 모양을 바꿔 주세요.</p>
+                    </Field>
+                    {color('hat', '캡 색')}
+                  </>
                 ) : (
                   <>
                     <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} />
-                    {look.hat !== 'none' && <Hue label="모자 색" value={look.hatHue} onChange={(hatHue) => update({ hatHue })} />}
+                    {look.hat !== 'none' && color('hat', '모자 색')}
                   </>
                 )}
                 <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
@@ -242,7 +249,8 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'top' && (
               <>
                 <Picks label="상의" options={TOPS} value={look.top} onPick={(top) => update({ top })} look={(v) => ({ ...look, top: v, bag: 'none' })} crop="top" cols={3} />
-                <Hue label="상의 색" value={look.topHue} onChange={(topHue) => update({ topHue })} />
+                {color('top', '상의 색')}
+                {TOP2[look.top] && color('top2', `${TOP2[look.top]} 색`)}
               </>
             )}
             {tab === 'bottom' && (
@@ -256,13 +264,14 @@ function PartyEditor({ code }: { code: string }) {
                   crop="bottom"
                   cols={3}
                 />
-                <Hue label="하의와 신발 색" value={look.bottomHue} onChange={(bottomHue) => update({ bottomHue })} />
+                {color('bottom', look.bottom === 'elfa' ? '양말 색' : look.bottom === 'witch' ? '스타킹 색' : '바지 색')}
+                {color('shoes', '신발 색')}
               </>
             )}
             {tab === 'bag' && (
               <>
                 <Picks label="가방" options={BAGS} value={look.bag} onPick={(bag) => update({ bag })} look={(v) => ({ ...look, bag: v })} crop="back" cols={4} />
-                {look.bag !== 'none' && <Hue label="가방 색" value={look.bagHue} onChange={(bagHue) => update({ bagHue })} />}
+                {look.bag !== 'none' && color('bag', '가방 색')}
               </>
             )}
           </div>
@@ -372,33 +381,50 @@ function Picks<T extends string>({
   )
 }
 
-/** 색 돌리기: 원래 색에서 무지개 순서로 바뀌어요. 피부색은 그대로예요 */
-function Hue({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+/** 상의마다 따로 바꿀 수 있는 포인트 부분 */
+const TOP2: Partial<Record<Look['top'], string>> = { mina: '소매와 티셔츠', jun: '소매 끝', hiker: '줄무늬', elfa: '깃과 소매 끝', witch: '치마' }
+
+/** 색 고르기: 원래 색과 견본. 고른 부위만 바뀌어요 */
+function Swatches({ label, value, onChange }: { label: string; value: ColorId; onChange: (v: ColorId) => void }) {
+  const dot = css({
+    width: '30px',
+    height: '30px',
+    borderRadius: '50%',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'transform 120ms ease-out',
+    _active: { transform: 'scale(0.9)' },
+  })
   return (
-    <Field label={label}>
-      <div className={css({ display: 'flex', alignItems: 'center', gap: '3' })}>
-        <input
-          type="range"
-          aria-label={label}
-          min={0}
-          max={345}
-          step={15}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className={css({
-            flex: 1,
-            height: '22px',
-            borderRadius: '11px',
-            appearance: 'none',
-            cursor: 'pointer',
-            '&::-webkit-slider-thumb': { appearance: 'none', width: '26px', height: '26px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
-            '&::-moz-range-thumb': { width: '20px', height: '20px', borderRadius: '50%', background: '#fff', border: '4px solid #FFB86B' },
-          })}
-          style={{ background: 'linear-gradient(90deg, #e86a5e, #e8b64e, #a5cf56, #4fc08a, #49b8d6, #5b7fe0, #a067dc, #e066a8, #e86a5e)' }}
-        />
-        <button type="button" onClick={() => onChange(0)} className={smallBtn} style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}>
+    <Field label={`${label}: ${value ? PALETTE[value].label : '원래 색'}`}>
+      <div role="radiogroup" aria-label={label} className={css({ display: 'flex', flexWrap: 'wrap', gap: '7px', alignItems: 'center' })}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!value}
+          onClick={() => onChange('')}
+          className={css({ height: '30px', paddingInline: '10px', borderRadius: '15px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' })}
+          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: C.accent, color: C.onAccent, border: `2px solid #fff` }}
+        >
           원래 색
         </button>
+        {(Object.keys(PALETTE) as (keyof typeof PALETTE)[]).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={value === id}
+            aria-label={PALETTE[id].label}
+            title={PALETTE[id].label}
+            onClick={() => onChange(id)}
+            className={dot}
+            style={{
+              background: PALETTE[id].hex,
+              border: value === id ? '3px solid #fff' : '2px solid rgba(255,255,255,0.25)',
+              boxShadow: value === id ? `0 0 0 2px ${C.accent}` : 'none',
+            }}
+          />
+        ))}
       </div>
     </Field>
   )
