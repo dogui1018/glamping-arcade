@@ -143,6 +143,7 @@ export function sheepStatue() {
   const s = sheep('#cf3436')
   s.scale.setScalar(1.55)
   s.position.y = 0.82
+  s.name = 'sheep'
   g.add(s)
   const plate = board('2027 붉은 양의 해', 1.7, 0.36, '#7c2230', '#ffe2a6', 44)
   plate.position.set(0, 0.56, 1.42)

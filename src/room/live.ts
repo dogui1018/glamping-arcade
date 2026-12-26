@@ -30,6 +30,8 @@ type Handlers = {
   onProfile: (id: string, p: LiveProfile) => void
   onAct: (id: string, act: Act, text: string) => void
   onLeave: (id: string) => void
+  /** 미니게임 소식 (src/party/engine.ts) */
+  onGame: (msg: unknown) => void
 }
 
 // 창을 닫을 때 서버 연결 도구도 바로 연결을 끊어요. 먼저 등록한 쪽이 먼저 불려서,
@@ -44,7 +46,7 @@ const KEEP_STILL = 12_000
 const LOST = 30_000
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle']
+const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle', 'Roasting']
 
 /** 남이 보낸 값이라 숫자가 맞는지 보고 써요 */
 function parse(raw: unknown): (Motion & { id: string }) | null {
@@ -56,9 +58,9 @@ function parse(raw: unknown): (Motion & { id: string }) | null {
   return { id: m.id, x, z, vx, vz, h, e: EMOTES.includes(m.e as string) ? (m.e as string) : undefined }
 }
 
-export function joinLive(roomId: string, myId: string, { mine, profile, onMove, onProfile, onAct, onLeave }: Handlers) {
+export function joinLive(roomId: string, myId: string, { mine, profile, onMove, onProfile, onAct, onLeave, onGame }: Handlers) {
   const db = supabase()
-  if (!db) return { leave: () => {}, act: () => {} }
+  if (!db) return { leave: () => {}, act: () => {}, game: () => {} }
   let ch: RealtimeChannel | null = null
   let ready = false
   let sent = ''
@@ -107,6 +109,7 @@ export function joinLive(roomId: string, myId: string, { mine, profile, onMove, 
         if (typeof a?.id !== 'string' || a.id === myId || !['jump', 'say', 'boom'].includes(a.k as string)) return
         onAct(a.id, a.k as Act, typeof a.v === 'string' ? a.v.slice(0, 40) : '')
       })
+      .on('broadcast', { event: 'game' }, ({ payload }) => onGame(payload))
       .on('broadcast', { event: 'bye' }, ({ payload }) => {
         const m = parse(payload)
         if (m) leave(m.id)
@@ -171,5 +174,8 @@ export function joinLive(roomId: string, myId: string, { mine, profile, onMove, 
     window.removeEventListener('online', onVisible)
     shut()
   }
-  return { leave: leaveAll, act }
+  const game = (msg: object) => {
+    if (ready && ch) void ch.send({ type: 'broadcast', event: 'game', payload: msg })
+  }
+  return { leave: leaveAll, act, game }
 }

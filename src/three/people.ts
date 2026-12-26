@@ -174,12 +174,16 @@ export type ClipName =
   | 'Fishing_Bite'
   | 'Fishing_Struggling'
   | 'Fishing_Catch'
+  | 'Hit_A'
+  | 'Interact'
+  | 'Throw'
+  | 'Death_A'
 /** 엔딩 영화에서만 쓰는 동작 (scripts/prepare_film_clips.mjs) */
 export type FilmClip = 'Dodge_Left' | 'Dodge_Right' | 'Lie_Idle' | 'Push_Ups' | 'Melee_2H_Attack_Spin' | 'Skeletons_Taunt'
 const FILM = ['movementadvanced', 'simulation', 'combatmelee', 'special'].map((n) => `film_${n}`)
 async function loadClips(film: boolean) {
   const packs = await Promise.all(
-    ['anim_general', 'anim_movementbasic', 'anim_simulation', 'film_movementbasic', 'film_tools', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)),
+    ['anim_general', 'anim_movementbasic', 'anim_simulation', 'film_movementbasic', 'film_tools', 'film_general', ...(film ? FILM : [])].map((n) => loadGlb(`chars/${n}`)),
   )
   return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }

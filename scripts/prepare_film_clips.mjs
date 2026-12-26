@@ -11,6 +11,7 @@ const clips = {
   Simulation: ['Lie_Idle', 'Push_Ups'],
   CombatMelee: ['Melee_2H_Attack_Spin'],
   Special: ['Skeletons_Taunt'],
+  General: ['Hit_A', 'Interact', 'Throw', 'Death_A'],
   Tools: ['Fishing_Cast', 'Fishing_Idle', 'Fishing_Bite', 'Fishing_Struggling', 'Fishing_Catch'],
 }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)

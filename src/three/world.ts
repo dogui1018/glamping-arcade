@@ -1,50 +1,19 @@
 import * as THREE from 'three'
-import { gameStore } from '@/game/store'
-import { SPOTS } from '@/game/spots'
+import { gameStore, type WindowId } from '@/game/store'
+import { SPOTS, type SpotId } from '@/game/spots'
 import type { Look } from '@/characters/look'
 import type { Motion } from '@/room/live'
 import { fishing } from '@/game/fishing'
+import { party } from '@/party/engine'
+import { scene3d } from '@/game/scene3d'
 import { buildCamp } from './camp'
 import { Angler } from './fishing'
+import { CLOSEUP, Scroll, Skewer } from './places'
+import { label } from './label'
 import { Person, type ClipName } from './people'
 
 const SPEED = 5.2
 const REACH = 1.9
-
-/** 이름표와 말풍선 (항상 카메라를 봐요). 긴 글은 두세 줄로 나눠요 */
-function label(text: string, opts: { bg: string; fg: string; size?: number; wrap?: number }) {
-  const c = document.createElement('canvas')
-  const g = c.getContext('2d')!
-  const font = "700 44px 'Noto Sans KR', sans-serif"
-  g.font = font
-  const lines: string[] = []
-  for (let rest = text; rest;) {
-    const cut = opts.wrap && rest.length > opts.wrap ? (rest.lastIndexOf(' ', opts.wrap) > 4 ? rest.lastIndexOf(' ', opts.wrap) : opts.wrap) : rest.length
-    lines.push(rest.slice(0, cut))
-    rest = rest.slice(cut).trimStart()
-  }
-  const w = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 48
-  const h = 76 + (lines.length - 1) * 54
-  c.width = w
-  c.height = h
-  g.font = font
-  g.fillStyle = opts.bg
-  g.beginPath()
-  g.roundRect(2, 2, w - 4, h - 4, 26)
-  g.fill()
-  g.fillStyle = opts.fg
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  lines.forEach((l, i) => g.fillText(l, w / 2, 40 + i * 54))
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, fog: false, toneMapped: false }))
-  const k = (opts.size ?? 0.52) / 76
-  s.scale.set(w * k, h * k, 1)
-  s.center.set(0.5, 38 / h)
-  s.renderOrder = 50
-  return s
-}
 
 /** 접속하지 않은 친구들이 쉬는 자리. 게임을 켜면 여기서 일어나 직접 걸어 다녀요 */
 const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
@@ -59,6 +28,7 @@ const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
 export type Friend = { id: string; nickname: string; look: Look }
 
 export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle'
+export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; update: (dt: number) => void }
 export type World = {
   dispose: () => void
   emote: (c: Emote) => void
@@ -73,6 +43,8 @@ export type World = {
   say: (text: string, id?: string) => void
   /** 폭죽 쏘기 */
   boom: () => void
+  /** 미니게임 무대. 있으면 캠프 대신 무대를 그려요 */
+  setStage: (s: Stage | null) => void
   /** 미니맵에 그릴 위치들 */
   map: () => { me: [number, number]; friends: [number, number][] }
 }
@@ -112,6 +84,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   // 친구들: 서버 멤버 목록이 바뀌면 들어오고 나가요
   type Buddy = {
     rod?: Angler
+    stick?: Skewer
     air?: number
     hop?: number
     key: string
@@ -156,6 +129,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const putAway = (f: Buddy) => {
     f.rod?.dispose()
     f.rod = undefined
+    f.stick?.dispose()
+    f.stick = undefined
   }
   const sitDown = (f: Buddy) => {
     if (!f.person) return
@@ -249,7 +224,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         p.root.rotation.y = f.heading
         if (f.air > 0) hop(p)
         else if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
-        else p.play((m.e as ClipName | undefined) ?? 'Idle_A')
+        else p.play(m.e === 'Roasting' ? 'Fishing_Idle' : ((m.e as ClipName | undefined) ?? 'Idle_A'))
         at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
         at.y += f.hop
         // 낚시하는 친구는 낚싯대를 들고 있어요
@@ -257,11 +232,14 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
           f.rod ??= new Angler(scene, p)
           f.rod.aim(at.x, at.z, f.heading)
           f.rod.set('wait', { wait: 60 })
-        } else putAway(f)
+        } else if (m.e === 'Roasting' && !walking) f.stick ??= new Skewer(scene, p)
+        else putAway(f)
         f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
       }
       p.update(dt)
+      if (f.tag) f.tag.visible = !place || live.has(id) // 다가간 장면에서는 쉬는 친구 이름표를 숨겨요
       f.rod?.update(dt, t)
+      f.stick?.update(dt, t, 0.35, 'roasting')
     })
   }
   /** 나무나 물에 닿기 바로 전 자리 */
@@ -321,11 +299,17 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
   // 내 낚싯대. 낚시터에서만 보여요
   const rod = new Angler(scene, me)
+  const skewer = new Skewer(scene, me)
+  const scroll = new Scroll()
+  scene.add(scroll.root)
+  const holySheep = camp.statue.getObjectByName('sheep')!
+  let petted = 9
   let angling = false
   let zoom = 0
   const eye2 = new THREE.Vector3()
   const aim2 = new THREE.Vector3()
 
+  let stage: Stage | null = null
   let dead = false
   let emoting: Emote | null = null
   let pace = 1
@@ -363,36 +347,73 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     last = now
     // 앨범이나 영화가 화면을 다 가리면 배터리를 아껴요
     if (['album', 'movie'].includes(gameStore.getState().openSpot ?? '')) return void (vx = vz = 0)
+    if (stage) {
+      vx = vz = 0
+      stage.camera.aspect = camera.aspect
+      stage.camera.updateProjectionMatrix()
+      stage.update(dt)
+      return renderer.render(stage.scene, stage.camera)
+    }
     tick(dt)
     renderer.render(scene, camera)
   }
-  /** 낚시: 선착장 끝에 서서 호수를 보고, 카메라는 어깨 너머로 가까이 와요 */
+  /** 스팟을 열면 그 자리로 다가가요. 낚시는 선착장 끝에 서서 호수를 봐요 */
   const aim3 = new THREE.Vector3()
-  const fishTick = (dt: number, on: boolean) => {
-    if (on !== angling) {
-      angling = on
+  const [toEye, toAim] = [new THREE.Vector3(), new THREE.Vector3()]
+  let place: SpotId | null = null
+  let since = 0
+  const closeUp = (dt: number, open: WindowId | null) => {
+    const next = open === 'fish' || (open && open in CLOSEUP) ? (open as SpotId) : null
+    if (next !== place) {
+      const from = place
+      place = next
+      since = 0
       emoting = null
-      rod.show(on)
-      if (on) {
-        fishing.setState({ step: 'ready' })
-        eye2.set(pos.x + 4.4, 2.9, 9.6)
-        aim3.set(pos.x + 0.9, 1.25, 2.6)
-      } else me.play('Idle_A')
+      angling = next === 'fish'
+      rod.show(angling)
+      skewer.show(next === 'fire')
+      camp.sign.visible = next !== 'fire' // 표지판이 모닥불을 가려요
+      if (angling) fishing.setState({ step: 'ready' })
+      if (next === 'fire') scene3d.setState({ heat: 0, roast: 'ready' })
+      if (from) me.play('Idle_A')
     }
-    zoom += ((on ? 1 : 0) - zoom) * (1 - Math.exp(-4 * dt))
-    if (!on) return
-    const f = fishing.getState()
-    pos.x += (THREE.MathUtils.clamp(pos.x, 17, 19.6) - pos.x) * Math.min(1, dt * 8)
-    pos.z += (5.25 - pos.z) * Math.min(1, dt * 8)
-    const got = f.step === 'got'
-    const want = got ? 0.45 : Math.PI
-    const d = Math.atan2(Math.sin(want - heading), Math.cos(want - heading))
+    since += dt
+    zoom += ((place ? 1 : 0) - zoom) * (1 - Math.exp(-4 * dt))
+    if (!place) return
+    let face = Math.PI
+    let [sx, sz] = [THREE.MathUtils.clamp(pos.x, 17, 19.6), 5.25]
+    if (place === 'fish') {
+      const f = fishing.getState()
+      const got = f.step === 'got'
+      if (got) face = 0.45
+      if (f.step === 'ready' || f.step === 'cast') rod.aim(pos.x, 5.25, Math.PI)
+      rod.set(f.step, f)
+      toEye.set(...((got ? [pos.x + 0.4, 2.1, 11] : [pos.x + 4.4, 2.9, 9.6]) as [number, number, number]))
+      toAim.set(...((got ? [pos.x - 0.35, 1.55, 5.2] : [pos.x + 0.9, 1.25, 2.6]) as [number, number, number]))
+    } else {
+      const c = CLOSEUP[place]!
+      ;[sx, sz, face] = [c.x, c.z, c.face]
+      toEye.set(...c.eye)
+      toAim.set(...c.look)
+      const { roast, heat, sealing } = scene3d.getState()
+      if (place === 'fire') {
+        const done = roast === 'done'
+        me.play(done && heat >= 0.55 && heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
+        if (done) {
+          face = -0.2
+          toEye.set(1.3, 2.1, 5.4)
+          toAim.set(1.9, 1.6, 0.2)
+        }
+      } else if (place === 'photo') me.play(sealing ? 'Cheering' : since < 3 ? 'Waving' : 'Idle_A')
+      else me.play((place === 'info' || place === 'gate') && since < 3 ? 'Waving' : 'Idle_A')
+    }
+    pos.x += (sx - pos.x) * Math.min(1, dt * 8)
+    pos.z += (sz - pos.z) * Math.min(1, dt * 8)
+    const d = Math.atan2(Math.sin(face - heading), Math.cos(face - heading))
     heading += d * (1 - Math.exp(-7 * dt))
-    if (f.step === 'ready' || f.step === 'cast') rod.aim(pos.x, 5.25, Math.PI)
-    rod.set(f.step, f)
-    const k = 1 - Math.exp(-3.5 * dt)
-    eye2.lerp(got ? new THREE.Vector3(pos.x + 0.4, 2.1, 11) : new THREE.Vector3(pos.x + 4.4, 2.9, 9.6), k)
-    aim3.lerp(got ? new THREE.Vector3(pos.x - 0.35, 1.55, 5.2) : new THREE.Vector3(pos.x + 0.9, 1.25, 2.6), k)
+    const k = zoom < 0.15 ? 1 : 1 - Math.exp(-3.5 * dt)
+    eye2.lerp(toEye, k)
+    aim3.lerp(toAim, k)
   }
   const tick = (dt: number) => {
     t += dt
@@ -432,8 +453,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       d = Math.atan2(Math.sin(d), Math.cos(d))
       heading += d * (1 - Math.exp(-14 * dt))
       if (air <= 0) me.play(power > 0.75 ? 'Running_A' : 'Walking_A', { speed: power > 0.75 ? 0.95 : 0.7 + power * 0.7 })
-    } else if (!emoting && air <= 0 && !angling) me.play('Idle_A')
-    fishTick(dt, st.openSpot === 'fish')
+    } else if (!emoting && air <= 0 && !place) me.play('Idle_A')
+    closeUp(dt, st.openSpot)
     me.root.rotation.y = heading
     pos.y -= up0
     pos.y += (camp.heightAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12)
@@ -444,9 +465,16 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
     me.update(dt)
     if (angling) rod.update(dt, t)
+    if (place === 'fire') skewer.update(dt, t)
+    camp.chest.update(dt, t, Math.hypot(pos.x + 7.5, pos.z + 2) < 3.4)
+    // 쓰다듬으면 붉은 양이 기분 좋게 통통 튀어요
+    petted = scene3d.getState().fortune ? petted + dt : 0
+    const joy = petted > 0 && petted < 1.6 ? Math.abs(Math.sin(petted * 6)) * (1 - petted / 1.6) : 0
+    holySheep.position.y = 0.82 + joy * 0.42
+    holySheep.scale.set(1.55 + joy * 0.08, 1.55 - joy * 0.12, 1.55 + joy * 0.08)
     moveFriends(dt)
     camp.ticks.forEach((f) => f(t, dt))
-    myTag.visible = !angling
+    myTag.visible = halo.visible = !place
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
     halo.position.set(pos.x, ground + 0.06, pos.z)
     bubbles.forEach((b, key) => {
@@ -460,9 +488,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (st.nearSpot !== (near?.id ?? null)) st.setNearSpot(near?.id ?? null)
     for (const m of marks) {
       const on = m === near
-      m.near.visible = on && !angling
-      m.disc.visible = m.ring.visible = !angling
-      m.far.visible = !angling && !on && m.z < pos.z + 3.5 && !(pos.z > 9 && m.z < 9) // 카메라 바로 앞의 것과, 광장에서 2027 깃발을 가리는 것은 숨겨요
+      m.near.visible = on && !place
+      m.disc.visible = m.ring.visible = !place
+      m.far.visible = !place && !on && m.z < pos.z + 3.5 && !(pos.z > 9 && m.z < 9) // 카메라 바로 앞의 것과, 광장에서 2027 깃발을 가리는 것은 숨겨요
       m.disc.material.color.set(on ? '#ffc55c' : '#cbb8ff')
       m.disc.material.opacity = on ? 0.42 : 0.14 + Math.sin(t * 2.4) * 0.05
       m.ring.material.color.set(on ? '#ffe09a' : '#efe6ff')
@@ -481,6 +509,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       aim2.lerp(aim3, zoom)
     }
     camera.lookAt(aim2)
+    camera.updateMatrixWorld()
+    scroll.update(dt, t, camera)
     for (const f of camp.fades) {
       const hide = pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
       f.mats.forEach((m) => (m.opacity += ((hide ? 0.12 : 1) - m.opacity) * Math.min(1, dt * 8)))
@@ -502,6 +532,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   renderer.render(scene, camera)
   culled.forEach((o) => (o.frustumCulled = true))
   rod.show(false)
+  skewer.show(false)
   last = performance.now()
   const jump = (id?: string) => {
     const f = id ? friends.get(id) : undefined
@@ -517,13 +548,40 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
 
   renderer.setAnimationLoop(frame)
   if (new URLSearchParams(location.search).has('debug'))
-    Object.assign(window, { __fish: fishing, __w: { me, scene, camera, renderer, frame, tick, pos, friends, live, rod }, __store: gameStore })
+    Object.assign(window, {
+      __fish: fishing,
+      __s3: scene3d,
+      __party: party,
+      __w: {
+        get stage() {
+          return stage
+        },
+        me,
+        scene,
+        camera,
+        renderer,
+        frame,
+        tick,
+        pos,
+        friends,
+        live,
+        rod,
+      },
+      __store: gameStore,
+    })
 
   return {
     setFriends,
     friendMoved,
     friendLeft,
-    mine: () => ({ x: pos.x, z: pos.z, vx, vz, h: Math.atan2(Math.sin(heading), Math.cos(heading)), e: angling ? 'Fishing_Idle' : (emoting ?? undefined) }),
+    mine: () => ({
+      x: pos.x,
+      z: pos.z,
+      vx,
+      vz,
+      h: Math.atan2(Math.sin(heading), Math.cos(heading)),
+      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : (emoting ?? undefined),
+    }),
     emote: (c) => {
       emoting = c
       me.play(c)
@@ -537,6 +595,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       sprite.renderOrder = 60
       scene.add(sprite)
       bubbles.set(key, { sprite, until: t + 6 })
+    },
+    setStage: (s) => {
+      stage = s
     },
     boom: () => camp.launch(5.2, 15.4),
     map: () => ({

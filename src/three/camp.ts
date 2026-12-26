@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGlb } from './people'
 import { hourNow, lightAt, type Light } from './daylight'
+import { MemoryChest } from './places'
 import { launcher, luckyPouch, sheep, sheepStatue, signpost, silkLantern } from './newyear'
 
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
@@ -362,7 +363,7 @@ export async function buildCamp(scene: THREE.Scene) {
     if (block) blockers.push({ x, z, r: block })
     return o
   }
-  place(sheepStatue(), -5.6, 12.6, { rot: 0.42, scale: 1.12, block: 1.7 })
+  const statue = place(sheepStatue(), -5.6, 12.6, { rot: 0.42, scale: 1.12, block: 1.7 })
   const lambs = [
     place(sheep('#f2806e', { adult: false }), -8.2, 15, { rot: 0.9, scale: 0.5, block: 0.4 }),
     place(sheep('#fff1df', { adult: false }), 6.9, 11.2, { rot: -0.7, scale: 0.55, block: 0.45 }),
@@ -381,7 +382,7 @@ export async function buildCamp(scene: THREE.Scene) {
     const l = place(silkLantern(), x * 1.06, 9.32, { y: 3.35, scale: 1.25 })
     ticks.push((t) => (l.rotation.z = Math.sin(t * 1.3 + x) * 0.07))
   }
-  place(
+  const sign = place(
     signpost([
       { text: '텐트 포토존', side: -1, color: '#8a5fc0' },
       { text: '레트로 TV', side: 1, color: '#3f7fc4' },
@@ -400,6 +401,9 @@ export async function buildCamp(scene: THREE.Scene) {
     l.position.set(x, 3.3, z)
     nightLight(l)
   })
+  const chest = new MemoryChest(-6.3, -2.6, 0.35)
+  scene.add(chest.root)
+  blockers.push({ x: -6.3, z: -2.6, r: 0.8 })
   const tentLight = new THREE.PointLight('#ffb35c', 14, 7, 1.6)
   tentLight.position.set(-9.2, 1.3, -4)
   nightLight(tentLight)
@@ -488,7 +492,7 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, night: () => now.night }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh

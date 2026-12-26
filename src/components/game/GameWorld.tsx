@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
-import { isPartyId, normalizeLook } from '@/characters/look'
+import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/characters/look'
 import { gameStore, useGameStore } from '@/game/store'
 import { setSpeaker, shout } from '@/game/shout'
 import { holdSound, muteSound, nearFire, sfx, startSound, stopSound } from '@/game/sound'
@@ -10,6 +10,9 @@ import { joinLive, type LiveProfile } from '@/room/live'
 import { syncNow, useRoom } from '@/room/room'
 import { useSession, type Profile } from '@/stores/session'
 import type { Emote, World } from '@/three/world'
+import type { PartyStage } from '@/three/partyStage'
+import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
+import { toast } from '@/components/ui'
 import { MiniMap } from './MiniMap'
 
 const EMOTES: [Emote, string, string][] = [
@@ -148,10 +151,13 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         syncNow()
       },
       onLeave: world.friendLeft,
+      onGame: hear,
     })
     wire.current = live.act
+    setWire(live.game)
     return () => {
       wire.current = undefined
+      setWire(null)
       live.leave()
     }
   }, [world, roomId, myId, me])
@@ -187,9 +193,57 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     }
   }, [world])
 
+  // 레트로 TV: 게임에 들어가 있으면 캠프 대신 무대를 그려요
+  useEffect(() => {
+    setMe(myId ? { id: myId, name: me.nickname } : null)
+    return () => {
+      leaveGame()
+      setMe(null)
+    }
+  }, [myId, me])
+  const playing = useParty(inGame)
+  const notice = useParty((s) => s.notice)
+  useEffect(() => {
+    if (!notice) return
+    toast(notice, 'info')
+    party.setState({ notice: '' })
+  }, [notice])
+  const looks = useRef<(id: string) => Look>(() => defaultLook('p1'))
+  useEffect(() => {
+    looks.current = (id) => {
+      if (id === myId) return normalizeLook(isPartyId(me.character) ? me.character : 'p1', me.look)
+      const bot = /^bot(\d)$/.exec(id)
+      return friends?.find((f) => f.id === id)?.look ?? defaultLook(PARTY_IDS[(Number(bot?.[1] ?? 0) + 1) % 4])
+    }
+  }, [friends, myId, me])
+  useEffect(() => {
+    if (!world || !playing) return
+    let stage: PartyStage | undefined
+    let live = true
+    let off = () => {}
+    void import('@/three/partyStage').then((m) => {
+      if (!live) return
+      stage = new m.PartyStage((id) => looks.current(id))
+      world.setStage(stage)
+      const el = box.current!
+      const tap = (e: PointerEvent) => {
+        const r = el.getBoundingClientRect()
+        stage?.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
+      }
+      el.addEventListener('pointerdown', tap)
+      off = () => el.removeEventListener('pointerdown', tap)
+    })
+    return () => {
+      live = false
+      off()
+      world.setStage(null)
+      stage?.dispose()
+    }
+  }, [world, playing])
+
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)
-  const fishing = useGameStore((s) => s.openSpot === 'fish')
+  const close = useGameStore((s) => !!s.openSpot && s.openSpot !== 'admin') // 어딘가에 다가가 있으면 이동 버튼은 숨겨요
   const watching = useGameStore((s) => s.openSpot === 'movie')
   useEffect(() => muteSound(!soundOn), [soundOn])
   useEffect(() => {
@@ -232,11 +286,11 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           {failed ? '3D 화면을 열지 못했어요. 새로고침해 주세요.' : '캠프를 차리는 중…'}
         </p>
       )}
-      {world && !fishing && <MiniMap world={world} />}
+      {world && !close && <MiniMap world={world} />}
       {chat && <ChatBox onClose={() => setChat(false)} />}
       <div
         className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '6px' })}
-        style={{ right: 'calc(12px + env(safe-area-inset-right))', display: fishing ? 'none' : undefined }}
+        style={{ right: 'calc(12px + env(safe-area-inset-right))', display: close ? 'none' : undefined }}
       >
         {EMOTES.map(([id, icon, label]) => (
           <button

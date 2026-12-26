@@ -184,6 +184,8 @@ export const sfx = {
       ],
       0.12,
     ),
+  tick: () => tones([[1100, 0, 0.035, 'square']], 0.035),
+  drum: () => (noise(0, 0.12, 220, 0.8), tones([[180, 0, 0.12, 'triangle', 90]], 0.2)),
   splash: () => (noise(0, 0.45, 900, 0.5), noise(0.08, 0.35, 2400, 0.25)),
   bite: () =>
     tones(
