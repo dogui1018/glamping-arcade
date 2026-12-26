@@ -14,6 +14,7 @@ import type { PartyStage } from '@/three/partyStage'
 import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
 import { toast } from '@/components/ui'
 import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
+import { refreshFish, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
 import { MiniMap } from './MiniMap'
 
@@ -145,7 +146,10 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           world.boom()
           sfx.boom()
         }
-        if (act === 'quest') void refreshQuests(code)
+        if (act === 'quest') {
+          void refreshQuests(code)
+          void refreshFish(code)
+        }
       },
       onMove: (id, m) => {
         // 방금 입장한 친구는 멤버 목록에 아직 없어요. 목록을 새로 받아요.
@@ -263,6 +267,9 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
   useEffect(() => {
     world?.setQuests({ pouches: QUESTS.map((q) => progress[q.id].n / progress[q.id].goal), stars: finishers(board), me: myId, golden: isGolden(board) })
   }, [world, progress, board, myId])
+
+  const top = useFish((s) => s.top)
+  useEffect(() => world?.setTrophy(top), [world, top])
 
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)

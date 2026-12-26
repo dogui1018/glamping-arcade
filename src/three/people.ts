@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
-import { makeCamera, makeCrown, makeRamHat } from './prizes'
+import { makeCamera, makeCrown, makeFishHat, makeRamHat } from './prizes'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
 export const PEOPLE = {
@@ -274,8 +274,9 @@ export class Person {
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
     const hatAt = want.length
-    const prizeHat = look.hat === 'crown' || look.hat === 'ram' ? look.hat : null
-    if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram') want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+    const prizeHat = look.hat === 'crown' || look.hat === 'ram' || look.hat === 'fish' ? look.hat : null
+    if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram' && look.hat !== 'fish')
+      want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
     if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], []])
     if (look.bag === 'hiker') want.push(['hiker', ['Backpack'], dye(at('hiker').bag, ink(c.bag))])
     const turn = ++this.turn
@@ -337,7 +338,7 @@ export class Person {
         }
         if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) hang('chest', makeBag(look.bag, ink(c.bag)))
         if (part === 'Body' && look.neck === 'camera') hang('chest', makeCamera())
-        if (part === 'Head' && prizeHat && id === look.head) hang('head', prizeHat === 'crown' ? makeCrown(ink(c.hat)) : makeRamHat(ink(c.hat)))
+        if (part === 'Head' && prizeHat && id === look.head) hang('head', { crown: makeCrown, ram: makeRamHat, fish: makeFishHat }[prizeHat](ink(c.hat)))
       })
     })
   }

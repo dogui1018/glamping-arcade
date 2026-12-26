@@ -26,7 +26,7 @@ export const PALETTE = {
 export type ColorId = '' | keyof typeof PALETTE
 export type Look = {
   head: PersonId
-  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram'
+  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram' | 'fish'
   glasses: 'none' | 'mina' | 'witch' | 'driver'
   top: PersonId
   bottom: PersonId
@@ -57,6 +57,7 @@ export const HATS: Option<Look['hat']>[] = [
   { id: 'witch', label: '마녀 모자' },
   { id: 'crown', label: '왕관' },
   { id: 'ram', label: '붉은 양 모자' },
+  { id: 'fish', label: '물고기 모자' },
 ]
 export const GLASSES: Option<Look['glasses']>[] = [
   { id: 'none', label: '없음' },
@@ -129,7 +130,7 @@ export function randomLook(g: Gender): Look {
   return {
     v: 2,
     head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
-    hat: pick(HATS.filter((h) => h.id !== 'crown' && h.id !== 'ram')).id, // 보상은 직접 얻어야 해요
+    hat: pick(HATS.filter((h) => !['crown', 'ram', 'fish'].includes(h.id))).id, // 보상은 직접 얻어야 해요
     neck: 'none',
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
     top: pick(TOPS).id,
