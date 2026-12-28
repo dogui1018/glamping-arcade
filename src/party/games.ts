@@ -1,12 +1,14 @@
+import type { Glyph } from '@/components/ui/icons'
+
 /** 레트로 TV에서 같이 하는 게임들 */
 export type GameId = 'bomb' | 'croc' | 'bottle' | 'nunchi' | 'race' | 'ten'
-export const GAMES: { id: GameId; name: string; icon: string; how: string }[] = [
-  { id: 'bomb', name: '폭탄 돌리기', icon: '💣', how: '폭탄이 오면 얼른 친구에게 던지세요. 터질 때 들고 있으면 벌칙!' },
-  { id: 'croc', name: '악어 이빨', icon: '🐊', how: '차례대로 이빨을 하나씩 눌러요. 악어가 콱 물면 벌칙!' },
-  { id: 'bottle', name: '빈 병 돌리기', icon: '🍾', how: '병을 돌려서 병 입구가 가리킨 사람이 벌칙!' },
-  { id: 'nunchi', name: '눈치게임', icon: '👀', how: '1부터 차례로 누르세요. 동시에 누르거나 끝까지 못 누르면 벌칙!' },
-  { id: 'race', name: '붉은 양 달리기', icon: '🐏', how: '버튼을 마구 눌러 양을 달리게 하세요. 꼴찌가 벌칙!' },
-  { id: 'ten', name: '초 맞추기', icon: '⏱️', how: '시계가 가려져요. 속으로 세다가 딱 맞춰 멈추세요. 가장 많이 틀리면 벌칙!' },
+export const GAMES: { id: GameId; name: string; icon: Glyph; how: string }[] = [
+  { id: 'bomb', name: '폭탄 돌리기', icon: 'bomb', how: '폭탄이 오면 얼른 친구에게 던지세요. 터질 때 들고 있으면 벌칙!' },
+  { id: 'croc', name: '악어 이빨', icon: 'croc', how: '차례대로 이빨을 하나씩 눌러요. 악어가 콱 물면 벌칙!' },
+  { id: 'bottle', name: '빈 병 돌리기', icon: 'bottle', how: '병을 돌려서 병 입구가 가리킨 사람이 벌칙!' },
+  { id: 'nunchi', name: '눈치게임', icon: 'nunchi', how: '1부터 차례로 누르세요. 동시에 누르거나 끝까지 못 누르면 벌칙!' },
+  { id: 'race', name: '붉은 양 달리기', icon: 'race', how: '버튼을 마구 눌러 양을 달리게 하세요. 꼴찌가 벌칙!' },
+  { id: 'ten', name: '초 맞추기', icon: 'timer', how: '시계가 가려져요. 속으로 세다가 딱 맞춰 멈추세요. 가장 많이 틀리면 벌칙!' },
 ]
 /** 받침에 맞춰 을/를 */
 export const eul = (w: string) => `${w}${(w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'}`

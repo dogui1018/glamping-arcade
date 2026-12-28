@@ -100,28 +100,36 @@ export function QuestTracker({ code }: { code: string }) {
       type="button"
       aria-label={`복주머니 진행 보기: ${QUESTS.map((q) => `${q.pouch} ${progress[q.id].n}/${progress[q.id].goal}`).join(', ')}`}
       onClick={() => gameStore.getState().openSpotWindow('sheep')}
-      style={{ left: 'calc(12px + env(safe-area-inset-left))' }}
-      className={css({
-        position: 'absolute',
-        top: '166px',
-        zIndex: 25,
-        display: 'flex',
-        gap: '6px',
-        paddingBlock: '4px',
-        paddingInline: '8px',
-        borderRadius: '12px',
-        bg: 'rgba(28,24,58,0.8)',
-        border: '1px solid rgba(255,255,255,0.3)',
-        cursor: 'pointer',
-      })}
+      style={{ left: 'calc(10px + env(safe-area-inset-left))' }}
+      className={css({ position: 'absolute', top: '106px', zIndex: 25, width: '112px', height: '54px', cursor: 'pointer', _active: { transform: 'translateY(1px)' } })}
     >
-      {QUESTS.map((q) => (
+      {/* 나침반 아래에 줄로 매단 복주머니 */}
+      <svg viewBox="0 0 112 22" width="112" height="22" aria-hidden className={css({ position: 'absolute', top: 0, left: 0 })}>
+        <path d="M8 1Q56 20 104 1M22 6v9M56 10v9M90 6v9" fill="none" stroke="#5A3A24" strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M8 1Q56 20 104 1M22 6v9M56 10v9M90 6v9" fill="none" stroke="#D3AC74" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      {QUESTS.map((q, i) => (
         <span
           key={q.id}
-          className={css({ display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: '10px', fontWeight: 700, lineHeight: '13px', color: 'cream', width: '34px' })}
+          className={css({ position: 'absolute', width: '36px', height: '36px', filter: 'drop-shadow(0 2px 3px rgba(20,10,4,0.45))' })}
+          style={{ left: 4 + i * 34, top: i === 1 ? 15 : 11 }}
         >
-          <Pouch color={q.color} full={progress[q.id].n / progress[q.id].goal} size={24} />
-          {progress[q.id].done ? '완료' : `${progress[q.id].n}/${progress[q.id].goal}`}
+          <Pouch color={q.color} full={progress[q.id].n / progress[q.id].goal} size={36} plain />
+          <span
+            className={css({
+              position: 'absolute',
+              insetInline: '-4px',
+              top: '16px',
+              textAlign: 'center',
+              fontFamily: 'title',
+              fontSize: '11px',
+              lineHeight: '14px',
+              color: '#FFF8E6',
+              textShadow: '1px 1px 0 #46281A, -1px 1px 0 #46281A, 1px -1px 0 #46281A, -1px -1px 0 #46281A, 0 2px 2px #46281A',
+            })}
+          >
+            {progress[q.id].done ? '완료' : `${progress[q.id].n}/${progress[q.id].goal}`}
+          </span>
         </span>
       ))}
     </button>
@@ -137,7 +145,7 @@ function Prize({ id, onClose }: { id: PrizeId; onClose: () => void }) {
   const base = profile && isPartyId(profile.character) ? normalizeLook(profile.character, profile.look) : defaultLook('p1')
   const look = { ...base, ...WEAR[id], colors: { ...base.colors, ...(WEAR[id].hat && { hat: '' as const }) } }
   return (
-    <div className={css({ position: 'absolute', inset: 0, zIndex: 46, display: 'grid', placeItems: 'center', bg: 'rgba(10,8,30,0.6)', padding: '12px' })}>
+    <div className={css({ position: 'absolute', inset: 0, zIndex: 46, display: 'grid', placeItems: 'center', bg: 'rgba(22,13,7,0.6)', padding: '12px' })}>
       <section
         role="dialog"
         aria-label={`${q.reward} 받기`}

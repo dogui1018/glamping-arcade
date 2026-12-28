@@ -32,7 +32,7 @@ export function MovieWindow({ code }: { code: string }) {
         position: 'absolute',
         inset: 0,
         zIndex: 45,
-        bg: '#07041A',
+        bg: '#120A05',
         color: 'cream',
         display: 'flex',
         flexDirection: 'column',

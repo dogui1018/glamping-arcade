@@ -27,10 +27,10 @@ export function HomeScreen() {
         padding: '20px',
         textAlign: 'center',
       })}
-      style={{ background: 'linear-gradient(180deg, rgba(18,13,48,0.35), rgba(18,13,48,0.75)), url(/game3d/scenes/newyear.jpg) center / cover' }}
+      style={{ background: 'linear-gradient(180deg, rgba(38,24,15,0.35), rgba(38,24,15,0.75)), url(/game3d/scenes/newyear.jpg) center / cover' }}
     >
       <FullscreenButton style={{ position: 'absolute', top: 12, right: 'calc(12px + env(safe-area-inset-right))' }} />
-      <div className={css({ textShadow: '0 3px 14px rgba(10,6,34,0.8)' })}>
+      <div className={css({ textShadow: '0 3px 14px rgba(22,13,7,0.8)' })}>
         <p className={css({ fontFamily: 'title', fontSize: '16px', color: 'spark' })}>2027 새해</p>
         <h1 className={css({ fontFamily: 'title', fontSize: 'clamp(40px, 11dvh, 76px)', lineHeight: '1.1', color: 'white' })}>글램핑 오락실</h1>
       </div>
@@ -56,13 +56,13 @@ export function HomeScreen() {
             fontWeight: 700,
             letterSpacing: '0.12em',
             textAlign: 'center',
-            color: 'white',
-            bg: 'rgba(30,25,64,0.85)',
-            border: '2px solid rgba(255,255,255,0.35)',
-            borderRadius: '16px',
+            color: '#46281A',
+            bg: '#FBF0D8',
+            border: '2px solid #C49A63',
+            borderRadius: '8px',
             paddingBlock: '2',
-            _focus: { outline: 'none', borderColor: '#FFC98A' },
-            _placeholder: { letterSpacing: 'normal', color: 'rgba(255,255,255,0.65)' },
+            _focus: { outline: 'none', borderColor: '#F79A4C' },
+            _placeholder: { letterSpacing: 'normal', color: '#8A6440' },
           })}
         />
         <PixelButton type="submit" disabled={!ok}>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { FullscreenButton, IconButton, toast } from '@/components/ui'
+import { FullscreenButton, IconButton, PixelButton, frameStyle, toast } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
@@ -49,23 +49,23 @@ export function PartyScreen({ code }: { code: string }) {
   return <PartyEditor code={code} />
 }
 
-// 시안의 색 (dark 테마)
+// 천으로 만든 판 위의 색
 const C = {
-  surface: '#130E30',
-  low: '#1C1738',
-  box: '#201B3D',
-  high: '#2A2548',
-  highest: '#353053',
-  outline: '#494550',
-  accent: '#FFB86B',
-  onAccent: '#492900',
-  primary: '#6C52A6',
-  onPrimary: '#E5D7FF',
-  tertiary: '#A53E4C',
-  onTertiary: '#FFD2D4',
-  text: '#E5DEFF',
-  muted: '#CBC4D2',
+  /** 고르는 칸 */
+  low: '#FFF8E8',
+  box: 'linear-gradient(180deg, #FBF0D8, #F0DFBB)',
+  high: '#EBD6AC',
+  /** 고른 칸 */
+  highest: '#FFE0B0',
+  outline: '#D2AF7C',
+  accent: '#D8562A',
+  onAccent: '#FFF6E2',
+  text: '#46281A',
+  muted: '#7A5433',
 }
+/** 나무 널을 이어 붙인 바탕 */
+const PLANKS =
+  'repeating-linear-gradient(180deg, rgba(20,10,4,0.55) 0 2px, rgba(255,226,170,0.07) 2px 4px, transparent 4px 64px), linear-gradient(90deg, rgba(20,10,4,0.28), transparent 14% 86%, rgba(20,10,4,0.28)), #5B3A24'
 
 type Tab = 'head' | 'hat' | 'face' | 'top' | 'bottom' | 'bag'
 const TABS: { id: Tab; label: string }[] = [
@@ -163,48 +163,54 @@ function PartyEditor({ code }: { code: string }) {
         paddingBlock: '2',
         maxWidth: '1100px',
         marginInline: 'auto',
-        color: C.text,
+        color: '#FBF0D8',
         fontFamily: 'body',
       })}
-      style={{ paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))', background: C.surface }}
+      style={{ paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))', background: PLANKS }}
     >
       {/* 위쪽 줄 */}
-      <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })} style={{ borderBottom: `1px solid ${C.outline}` }}>
+      <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })}>
         <IconButton icon="back" label={joined ? '캠핑장으로 돌아가기' : '처음으로'} size={34} onClick={() => router.push(joined ? `/r/${code}` : '/')} />
-        <h1 className={css({ fontFamily: 'title', fontSize: '22px', lineHeight: '28px' })}>캐릭터 꾸미기</h1>
-        <span className={css({ fontSize: '12px', marginLeft: '2' })} style={{ color: C.muted }}>
-          ROOM {code}
-        </span>
+        <h1 className={css({ fontFamily: 'title', fontSize: '21px', lineHeight: '28px', textShadow: '0 2px 3px rgba(20,10,4,0.6)' })}>캐릭터 꾸미기</h1>
+        <span className={css({ fontSize: '12px', marginLeft: '1', color: '#E9CFA2' })}>{code} 캠프</span>
         <span className={css({ flex: 1 })} />
         {others.length > 0 && (
-          <button type="button" onClick={() => setPanel('resume')} className={smallBtn} style={{ background: C.high, color: C.text, border: `1px solid ${C.outline}` }}>
+          <button type="button" onClick={() => setPanel('resume')} className={smallBtn} style={frameStyle('wood')}>
             이어서 하기
           </button>
         )}
         {joined && (
-          <button type="button" onClick={() => setPanel('change')} className={smallBtn} style={{ background: C.high, color: C.text, border: `1px solid ${C.outline}` }}>
+          <button type="button" onClick={() => setPanel('change')} className={smallBtn} style={frameStyle('wood')}>
             내 번호
           </button>
         )}
-        <button type="button" onClick={() => update(randomLook(gender))} className={smallBtn} style={{ background: C.primary, color: C.onPrimary, border: `1px solid #D1BCFF` }}>
-          ✦ 랜덤
+        <button
+          type="button"
+          onClick={() => update(randomLook(gender))}
+          className={smallBtn}
+          style={{ ...frameStyle('wood'), background: 'linear-gradient(180deg, #3F8A71, #28594A)', borderColor: '#A9D3B0', boxShadow: '0 4px 0 #173A2F' }}
+        >
+          랜덤
         </button>
-        <FullscreenButton style={{ height: 30 }} />
+        <FullscreenButton style={{ height: 32, fontSize: 12 }} />
       </header>
 
-      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '3' })}>
+      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '2fr 3fr', gap: '3' })}>
         {/* 왼쪽: 고른 캐릭터 = 나 */}
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
           <div
-            className={css({ position: 'relative', flex: 1, minHeight: 0, borderRadius: '16px', overflow: 'hidden' })}
-            style={{ border: `2px solid ${C.accent}`, background: 'radial-gradient(ellipse 75% 60% at 50% 60%, #6C5CA8, #2B2458 70%, #191440)' }}
+            className={css({ position: 'relative', flex: 1, minHeight: 0, borderRadius: '14px', overflow: 'hidden' })}
+            style={{
+              border: '3px solid #C9954F',
+              boxShadow: '0 5px 12px rgba(20,10,4,0.45)',
+              background: 'radial-gradient(ellipse 80% 70% at 50% 45%, #D5ECC9, #8FC0A0 60%, #4F8468)',
+            }}
           >
             <PartyStage look={look} name={myName || '내 캐릭터'} />
             <div className={css({ position: 'absolute', top: '2', left: '2', display: 'flex', alignItems: 'center', gap: '1', pointerEvents: 'none' })}>
-              <span className={css({ fontFamily: 'title', fontSize: '15px', paddingInline: '2', borderRadius: '8px' })} style={{ background: C.accent, color: C.onAccent }}>
-                나
+              <span className={css({ fontFamily: 'title', fontSize: '14px', lineHeight: '24px', paddingInline: '12px', color: '#46281A' })} style={frameStyle('cloth')}>
+                {myName || '나'}
               </span>
-              <span className={css({ fontWeight: 700, fontSize: '15px', textShadow: '0 1px 3px #000' })}>{myName}</span>
             </div>
           </div>
 
@@ -219,8 +225,9 @@ function PartyEditor({ code }: { code: string }) {
                   aria-checked={on}
                   onClick={() => setGender(g)}
                   className={css({
-                    height: '50px',
-                    borderRadius: '14px',
+                    height: '48px',
+                    marginBottom: '4px',
+                    color: '#FFF6E2',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -231,9 +238,7 @@ function PartyEditor({ code }: { code: string }) {
                     transition: 'transform 120ms ease-out',
                     _active: { transform: 'scale(0.97)' },
                   })}
-                  style={
-                    on ? { background: C.accent, color: C.onAccent, border: `2px solid ${C.accent}` } : { background: C.box, color: C.muted, border: `2px solid ${C.outline}` }
-                  }
+                  style={frameStyle(on ? 'ember' : 'wood')}
                 >
                   <Portrait look={looks[g]} crop="head" className={css({ height: '42px', width: '42px' })} />
                   {g}자
@@ -255,21 +260,17 @@ function PartyEditor({ code }: { code: string }) {
               className={css({
                 flex: 1,
                 minWidth: 0,
-                borderRadius: '10px',
+                borderRadius: '6px',
                 paddingInline: '3',
-                paddingBlock: '1',
+                height: '36px',
                 fontSize: '16px',
                 outline: 'none',
-                _focus: { borderColor: '#FFB86B !important' },
+                _focus: { borderColor: '#D8562A !important' },
+                _placeholder: { color: '#8A6440' },
               })}
-              style={{ background: C.low, border: `1px solid ${C.outline}`, color: C.text }}
+              style={{ background: '#FBF0D8', border: `2px solid ${C.outline}`, color: C.text }}
             />
-            <button
-              type="button"
-              onClick={() => update(defaultLook(GENDER_ID[gender]))}
-              className={smallBtn}
-              style={{ background: C.high, border: `1px solid ${C.outline}`, color: C.text }}
-            >
+            <button type="button" onClick={() => update(defaultLook(GENDER_ID[gender]))} className={smallBtn} style={frameStyle('wood')}>
               초기화
             </button>
           </div>
@@ -277,8 +278,8 @@ function PartyEditor({ code }: { code: string }) {
           <div
             role="tablist"
             aria-label="꾸미기 항목"
-            className={css({ display: 'grid', gridTemplateColumns: '0.8fr 0.8fr 1.5fr 0.8fr 0.8fr 1.4fr', gap: '1', padding: '1', borderRadius: '14px' })}
-            style={{ background: C.low, border: `1px solid ${C.outline}` }}
+            className={css({ display: 'grid', gridTemplateColumns: '0.8fr 0.8fr 1.5fr 0.8fr 0.8fr 1.4fr', gap: '1', padding: '1', borderRadius: '10px' })}
+            style={{ background: 'rgba(38,22,12,0.72)', border: '1.5px solid rgba(217,167,95,0.6)' }}
           >
             {TABS.map((t) => (
               <button
@@ -289,14 +290,18 @@ function PartyEditor({ code }: { code: string }) {
                 onClick={() => setTab(t.id)}
                 className={css({
                   paddingBlock: '6px',
-                  borderRadius: '10px',
+                  borderRadius: '7px',
                   whiteSpace: 'nowrap',
                   fontWeight: 700,
                   fontSize: '13px',
                   cursor: 'pointer',
                   transition: 'background 120ms ease-out',
                 })}
-                style={tab === t.id ? { background: C.accent, color: C.onAccent } : { color: C.muted }}
+                style={
+                  tab === t.id
+                    ? { background: 'linear-gradient(180deg, #F79A4C, #D8562A)', color: '#FFF6E2', boxShadow: 'inset 0 1px 0 rgba(255,244,220,0.5)' }
+                    : { color: '#EBD6AC' }
+                }
               >
                 {t.label}
               </button>
@@ -305,8 +310,8 @@ function PartyEditor({ code }: { code: string }) {
 
           <div
             role="tabpanel"
-            className={css({ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: '16px', padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })}
-            style={{ background: C.box, border: `2px solid ${C.outline}` }}
+            className={css({ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: '10px', padding: '3', display: 'flex', flexDirection: 'column', gap: '3' })}
+            style={{ background: C.box, border: '2.5px solid #C49A63', boxShadow: '0 5px 12px rgba(20,10,4,0.4)' }}
           >
             {tab === 'head' && (
               <>
@@ -379,23 +384,9 @@ function PartyEditor({ code }: { code: string }) {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={confirm}
-            className={css({
-              width: '100%',
-              borderRadius: '12px',
-              paddingBlock: '2',
-              fontWeight: 700,
-              fontSize: '15px',
-              cursor: 'pointer',
-              transition: 'transform 120ms ease-out',
-              _active: { transform: 'scale(0.97)' },
-            })}
-            style={{ background: C.accent, color: C.onAccent, border: `2px solid ${C.accent}` }}
-          >
+          <PixelButton block onClick={confirm} className={css({ fontSize: '16px', marginBottom: '4px' })}>
             {joined ? '이 모습으로 캠핑장 돌아가기' : '이 모습으로 입장하기'}
-          </button>
+          </PixelButton>
         </section>
       </div>
       {panel === 'resume' && (
@@ -440,7 +431,16 @@ function PartyEditor({ code }: { code: string }) {
   )
 }
 
-const smallBtn = css({ paddingInline: '3', paddingBlock: '1', borderRadius: '10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', flexShrink: 0 })
+const smallBtn = css({
+  paddingInline: '13px',
+  height: '32px',
+  color: '#FFF6E2',
+  fontFamily: 'title',
+  fontSize: '12px',
+  cursor: 'pointer',
+  flexShrink: 0,
+  _active: { transform: 'translateY(2px)' },
+})
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -495,7 +495,7 @@ function Picks<T extends string>({
                 alignItems: 'center',
                 gap: '2px',
                 padding: '1',
-                borderRadius: '12px',
+                borderRadius: '9px',
                 fontSize: '12px',
                 lineHeight: '15px',
                 fontWeight: 700,
@@ -509,8 +509,8 @@ function Picks<T extends string>({
                   width: '100%',
                   display: 'flex',
                   justifyContent: 'center',
-                  borderRadius: '8px',
-                  background: 'radial-gradient(circle at 50% 45%, #8A7FB8, #4A4272)',
+                  borderRadius: '6px',
+                  background: 'radial-gradient(circle at 50% 40%, #D9EDCE, #9CC8A6)',
                 })}
               >
                 <span style={lock ? { filter: 'grayscale(0.9) brightness(0.55)' } : undefined}>
@@ -571,7 +571,7 @@ function Swatches({ label, value, onChange }: { label: string; value: ColorId; o
           aria-checked={!value}
           onClick={() => onChange('')}
           className={css({ height: '30px', paddingInline: '10px', borderRadius: '15px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' })}
-          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: C.accent, color: C.onAccent, border: `2px solid #fff` }}
+          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: C.accent, color: C.onAccent, border: '2px solid #FFD9A0' }}
         >
           원래 색
         </button>
@@ -587,7 +587,7 @@ function Swatches({ label, value, onChange }: { label: string; value: ColorId; o
             className={dot}
             style={{
               background: PALETTE[id].hex,
-              border: value === id ? '3px solid #fff' : '2px solid rgba(255,255,255,0.25)',
+              border: value === id ? '3px solid #fff' : '2px solid rgba(70,40,26,0.3)',
               boxShadow: value === id ? `0 0 0 2px ${C.accent}` : 'none',
             }}
           />

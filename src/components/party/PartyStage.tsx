@@ -8,13 +8,13 @@ import type { Stage } from '@/three/stage'
 const btn = css({
   paddingInline: '10px',
   paddingBlock: '1',
-  borderRadius: '10px',
+  borderRadius: '8px',
   fontSize: '12px',
   fontWeight: 700,
   cursor: 'pointer',
-  bg: 'rgba(32,27,61,0.9)',
-  color: '#E5DEFF',
-  border: '1px solid #6b6480',
+  bg: 'rgba(74,46,28,0.92)',
+  color: '#FFF4DC',
+  border: '1.5px solid #D9A75F',
 })
 const MOVES = [
   ['Idle_A', '서기'],
@@ -66,7 +66,7 @@ export function PartyStage({ look, name }: { look: Look; name: string }) {
         className={css({ position: 'absolute', inset: 0, touchAction: 'none', cursor: 'grab', _active: { cursor: 'grabbing' } })}
       />
       {state !== 'ready' && (
-        <p className={css({ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '14px', textAlign: 'center' })}>
+        <p className={css({ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '14px', textAlign: 'center', color: '#2F4A3C' })}>
           {state === 'loading' ? '불러오는 중…' : '3D 화면을 열지 못했어요. 새로고침해 주세요.'}
         </p>
       )}
@@ -77,7 +77,7 @@ export function PartyStage({ look, name }: { look: Look; name: string }) {
             type="button"
             aria-pressed={move === id}
             className={btn}
-            style={move === id ? { background: '#FFB86B', color: '#492900' } : undefined}
+            style={move === id ? { background: 'linear-gradient(180deg, #F79A4C, #D8562A)', borderColor: '#FFD9A0' } : undefined}
             onClick={() => {
               setMove(id)
               stage.current?.play(id)

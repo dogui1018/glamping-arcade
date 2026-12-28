@@ -20,7 +20,7 @@ export function ChoiceMenu({ options, onChoose, initial = 0 }: Props) {
         else return
         e.preventDefault()
       }}
-      className={css({ display: 'flex', flexDirection: 'column', gap: '2', padding: '2', bg: 'rgba(20,18,43,0.7)', borderRadius: '18px', outline: 'none' })}
+      className={css({ display: 'flex', flexDirection: 'column', gap: '2', padding: '2', bg: 'rgba(38,24,15,0.7)', borderRadius: '18px', outline: 'none' })}
     >
       {options.map((o, i) => (
         <button
@@ -29,14 +29,14 @@ export function ChoiceMenu({ options, onChoose, initial = 0 }: Props) {
           type="button"
           onPointerEnter={() => setSel(i)}
           onClick={() => onChoose(i)}
-          style={frameStyle(i === sel ? 'gold' : 'purple')}
+          style={frameStyle(i === sel ? 'ember' : 'wood')}
           className={css({
             minWidth: '150px',
             minHeight: '40px',
             fontFamily: 'title',
             fontSize: '16px',
             color: 'cream',
-            textShadow: '0 1px 2px rgba(40,20,60,0.5)',
+            textShadow: '0 1px 2px rgba(40,20,8,0.5)',
             cursor: 'pointer',
           })}
         >

@@ -29,13 +29,13 @@ export function SceneScreen({ scene, text, onBack, children, aside }: Props) {
         borderRadius: '24px',
         overflow: 'hidden',
         border: '3px solid #FFC98A',
-        boxShadow: '0 16px 48px rgba(8,5,30,0.6)',
+        boxShadow: '0 16px 48px rgba(20,10,4,0.6)',
         display: 'flex',
         flexDirection: 'column',
         padding: '3',
         gap: '2',
       })}
-      style={{ background: `linear-gradient(180deg, rgba(18,13,48,0.15) 40%, rgba(18,13,48,0.6)), url(/game3d/scenes/${scene}.jpg) center / cover` }}
+      style={{ background: `linear-gradient(180deg, rgba(38,24,15,0.15) 40%, rgba(38,24,15,0.6)), url(/game3d/scenes/${scene}.jpg) center / cover` }}
     >
       <IconButton icon="back" label="뒤로 (B)" size={44} onClick={onBack} className={css({ position: 'absolute', top: '3', left: '3', zIndex: 2 })} />
       <div className={css({ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingInline: '48px' })}>{children}</div>

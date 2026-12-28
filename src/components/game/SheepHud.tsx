@@ -97,11 +97,11 @@ function Speech({ text }: { text: string }) {
         bottom: '18px',
         width: 'min(400px, 46vw)',
         bg: '#FFFAF0',
-        color: '#33284F',
+        color: '#46281a',
         borderRadius: '18px',
         border: '3px solid #C4343A',
         padding: '10px 16px 12px',
-        boxShadow: '0 8px 24px rgba(8,5,30,0.4)',
+        boxShadow: '0 8px 24px rgba(20,10,4,0.4)',
         _before: { content: '""', position: 'absolute', top: '-15px', left: '64px', borderInline: '11px solid transparent', borderBottom: '14px solid #C4343A' },
       })}
     >
@@ -141,7 +141,7 @@ export function QuestCards({ code }: { code: string }) {
 }
 
 /** 채운 만큼 차오르는 복주머니 그림 */
-export function Pouch({ color, full, size = 30 }: { color: string; full: number; size?: number }) {
+export function Pouch({ color, full, size = 30, plain }: { color: string; full: number; size?: number; /** 가운데 금 단추를 빼요 (숫자를 적을 때) */ plain?: boolean }) {
   const y = 28 - Math.min(1, full) * 19
   const body = 'M10 10 C4 13 2 19 3 24 C4 28 8 29 15 29 C22 29 26 28 27 24 C28 19 26 13 20 10 Z'
   const id = `pouch${color.slice(1)}`
@@ -150,12 +150,13 @@ export function Pouch({ color, full, size = 30 }: { color: string; full: number;
       <clipPath id={id}>
         <rect x="0" y={y} width="30" height="30" />
       </clipPath>
-      <path d={body} fill="#5b5480" />
+      <path d={body} fill="#5a4030" />
+      <path d={body} fill={color} opacity="0.42" />
       <path d={body} fill={color} clipPath={`url(#${id})`} />
-      <path d="M9 3 L12 6 L15 3 L18 6 L21 3 L19.5 9.5 L10.5 9.5 Z" fill={full >= 1 ? color : '#5b5480'} />
+      <path d="M9 3 L12 6 L15 3 L18 6 L21 3 L19.5 9.5 L10.5 9.5 Z" fill={color} opacity={full >= 1 ? 1 : 0.75} />
       <path d={body} fill="none" stroke="#ffe9b8" strokeWidth="1.4" />
       <rect x="9" y="8.4" width="12" height="2.6" rx="1.3" fill="#ffcf4a" />
-      <circle cx="15" cy="19.5" r="3.4" fill="#ffcf4a" opacity={full >= 1 ? 1 : 0.55} />
+      {!plain && <circle cx="15" cy="19.5" r="3.4" fill="#ffcf4a" opacity={full >= 1 ? 1 : 0.55} />}
     </svg>
   )
 }
@@ -243,7 +244,7 @@ function BlessHud({ code, onBack }: { code: string; onBack: () => void }) {
                       style={
                         on
                           ? { background: '#FFB86B', color: '#3A2208', border: '2px solid #FFB86B' }
-                          : { background: 'rgba(143,116,216,0.35)', border: '2px solid rgba(185,162,242,0.6)' }
+                          : { background: 'rgba(168,112,64,0.35)', border: '2px solid rgba(226,186,126,0.6)' }
                       }
                     >
                       <Portrait

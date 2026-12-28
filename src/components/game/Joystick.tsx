@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { gameStore } from '@/game/store'
+import { frameStyle } from '@/components/ui'
 
 const RADIUS = 48
 
@@ -68,39 +69,23 @@ export function Joystick() {
     >
       {/* 누르기 전엔 기본 위치에 흐리게 보여줘요 */}
       <div
-        className={css({
-          position: 'absolute',
-          width: '96px',
-          height: '96px',
-          marginLeft: '-48px',
-          marginTop: '-48px',
-          borderRadius: '50%',
-          borderWidth: 'thick',
-          borderStyle: 'solid',
-          borderColor: 'fg.default',
-          bg: 'rgba(20,18,43,0.45)',
-          pointerEvents: 'none',
-        })}
+        className={css({ position: 'absolute', width: '100px', height: '100px', marginLeft: '-50px', marginTop: '-50px', pointerEvents: 'none' })}
         style={{
-          left: origin ? origin.x : 'calc(72px + env(safe-area-inset-left))',
-          top: origin ? origin.y : 'calc(100% - 80px)',
-          opacity: origin ? 0.9 : 0.4,
+          left: origin ? origin.x : 'calc(76px + env(safe-area-inset-left))',
+          top: origin ? origin.y : 'calc(100% - 72px)',
+          opacity: origin ? 1 : 0.72,
         }}
       >
+        <svg viewBox="0 0 100 100" width="100" height="100" aria-hidden className={css({ position: 'absolute', inset: 0 })}>
+          <circle cx="50" cy="50" r="47.5" fill="#2C180D" fillOpacity="0.36" stroke="#F1D3A0" strokeOpacity="0.8" strokeWidth="2.5" />
+          <circle cx="50" cy="50" r="39" fill="none" stroke="#F1D3A0" strokeOpacity="0.45" strokeDasharray="3 4" />
+          {[0, 90, 180, 270].map((a) => (
+            <path key={a} transform={`rotate(${a} 50 50)`} d="M50 7l5.5 7.5h-11z" fill="#FFE9BF" opacity="0.9" />
+          ))}
+        </svg>
         <div
-          className={css({
-            position: 'absolute',
-            left: '50%',
-            top: '50%',
-            width: '40px',
-            height: '40px',
-            marginLeft: '-20px',
-            marginTop: '-20px',
-            borderRadius: '50%',
-            bg: 'fg.default',
-            boxShadow: 'pixel',
-          })}
-          style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
+          className={css({ position: 'absolute', left: '50%', top: '50%', width: '42px', height: '42px', marginLeft: '-21px', marginTop: '-21px' })}
+          style={{ ...frameStyle('wood'), borderRadius: '50%', transform: `translate(${knob.x}px, ${knob.y}px)` }}
         />
       </div>
     </div>
