@@ -372,7 +372,7 @@ const LASH: PersonId[] = ['mina', 'elfa', 'witch']
 const forward = new Map<string, THREE.BufferGeometry>()
 function pushed(src: THREE.BufferGeometry) {
   let geo = forward.get(src.uuid)
-  if (!geo) forward.set(src.uuid, (geo = src.clone().translate(0, 0, 0.035)))
+  if (!geo) forward.set(src.uuid, (geo = src.clone().translate(0, 0, 0.018)))
   return geo
 }
 /** 동작에 어울리는 표정 */
@@ -496,7 +496,7 @@ export class Person {
           while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent
           const m = src.clone()
           if (part === 'Sunglasses') m.material = paint(src.material as THREE.Material, paints)
-          m.position.z += 0.035
+          m.position.z += 0.018
           m.castShadow = true
           bones.get(bone?.name ?? 'head')?.add(m)
           return

@@ -82,11 +82,16 @@ export function softHead(src: THREE.BufferGeometry, find: Find, { nose = 0.62, b
   // 코가 따로 떨어져 있는 얼굴은 그 코를 작게 줄여 쓰고, 얼굴에 붙어 있는 코만 펴요
   if ([...boxes.keys()].some((k) => kind(k) === 'nose')) snout.length = 0
   // 볼과 턱을 지나는 매끈한 면을 구해서, 튀어나온 입과 코를 그 면으로 눌러요
-  const face = fit(skin.map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]))
+  // 입술 겉면도 함께 지나게 해서 앞으로 부풀지 않게 하고, 움푹 팬 입 안쪽 점은 빼고 다시 구해요
+  const points = [...skin, ...mouth].map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)])
+  const rough = fit(points)
+  const smooth = fit(points.filter(([x, y, z]) => Math.abs(z - rough(x, y)) < 0.03))
+  const face = (x: number, y: number) => smooth(x, y) - 0.012
   const normal = geo.attributes.normal
   for (const i of [...mouth, ...snout]) {
     const [x, y] = [pos.getX(i), pos.getY(i)]
-    pos.setZ(i, face(x, y) - (y > 1.47 ? 0.022 : 0.004))
+    // 턱 끝에서는 원래 얼굴과 부드럽게 이어요
+    pos.setZ(i, THREE.MathUtils.lerp(pos.getZ(i), face(x, y) - (y > 1.47 ? 0.022 : 0.004), THREE.MathUtils.smoothstep(y, 1.26, 1.335)))
     v.set(-(face(x + 0.01, y) - face(x - 0.01, y)) / 0.02, -(face(x, y + 0.01) - face(x, y - 0.01)) / 0.02, 1).normalize()
     normal.setXYZ(i, v.x, v.y, v.z)
   }
