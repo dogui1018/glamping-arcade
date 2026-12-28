@@ -53,8 +53,8 @@ const tagUp = (e?: string | null) => emoteInfo(e)?.tag ?? 2.95
 
 /** 낚시와 마시멜로 자리. 먼저 온 친구를 피해 옆자리에 서요 */
 type Seat = [x: number, z: number]
-// 선착장 끝은 풍등 자리라서 낚시는 안쪽부터
-const FISH_SEATS: Seat[] = [18.2, 16.1, 20.3, 22.4, 24.2].map((x) => [x, 5.25])
+// 물가에 가까운 자리는 물이 얕아 보여서 나중에, 선착장 끝은 풍등 자리라서 맨 나중에
+const FISH_SEATS: Seat[] = [18.2, 20.3, 16.1, 22.4, 24.2].map((x) => [x, 5.25])
 // 종 뒤쪽에 비스듬히 줄지어 서서, 카메라 앞을 막지 않아요
 const LAMP_SEATS: Seat[] = [
   [22.2, 6.3],
@@ -554,6 +554,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       since = 0
       seat = null
       if (next) {
+        keys.clear() // 걷다가 들어왔으면 끝난 뒤에 그쪽으로 계속 걷지 않게
         emoting = null
         sparkLeft = 0
       }

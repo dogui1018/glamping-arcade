@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { gameStore } from '@/game/store'
 import { frameStyle } from '@/components/ui'
@@ -18,6 +18,9 @@ export function Joystick() {
   const [knob, setKnob] = useState({ x: 0, y: 0 })
   const pointerId = useRef<number | null>(null)
   const lastDir = useRef<Dir | null>(null)
+
+  // 밀고 있는 채로 콘텐츠를 열면 손을 뗀 걸 알 수 없어서, 사라질 때 멈춰요 (안 그러면 끝난 뒤에 계속 걸어가요)
+  useEffect(() => () => gameStore.getState().setStick(0, 0), [])
 
   const move = (cx: number, cy: number, o: { x: number; y: number }) => {
     let dx = cx - o.x
