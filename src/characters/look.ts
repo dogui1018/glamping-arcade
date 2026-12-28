@@ -3,8 +3,11 @@
  * 서버에는 character(p1~p4)와 look(이 객체)이 저장돼요.
  */
 export type PersonId = 'mina' | 'jun' | 'hiker' | 'driver' | 'elfa' | 'elfb' | 'witch'
+/** 직접 만든 옷은 다른 캐릭터의 옷본 위에 만들어요 (src/three/outfits.ts) */
+export type TopId = PersonId | 'knit' | 'hanbok' | 'durumagi'
+export type BottomId = PersonId | 'ugg' | 'slipper'
 /** 색을 바꿀 수 있는 부위. top2는 소매나 치마 같은 포인트 */
-export const SLOTS = ['hair', 'hat', 'hat2', 'top', 'top2', 'bottom', 'shoes', 'bag', 'frame', 'lens', 'ear'] as const
+export const SLOTS = ['hair', 'hat', 'hat2', 'top', 'top2', 'bottom', 'shoes', 'bag', 'frame', 'lens', 'ear', 'neck'] as const
 export type Slot = (typeof SLOTS)[number]
 export const PALETTE = {
   black: { label: '검정', hex: '#34343f' },
@@ -26,12 +29,12 @@ export const PALETTE = {
 export type ColorId = '' | keyof typeof PALETTE
 export type Look = {
   head: PersonId
-  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram' | 'fish'
-  glasses: 'none' | 'mina' | 'witch' | 'driver'
-  top: PersonId
-  bottom: PersonId
-  bag: 'none' | 'cat' | 'sheep' | 'hiker'
-  neck: 'none' | 'camera'
+  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram' | 'fish' | 'beanie' | 'trapper' | 'gat'
+  glasses: 'none' | 'mina' | 'witch' | 'driver' | 'year'
+  top: TopId
+  bottom: BottomId
+  bag: 'none' | 'cat' | 'sheep' | 'hiker' | 'guitar' | 'bear'
+  neck: 'none' | 'camera' | 'scarf'
   ear: 'none' | 'ball' | 'gem' | 'huggie' | 'heart' | 'flower' | 'cuff'
   /** 부위별 색. 빈 글자면 원래 색이에요. 피부, 얼굴, 단추 같은 작은 장식은 바뀌지 않아요 */
   colors: Record<Slot, ColorId>
@@ -56,6 +59,9 @@ export const HATS: Option<Look['hat']>[] = [
   { id: 'mina', label: '야구 캡' },
   { id: 'elfa', label: '방울 모자' },
   { id: 'witch', label: '마녀 모자' },
+  { id: 'beanie', label: '비니' },
+  { id: 'trapper', label: '군밤 모자' },
+  { id: 'gat', label: '갓' },
   { id: 'crown', label: '왕관' },
   { id: 'ram', label: '붉은 양 모자' },
   { id: 'fish', label: '물고기 모자' },
@@ -65,31 +71,40 @@ export const GLASSES: Option<Look['glasses']>[] = [
   { id: 'mina', label: '뿔테 안경' },
   { id: 'witch', label: '동그란 안경' },
   { id: 'driver', label: '선글라스' },
+  { id: 'year', label: '2027 안경' },
 ]
-export const TOPS: Option<PersonId>[] = [
+export const TOPS: Option<TopId>[] = [
   { id: 'jun', label: '짧은 패딩' },
   { id: 'mina', label: '크롭 조끼' },
   { id: 'hiker', label: '등산 패딩' },
   { id: 'driver', label: '코트' },
   { id: 'elfa', label: '요정 원피스' },
   { id: 'witch', label: '멜빵 치마' },
+  { id: 'knit', label: '눈꽃 니트' },
+  { id: 'hanbok', label: '한복 치마저고리' },
+  { id: 'durumagi', label: '한복 두루마기' },
 ]
-export const BOTTOMS: Option<PersonId>[] = [
+export const BOTTOMS: Option<BottomId>[] = [
   { id: 'jun', label: '청바지와 하이탑' },
   { id: 'mina', label: '반바지와 하이탑' },
   { id: 'hiker', label: '등산 바지' },
   { id: 'driver', label: '청바지와 운동화' },
   { id: 'elfa', label: '줄무늬 양말' },
   { id: 'witch', label: '갈색 부츠' },
+  { id: 'ugg', label: '청바지와 털 부츠' },
+  { id: 'slipper', label: '청바지와 토끼 슬리퍼' },
 ]
 export const BAGS: Option<Look['bag']>[] = [
   { id: 'none', label: '없음' },
   { id: 'cat', label: '고양이 가방' },
   { id: 'sheep', label: '붉은 양 가방' },
   { id: 'hiker', label: '등산 배낭' },
+  { id: 'guitar', label: '통기타' },
+  { id: 'bear', label: '곰 인형 가방' },
 ]
 export const NECKS: Option<Look['neck']>[] = [
   { id: 'none', label: '없음' },
+  { id: 'scarf', label: '목도리' },
   { id: 'camera', label: '카메라 목걸이' },
 ]
 
@@ -144,7 +159,7 @@ export function randomLook(g: Gender): Look {
     v: 2,
     head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
     hat: pick(HATS.filter((h) => !['crown', 'ram', 'fish'].includes(h.id))).id, // 보상은 직접 얻어야 해요
-    neck: 'none',
+    neck: Math.random() < 0.7 ? 'none' : 'scarf',
     ear: Math.random() < 0.6 ? 'none' : pick(EARS).id,
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
     top: pick(TOPS).id,
