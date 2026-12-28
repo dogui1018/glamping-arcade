@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { soften } from './face'
 import { silk } from './robe'
 
 /**
@@ -701,6 +702,11 @@ export function weave(src: THREE.Material, o: Cloth) {
         vec2 at = vMapUv * vec2(8., 4.); vec2 cell = floor(at);
         if (${cells}) { vec2 q = ${q}; ${draw} diffuseColor.rgb = k * ${arm ? '1.' : 'mix(.78, 1., smoothstep(.45, .95, vRest.y))'}; } ${hip}`,
     )
+  }
+  const cloth = m.onBeforeCompile
+  m.onBeforeCompile = (sh, r) => {
+    cloth(sh, r)
+    sh.fragmentShader = soften(sh.fragmentShader)
   }
   // 색만 다르면 셰이더는 같은 걸 써요
   m.customProgramCacheKey = () => `weave_${o.weave}_${o.part}_${cells}_${hip ? 1 : 0}`

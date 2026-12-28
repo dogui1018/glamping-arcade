@@ -11,8 +11,8 @@ export async function createStage(el: HTMLElement, look: Look): Promise<Stage> {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 0.98
   el.append(renderer.domElement)
   const scene = new THREE.Scene()
   const key = addStudioLight(scene)

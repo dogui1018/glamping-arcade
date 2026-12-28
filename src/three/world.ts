@@ -285,6 +285,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         if ((m.vx || m.vz) && !camp.canStand(tx, tz)) [tx, tz] = camp.canStand(m.x, m.z) ? lastFree(m, age) : [m.x, m.z]
         const at = p.root.position
         at.y -= f.hop ?? 0
+        if (f.air && f.air <= dt) f.person?.land()
         f.air = Math.max(0, (f.air ?? 0) - dt)
         f.hop = lift(f.air)
         const dx = tx - at.x
@@ -299,10 +300,12 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         const walking = speed > 0.2 || gap > 0.25
         const want = speed > 0.2 ? Math.atan2(m.vx, m.vz) : gap > 0.4 ? Math.atan2(dx, dz) : m.h
         const d = Math.atan2(Math.sin(want - f.heading), Math.cos(want - f.heading))
-        f.heading += d * (1 - Math.exp(-12 * dt))
+        const spun = d * (1 - Math.exp(-12 * dt))
+        f.heading += spun
         p.root.rotation.y = f.heading
+        p.lean(dt, spun / Math.max(dt, 0.001), walking ? speed : 0)
         if (f.air > 0) hop(p)
-        else if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
+        else if (walking) p.walk(gap > 1.2 ? SPEED : Math.max(speed, 0.8))
         else if (m.e === 'Roasting') p.play(f.roast?.state === 'done' && f.roast.heat >= 0.55 && f.roast.heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
         else if (m.e !== 'Fishing_Idle') p.play(m.e ? clipOf(m.e) : 'Idle_A') // 낚시 동작은 낚싯대가 맡아요
         at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
@@ -414,6 +417,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let air = 0
   let up0 = 0
   let heading = Math.PI
+  let faced = heading
   me.root.rotation.y = heading
   const look3 = new THREE.Vector3(me.root.position.x, 1.9, me.root.position.z - 1.2)
   const eye = new THREE.Vector3()
@@ -659,13 +663,16 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       let d = want - heading
       d = Math.atan2(Math.sin(d), Math.cos(d))
       heading += d * (1 - Math.exp(-14 * dt))
-      if (air <= 0) me.play(power > 0.75 ? 'Running_A' : 'Walking_A', { speed: power > 0.75 ? 0.95 : 0.7 + power * 0.7 })
+      if (air <= 0) me.walk(power * SPEED)
     } else if (!emoting && air <= 0 && !place) me.play('Idle_A')
     closeUp(dt, st.openSpot)
     me.root.rotation.y = heading
+    me.lean(dt, Math.atan2(Math.sin(heading - faced), Math.cos(heading - faced)) / Math.max(dt, 0.001), place ? 0 : Math.hypot(vx, vz))
+    faced = heading
     pos.y -= up0
     pos.y += (camp.heightAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12)
     const ground = pos.y
+    if (air > 0 && air <= dt) me.land()
     air = Math.max(0, air - dt)
     up0 = lift(air)
     pos.y += up0
