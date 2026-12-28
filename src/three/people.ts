@@ -379,6 +379,16 @@ async function loadClips(film: boolean) {
   return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }
 
+/** 영화 동작을 캠핑장에서도. 처음 쓸 때 한 번만 불러오고, 그 뒤로는 모두가 함께 써요 */
+const moves: Partial<Record<string, THREE.AnimationClip>> = {}
+let moving: Promise<void> | null = null
+export function loadMoves() {
+  moving ??= Promise.all(FILM.map((n) => loadGlb(`chars/${n}`)))
+    .then((packs) => void packs.flatMap((p) => p.animations).forEach((a) => (moves[a.name] = a)))
+    .catch(() => void (moving = null)) // 신호가 약하면 다음에 다시 불러와요
+  return moving
+}
+
 /** 얼굴을 부드럽게 다듬은 머리. 머리 모양마다 한 번만 만들어요 */
 const softs = new Map<string, ReturnType<typeof softHead>>()
 function softened(id: PersonId, src: THREE.BufferGeometry) {
@@ -617,10 +627,15 @@ export class Person {
   }
 
   play(name: ClipName | FilmClip, { fade = 0.18, once = false, speed = 1 } = {}) {
+    if (this.name === name) {
+      if (this.current) this.current.timeScale = speed
+      return
+    }
+    const clip = this.clips[name] ?? moves[name]
+    if (!clip) return void loadMoves() // 아직 안 온 동작은 도착하면 시작해요 (매 순간 다시 물어봐요)
     if (this.current) this.current.timeScale = speed
-    if (this.name === name) return
     this.face?.feel(MOODS[name] ?? 'calm')
-    const next = this.mixer.clipAction(this.clips[name])
+    const next = this.mixer.clipAction(clip)
     next.reset()
     next.timeScale = speed
     next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity)
@@ -634,7 +649,7 @@ export class Person {
   /** 이동 속도(초당 거리)에 맞는 걸음. 발이 땅에서 미끄러지지 않게 동작 빠르기를 맞춰요 */
   walk(speed: number) {
     const c = THREE.MathUtils.clamp
-    if (speed < 1.7) this.play('Walking_A', { speed: c(speed / 1.0, 0.7, 1.6) })
+    if (speed < 3.2) this.play('Walking_A', { speed: c(speed / 1.25, 0.7, 2.1) })
     else this.play('Running_A', { speed: c(speed / 3.6, 0.62, 1.42) })
   }
   /** 방향을 틀면 안쪽으로, 달리면 앞으로 살짝 기울어요. turn은 초당 도는 각도 */

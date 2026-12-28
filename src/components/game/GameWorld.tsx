@@ -12,23 +12,16 @@ import { holdSound, muteSound, nearFire, setVolume, sfx, startSound, stopSound }
 import { joinLive, type LiveProfile } from '@/room/live'
 import { syncNow, useRoom } from '@/room/room'
 import { useSession, type Profile } from '@/stores/session'
-import type { Emote, World } from '@/three/world'
+import type { World } from '@/three/world'
 import type { PartyStage } from '@/three/partyStage'
 import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
-import { Coin, aroundHand, frameStyle, toast, type Glyph } from '@/components/ui'
+import { Coin, aroundHand, frameStyle, toast } from '@/components/ui'
 import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
 import { refreshFish, useFish } from '@/quest/fish'
 import { refreshWishes, useWishes } from '@/quest/wishes'
 import { useProgress } from '@/quest/useProgress'
+import { EmoteWheel } from './EmoteWheel'
 import { MiniMap } from './MiniMap'
-
-/** 동작 단추: 큰 손 버튼을 둥글게 감싸는 자리(dx, dy)에 놓여요 */
-const EMOTES: [Emote, Glyph, string, number, number][] = [
-  ['Waving', 'wave', '인사하기', -79, 12],
-  ['Cheering', 'cheer', '환호하기', -70, -37],
-  ['Sit_Floor_Idle', 'sit', '앉기', -35, -74],
-  ['Sparkler', 'spark', '손폭죽 들기', 15, -83],
-]
 
 /** 한마디 적기: 내 머리 위 말풍선으로 6초 동안 보여요 */
 function ChatBox({ onClose }: { onClose: () => void }) {
@@ -375,19 +368,19 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       {chat && <ChatBox onClose={() => setChat(false)} />}
       {world && !close && (
         <>
-          {EMOTES.map(([id, icon, label, dx, dy]) => (
-            <Coin
-              key={id}
-              icon={icon}
-              label={label}
-              style={{ ...aroundHand(dx, dy, 40), zIndex: 30 }}
-              onClick={(e) => {
-                world.emote(id)
-                e.currentTarget.blur()
-              }}
-            />
-          ))}
-          <Coin icon="talk" label="말하기" title="말하기 (T)" style={{ ...aroundHand(30, -133, 40), zIndex: 30 }} onClick={() => setChat(true)} />
+          <EmoteWheel
+            onOpen={world.warmUp}
+            onToggle={(wheel) => gameStore.setState({ wheel })}
+            onPick={(e) => {
+              if (e === 'Run') {
+                const running = !gameStore.getState().running
+                gameStore.setState({ running })
+                toast(running ? '이제 달려요! 한 번 더 누르면 다시 걸어요' : '다시 천천히 걸어요', 'info')
+              } else world.emote(e)
+              ;(document.activeElement as HTMLElement | null)?.blur()
+            }}
+          />
+          <Coin icon="talk" size={44} label="말하기" title="말하기 (T)" style={{ ...aroundHand(14, -84, 44), zIndex: 30 }} onClick={() => setChat(true)} />
         </>
       )}
     </>
