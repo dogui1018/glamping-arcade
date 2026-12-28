@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { create } from 'zustand'
 import { css, cx } from 'styled-system/css'
 import { frameStyle } from './Frame'
 import { openInstallGuide } from './InstallGuide'
@@ -31,6 +32,38 @@ const toggle = async () => {
     // 안드로이드 크롬만 지원. 안 되면 조용히 넘어가요.
     await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape')
   } catch {}
+}
+
+/**
+ * 갤럭시는 사진첩이나 카메라를 열면 전체 화면과 가로 고정이 저절로 꺼져요. 다시 켜려면 손으로 한 번 눌러야 해서,
+ * 사진을 고르러 가기 전에 기억해 두었다가 돌아오면 물어봐요 (ResumeFullscreen)
+ */
+export const useResume = create<{ ask: boolean }>()(() => ({ ask: false }))
+let away = false
+export function leavingForPhotos() {
+  if (!document.fullscreenElement) return
+  away = true
+  const lost = () => {
+    if (away && !document.fullscreenElement) useResume.setState({ ask: true })
+  }
+  const back = () => {
+    if (document.hidden) return
+    lost()
+    // 돌아온 뒤 조금 늦게 꺼지는 폰도 있어요. 그다음부터는 스스로 끈 것으로 봐요
+    setTimeout(() => {
+      lost()
+      away = false
+      stop()
+    }, 2500)
+  }
+  const stop = () => {
+    document.removeEventListener('fullscreenchange', lost)
+    document.removeEventListener('visibilitychange', back)
+    removeEventListener('focus', back)
+  }
+  document.addEventListener('fullscreenchange', lost)
+  document.addEventListener('visibilitychange', back)
+  addEventListener('focus', back)
 }
 
 /** 전체 화면 상태. 이미 꽉 차 있거나 방법이 없으면 'none', 아이폰이면 'guide' */

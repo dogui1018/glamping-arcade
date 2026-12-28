@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import './fonts.css'
 import '@fontsource/gamja-flower/index.css'
 import './globals.css'
-import { InstallGuide, ToastViewport, ViewportHeal } from '@/components/ui'
+import { InstallGuide, ResumeFullscreen, ToastViewport, ViewportHeal } from '@/components/ui'
 
 export const metadata: Metadata = {
   title: '글램핑 오락실 2027',
@@ -35,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {children}
         <ToastViewport />
         <InstallGuide />
+        <ResumeFullscreen />
         <ViewportHeal />
       </body>
     </html>
