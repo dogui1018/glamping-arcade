@@ -12,11 +12,11 @@ export class LookAround {
   private tapped = { at: 0, x: 0, y: 0, moved: 0 }
   private off = new THREE.Vector3()
   private ball = new THREE.Spherical()
-  /** 가까이 다가간 장면에서는 조금만 움직여요 */
-  close = false
+  /** 캠핑장(walk)에서는 뒤까지, 다가간 장면(place)과 미니게임 무대(stage)에서는 옆까지 돌아가요 */
+  mode: 'walk' | 'place' | 'stage' = 'walk'
   constructor(
     private el: HTMLElement,
-    /** 미니게임 무대처럼 카메라를 움직이면 안 되는 때 */
+    /** 카메라를 움직이면 안 되는 때 */
     private locked: () => boolean,
   ) {
     el.style.touchAction = 'none'
@@ -76,13 +76,15 @@ export class LookAround {
   private limit() {
     const c = THREE.MathUtils.clamp
     const w = this.want
-    w.yaw = this.close ? c(w.yaw, -0.65, 0.65) : c(w.yaw, -Math.PI, Math.PI)
-    w.pitch = this.close ? c(w.pitch, -0.22, 0.4) : c(w.pitch, -0.35, 0.6)
-    w.scale = this.close ? c(w.scale, 0.65, 1.3) : c(w.scale, 0.45, 1.25)
+    const near = this.mode !== 'walk'
+    const wide = this.mode === 'walk' ? Math.PI : 1.15
+    w.yaw = c(w.yaw, -wide, wide)
+    w.pitch = near ? c(w.pitch, -0.3, 0.55) : c(w.pitch, -0.35, 0.6)
+    w.scale = near ? c(w.scale, 0.5, 1.35) : c(w.scale, 0.38, 1.3)
   }
   /** 장면이 바뀌면 처음부터 */
-  reset(close: boolean) {
-    this.close = close
+  reset(mode: LookAround['mode']) {
+    this.mode = mode
     this.want = { yaw: 0, pitch: 0, scale: 1 }
     this.now = { ...this.want }
     this.fingers.clear()
@@ -107,7 +109,7 @@ export class LookAround {
     const { yaw, pitch, scale } = this.now
     if (Math.abs(yaw) + Math.abs(pitch) + Math.abs(scale - 1) < 0.002) return
     // 가까이 보거나 돌릴 때는 내 캐릭터가 한가운데에 오게 해요
-    if (!this.close) {
+    if (this.mode === 'walk') {
       const focus = Math.min(1, this.turned + Math.max(0, (1 - scale) * 1.8))
       aim.lerp(this.off.set(me.x, me.y + 1.55, me.z), focus)
     }
@@ -116,7 +118,7 @@ export class LookAround {
     this.ball.theta += yaw
     this.ball.phi = THREE.MathUtils.clamp(this.ball.phi - pitch, 0.5, 1.62)
     // 뒤로 돌아볼수록 가까이 와서 나무에 가리지 않게 해요
-    this.ball.radius *= scale * (this.close ? 1 : 1 - 0.42 * Math.sin(Math.abs(yaw) / 2))
+    this.ball.radius *= scale * (this.mode !== 'walk' ? 1 : 1 - 0.42 * Math.sin(Math.abs(yaw) / 2))
     eye.copy(aim).add(this.off.setFromSpherical(this.ball))
     eye.y = Math.max(0.7, eye.y)
   }

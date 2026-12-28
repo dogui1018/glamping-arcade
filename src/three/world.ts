@@ -60,7 +60,7 @@ const FIRE_SEATS: Seat[] = [
   [-3.05, -0.8],
   [0, -2.9],
 ]
-export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; update: (dt: number) => void }
+export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; /** 카메라가 보는 곳 */ look: THREE.Vector3; update: (dt: number) => void }
 export type World = {
   dispose: () => void
   emote: (c: Emote) => void
@@ -359,7 +359,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   window.addEventListener('keydown', down)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
-  const around = new LookAround(renderer.domElement, () => !!stage || gameStore.getState().stageClear)
+  const around = new LookAround(renderer.domElement, () => gameStore.getState().stageClear)
 
   // 내 낚싯대. 낚시터에서만 보여요
   const rod = new Angler(scene, me)
@@ -424,6 +424,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       stage.camera.aspect = camera.aspect
       stage.camera.updateProjectionMatrix()
       stage.update(dt)
+      around.apply(dt, stage.camera.position, stage.look, pos, false)
+      stage.camera.lookAt(stage.look)
       return renderer.render(stage.scene, stage.camera)
     }
     tick(dt)
@@ -491,7 +493,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       if (from && !emoting) me.play('Idle_A')
       // 카메라가 사람들을 뚫고 날아가지 않게, 화면을 살짝 깜빡이고 바로 옮겨요
       cut = true
-      around.reset(!!next)
+      around.reset(next ? 'place' : 'walk')
       zoom = next ? 1 : 0
       renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })
       if (!next) {
@@ -517,17 +519,22 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       rod.set(f.step, f)
       rod.open(f.loot)
       if (got) {
-        toEye.set(pos.x - 0.35, 2.15, -0.9)
-        toAim.set(pos.x - 0.35, 1.55, 5.2)
+        toEye.set(pos.x - 0.35, 2.5, -2.4)
+        toAim.set(pos.x - 0.35, 1.5, 5.2)
       } else {
-        toEye.set(mid - 0.4, 3.5, -5)
-        toAim.set(mid - 0.4, 1, 3)
+        // 찌와 물고기 그림자가 화면 가운데쯤 오게 내려다봐요
+        toEye.set(mid - 0.2, 4.7, -7.2)
+        toAim.set(mid - 0.1, 0.65, 1.2)
       }
     } else {
       const c = CLOSEUP[place]!
       ;[sx, sz, face] = [c.x, c.z, c.face]
-      toEye.set(...c.eye)
       toAim.set(...c.look)
+      toEye
+        .set(...c.eye)
+        .sub(toAim)
+        .multiplyScalar(1.16)
+        .add(toAim)
       const { roast, heat, sealing, wishing } = scene3d.getState()
       if (place === 'fire') {
         ;[sx, sz] = keepSeat('Roasting', FIRE_SEATS)
@@ -538,7 +545,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         const alone = !doing('Roasting').length
         if (alone || done) {
           const k = alone ? 0.5 : 0.3
-          toEye.set(sx * k, 2.3, done ? 4.2 : 5)
+          toEye.set(sx * k, 2.6, done ? 5.2 : 6.2)
           toAim.set(sx * k, 1.35, -1.8)
         }
         if (done) face = Math.atan2(toEye.x - sx, toEye.z - sz)
@@ -691,7 +698,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     // 선착장과 광장에서는 카메라가 낮아져서 밤하늘과 폭죽이 보여요
     const low = pos.x > 14 ? 1 : pos.z > 9.5 ? 0.6 : 0
     view += (low - view) * (1 - Math.exp(-2 * dt))
-    eye.set(look3.x, look3.y + 5.6 - view * 4.3, look3.z + 13.4 - view * 2)
+    eye.set(look3.x, look3.y + 6.6 - view * 5, look3.z + 16.4 - view * 2.6)
     camera.position.copy(eye)
     aim2.set(look3.x, look3.y + view * 1.9, look3.z)
     if (zoom > 0.001) {
@@ -835,6 +842,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     },
     setTrophy: camp.trophy.set,
     setStage: (s) => {
+      if (!!stage !== !!s) around.reset(s ? 'stage' : place ? 'place' : 'walk')
       stage = s
     },
     boom: () => camp.launch(5.2, 15.4),

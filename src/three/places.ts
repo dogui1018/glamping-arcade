@@ -71,7 +71,7 @@ export class Skewer {
     const v = heat * 4
     const i = Math.min(3, Math.floor(v))
     this.skin.color.lerpColors(TOAST[i], TOAST[i + 1], v - i)
-    this.marsh.scale.setScalar(1 + Math.min(heat, 0.8) * 0.28 + (roast === 'roasting' ? Math.sin(t * 9) * 0.02 : 0))
+    this.marsh.scale.setScalar(1.7 + Math.min(heat, 0.8) * 0.28 + (roast === 'roasting' ? Math.sin(t * 9) * 0.02 : 0))
     // 구울 때는 불 가까이, 꺼내면 들어 올려서 보여줘요
     const tilt = roast === 'done' ? 0.25 : 1.12
     this.stick.rotation.x += (tilt - this.stick.rotation.x) * Math.min(1, dt * 7)

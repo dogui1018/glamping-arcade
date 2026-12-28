@@ -84,7 +84,7 @@ export class PartyStage {
   private actors = new Map<string, Actor>()
   private props: Partial<Record<GameId | 'wheel', Prop>> = {}
   private eye = new THREE.Vector3(0, 3.3, 14)
-  private look = new THREE.Vector3(0, 1.7, 0)
+  readonly look = new THREE.Vector3(0, 1.7, 0)
   private t = 0
   private dead = false
   private bulbs: THREE.InstancedMesh
@@ -383,7 +383,7 @@ export class PartyStage {
 
     // 카메라. 화면이 좁으면 조금 물러나요
     const [eye, look] = CAMERA[key ?? 'lobby']
-    const back = Math.max(1, 1.95 / this.camera.aspect) * (s.players.length > 5 ? 1.08 : 1)
+    const back = Math.max(1, 1.95 / this.camera.aspect) * (s.players.length > 5 ? 1.2 : 1.12)
     const k = 1 - Math.exp(-3 * dt)
     this.look.lerp(new THREE.Vector3(...look), k)
     this.eye.lerp(new THREE.Vector3((eye[0] - look[0]) * back + look[0], (eye[1] - look[1]) * back + look[1], (eye[2] - look[2]) * back + look[2]), k)

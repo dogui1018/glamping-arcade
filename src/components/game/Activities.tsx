@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { css } from 'styled-system/css'
 import { PixelButton } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { scene3d, useScene3d } from '@/game/scene3d'
@@ -24,6 +25,45 @@ const ROAST = [
   { until: 1.01, color: '#3c2a26', name: '새까맣게 탄', line: '앗, 숯이 됐어요…' },
 ]
 const stage = (v: number) => ROAST.find((s) => v < s.until) ?? ROAST[3]
+
+const TOAST = ['#fff8ec', '#f8dfb0', '#e0a054', '#b06a30', '#2e211f'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))
+/** 익은 정도의 색 (3D 마시멜로와 같은 색이에요) */
+const toast = (heat: number, dark = 1) => {
+  const v = Math.min(3.999, heat * 4)
+  const i = Math.floor(v)
+  return `rgb(${TOAST[i].map((c, k) => Math.round((c + (TOAST[i + 1][k] - c) * (v - i)) * dark)).join(',')})`
+}
+/** 색이 변하는 걸 크게 보여주는 돋보기 */
+function Magnifier({ heat }: { heat: number }) {
+  return (
+    <div
+      aria-hidden
+      style={{ left: 'calc(20px + env(safe-area-inset-left))' }}
+      className={css({
+        position: 'absolute',
+        bottom: '20px',
+        width: 'clamp(112px, 34dvh, 170px)',
+        aspectRatio: '1',
+        borderRadius: '50%',
+        border: '5px solid #FFE3B0',
+        overflow: 'hidden',
+        display: 'grid',
+        placeItems: 'center',
+        background: 'radial-gradient(circle at 50% 108%, #FFB347 0%, #8A3B2A 42%, #2A1B45 78%)',
+        boxShadow: '0 8px 24px rgba(8,5,30,0.5)',
+      })}
+    >
+      <svg viewBox="0 0 100 100" width="84%" height="84%">
+        <rect x="47" y="60" width="6" height="46" rx="3" fill="#9A6A42" transform="rotate(-24 50 60)" />
+        <g transform="rotate(-24 50 48)">
+          <rect x="25" y="20" width="50" height="54" rx="19" fill={toast(heat, 0.82)} />
+          <rect x="25" y="17" width="50" height="52" rx="19" fill={toast(heat)} />
+          <ellipse cx="50" cy="28" rx="18" ry="7" fill="#fff" opacity={0.42 * (1 - heat)} />
+        </g>
+      </svg>
+    </div>
+  )
+}
 
 /** 모닥불: 3D 꼬치를 불에 대고 있다가 노릇할 때 꺼내요 */
 export function RoastHud() {
@@ -55,6 +95,7 @@ export function RoastHud() {
       hot={state === 'done'}
       status={state === 'ready' ? '노릇노릇해지면 꺼내세요. 너무 늦으면 타요!' : state === 'roasting' ? '굽는 중… 색을 잘 보세요' : `${s.name} 마시멜로! ${s.line}`}
       onPress={press}
+      body={state !== 'ready' && <Magnifier heat={heat} />}
     >
       {state === 'done' && (
         <PixelButton variant="secondary" onClick={() => share({ type: 'roast', level: ROAST.indexOf(s) })}>
