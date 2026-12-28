@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { css, cx } from 'styled-system/css'
-import { PixelButton, PixelTextarea, frameStyle, toast } from '@/components/ui'
+import { PixelButton, PixelTextarea, frameStyle, toast, leavingForPhotos } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { SEAL_TIME, scene3d } from '@/game/scene3d'
 import { sfx } from '@/game/sound'
@@ -122,7 +122,7 @@ export function PhotoHud() {
             }),
           )}
         >
-          <div className={css({ flex: 1, minHeight: '84px', display: 'flex', gap: '8px' })}>
+          <div className={cx('typing-hide', css({ flex: 1, minHeight: '84px', display: 'flex', gap: '8px' }))}>
             {/* 고른 사진은 자르지 않고 전부 보여줘요 */}
             <div
               className={css({
@@ -278,6 +278,7 @@ function PickButton({ label, camera, tile, onPick }: { label: string; camera?: b
         accept="image/*"
         multiple={!camera}
         capture={camera ? 'environment' : undefined}
+        onClick={leavingForPhotos}
         className={css({ srOnly: true })}
         onChange={(e) => {
           onPick([...(e.target.files ?? [])])
