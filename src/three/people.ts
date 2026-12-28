@@ -649,7 +649,7 @@ export class Person {
   /** 이동 속도(초당 거리)에 맞는 걸음. 발이 땅에서 미끄러지지 않게 동작 빠르기를 맞춰요 */
   walk(speed: number) {
     const c = THREE.MathUtils.clamp
-    if (speed < 1.7) this.play('Walking_A', { speed: c(speed / 1.0, 0.7, 1.6) })
+    if (speed < 3.2) this.play('Walking_A', { speed: c(speed / 1.25, 0.7, 2.1) })
     else this.play('Running_A', { speed: c(speed / 3.6, 0.62, 1.42) })
   }
   /** 방향을 틀면 안쪽으로, 달리면 앞으로 살짝 기울어요. turn은 초당 도는 각도 */

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { Coin, Icon, aroundHand, frameStyle } from '@/components/ui'
-import { EMOTES, type Emote } from '@/game/emotes'
-import { gameStore } from '@/game/store'
+import { EMOTES, type Choice } from '@/game/emotes'
+import { gameStore, useGameStore } from '@/game/store'
 
 /** 원판에서 단추가 놓이는 반지름, 단추 크기, 원판 크기 */
 const [RING, SIZE, PLATE] = [91, 50, 246]
@@ -15,11 +15,12 @@ export function EmoteWheel({
   onOpen,
   onToggle,
 }: {
-  onPick: (e: Emote) => void
+  onPick: (e: Choice) => void
   /** 처음 펼칠 때 동작을 미리 불러와요 */ onOpen: () => void
   onToggle: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
+  const running = useGameStore((s) => s.running)
   const plate = useRef<HTMLDivElement>(null)
   const latest = useRef({ onOpen, onToggle })
   useEffect(() => {
@@ -78,6 +79,7 @@ export function EmoteWheel({
             type="button"
             aria-label={e.label}
             title={e.label}
+            aria-pressed={e.id === 'Run' ? running : undefined}
             onClick={() => {
               onPick(e.id)
               setOpen(false)
@@ -98,7 +100,7 @@ export function EmoteWheel({
               _focusVisible: { outline: '2.5px solid token(colors.spark) !important', outlineOffset: '2px !important' },
             })}
             style={{
-              ...frameStyle('wood'),
+              ...frameStyle(e.id === 'Run' && running ? 'ember' : 'wood'),
               outlineOffset: -4,
               borderRadius: '50%',
               width: SIZE,

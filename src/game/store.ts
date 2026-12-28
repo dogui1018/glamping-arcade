@@ -31,6 +31,8 @@ type GameState = {
   openSpot: WindowId | null
   endingOpen: boolean
   stageClear: boolean
+  /** 달리기를 켰는지. 끄면 걸어요 */
+  running: boolean
   /** 동작 원판이 펼쳐져 있는지 */
   wheel: boolean
   inputs: Input[]
@@ -63,6 +65,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   openSpot: null,
   endingOpen: false,
   stageClear: false,
+  running: false,
   wheel: false,
   inputs: [],
   setStick: (x, y) => set({ stick: { x, y } }),

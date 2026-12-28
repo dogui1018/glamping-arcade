@@ -42,7 +42,7 @@ export function ActionButtons() {
           '@media (hover: hover) and (pointer: fine)': { display: 'block' },
         })}
       >
-        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · R 동작 · Esc 닫기 · 마우스로 끌어 둘러보기
+        방향키·WASD 이동 · Shift 달리기 · Space 점프 · F 상호작용 · T 말하기 · R 동작 · Esc 닫기 · 마우스로 끌어 둘러보기
       </p>
       {hot && !wheel && (
         <div

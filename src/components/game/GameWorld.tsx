@@ -372,7 +372,11 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
             onOpen={world.warmUp}
             onToggle={(wheel) => gameStore.setState({ wheel })}
             onPick={(e) => {
-              world.emote(e)
+              if (e === 'Run') {
+                const running = !gameStore.getState().running
+                gameStore.setState({ running })
+                toast(running ? '이제 달려요! 한 번 더 누르면 다시 걸어요' : '다시 천천히 걸어요', 'info')
+              } else world.emote(e)
               ;(document.activeElement as HTMLElement | null)?.blur()
             }}
           />
