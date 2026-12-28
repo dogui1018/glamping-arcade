@@ -154,11 +154,16 @@ export function sheepStatue() {
 }
 
 /** 갈림길 표지판: 화살표 판 여러 장 */
-export function signpost(list: { text: string; side: -1 | 1; color: string }[]) {
+export function signpost(at: [x: number, z: number], list: { text: string; to: [x: number, z: number]; color: string }[]) {
   const g = new THREE.Group()
   g.add(mesh([put(new THREE.CylinderGeometry(0.1, 0.13, 3.3, 10), 0, 1.65, 0), put(ball(0.16), 0, 3.35, 0)], '#7a4e36'))
-  list.forEach(({ text, side, color }, i) => {
-    const y = 2.95 - i * 0.52
+  list.forEach(({ text, to, color }, i) => {
+    const [dx, dz] = [to[0] - at[0], to[1] - at[1]]
+    // 글자가 광장 쪽을 보게, 왼쪽에 있는 곳은 왼쪽 화살표로
+    const side = dx < 0 ? -1 : 1
+    const arm = new THREE.Group()
+    arm.position.y = 2.95 - i * 0.52
+    arm.rotation.y = Math.atan2(-dz * side, dx * side)
     const s = new THREE.Shape()
     s.moveTo(-0.95 * side, 0.21)
     s.lineTo(0.85 * side, 0.21)
@@ -170,11 +175,16 @@ export function signpost(list: { text: string; side: -1 | 1; color: string }[]) 
       new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide }),
     )
     wood.castShadow = true
-    wood.position.set(side * 0.35, y, 0.1)
+    wood.position.set(side * 0.35, 0, 0.1)
+    // 어느 쪽에서 봐도 읽히게 앞뒤에 모두 적어요
     const face = board(text, 1.72, 0.36, color, '#fff8e8', 62)
     face.position.set(-0.03 * side, 0, 0.09)
-    wood.add(face)
-    g.add(wood)
+    const back = face.clone()
+    back.position.z = -0.01
+    back.rotation.y = Math.PI
+    wood.add(face, back)
+    arm.add(wood)
+    g.add(arm)
   })
   return g
 }

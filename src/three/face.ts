@@ -198,9 +198,12 @@ export class Face {
   private mood: Mood = 'calm'
   private wait = 1 + Math.random() * 3
   private shown = ''
+  /** 짙은 선글라스를 썼는지. 감은 눈이 렌즈 앞으로 비치지 않게 눈을 그리지 않아요 */
+  private dark: boolean
 
   /** key가 같으면 만들어 둔 모양을 함께 써요 */
-  constructor(key: string, face: Surface | undefined, { lash = false, nose = false } = {}) {
+  constructor(key: string, face: Surface | undefined, { lash = false, nose = false, dark = false } = {}) {
+    this.dark = dark
     let geo = built.get(key)
     if (!geo) built.set(key, (geo = build(face, lash, nose)))
     const skin: Partial<Record<keyof Parts, THREE.Material>> = { smile: LIP, laugh: LIP, oh: LIP, tongue: TONGUE, nose: NOSE }
@@ -232,7 +235,7 @@ export class Face {
     const mouth = mood === 'happy' ? 'laugh' : mood === 'wow' ? 'oh' : 'smile'
     if (this.shown === eye + mouth) return
     this.shown = eye + mouth
-    for (const n of ['open', 'shut', 'arc', 'smile', 'laugh', 'oh'] as const) if (this.part[n]) this.part[n].visible = n === eye || n === mouth
+    for (const n of ['open', 'shut', 'arc', 'smile', 'laugh', 'oh'] as const) if (this.part[n]) this.part[n].visible = (n === eye && !this.dark) || n === mouth
     if (this.part.tongue) this.part.tongue.visible = mouth === 'laugh'
   }
 }

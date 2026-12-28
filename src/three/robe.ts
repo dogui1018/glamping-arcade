@@ -3,10 +3,10 @@ import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/Buff
 
 /**
  * 두루마기. 다른 옷을 빌리지 않고 처음부터 만들어요: 어깨에서 자락까지 한 벌로 흐르는 몸판, 넓은 소매(배래),
- * 왼쪽이 위로 오게 여민 앞자락(섶), 깃과 하얀 동정, 긴 고름, 은은한 꽃무늬.
+ * 깃과 하얀 동정, 긴 고름. 겉면은 이음선도 무늬도 없는 매끈한 비단이에요.
  * 모든 조각이 가슴·허리·다리뼈를 함께 따라가서 걷거나 앉아도 한 벌로 움직여요.
  */
-type Geo = THREE.BufferGeometry
+export type Geo = THREE.BufferGeometry
 type P2 = [number, number]
 export type FindBone = (bone: string) => { bone: THREE.Bone; inverse: THREE.Matrix4 }
 const step = THREE.MathUtils.smoothstep
@@ -189,24 +189,6 @@ function sleeve(s: 1 | -1, from: number, to: number, lift = 0, cap = false) {
 
 /** 역할(색)마다 조각. upper는 늘 보이고 lower는 서 있을 때만 보여요 */
 function build() {
-  const line = (path: P2[], back = false) => strip(path, 0.016, 0.007, { back, n: 14 })
-  /** 몸판 옆선: 옆구리에서 자락까지 */
-  const side = (s: number, lo: number, hi: number) => {
-    const g = new THREE.BufferGeometry()
-    const pos: number[] = []
-    const ix: number[] = []
-    for (let i = 0; i <= 12; i++) {
-      const y = hi + (lo - hi) * (i / 12)
-      const [rx] = radii(y)
-      const x = s * rx * fold((s * Math.PI) / 2, y)
-      pos.push(x, y, -0.008, x + s * 0.007, y, 0, x, y, 0.008)
-      if (i < 12) for (const k of [0, 1]) ix.push(i * 3 + k, i * 3 + k + 3, i * 3 + k + 1, i * 3 + k + 1, i * 3 + k + 3, i * 3 + k + 4)
-    }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setIndex(ix)
-    g.computeVertexNormals()
-    return g
-  }
   const taper = (a: number, b: number) => (v: number) => a + (b - a) * v
   // 깃 위쪽 가닥은 왼쪽 목에서 오른쪽 가슴으로 내려와요
   const over: P2[] = [
@@ -230,16 +212,6 @@ function build() {
     .rotateX(-Math.PI / 2)
     .translate(0, 1.268, -0.0)
   const knot = new THREE.SphereGeometry(0.5, 14, 10).scale(0.085, 0.075, 0.06).translate(-0.1, 0.868, surface(-0.1, 0.868) + 0.045)
-  const front: P2[] = [
-    [-0.128, 0.84],
-    [-0.15, 0.7],
-    [-0.168, WAIST],
-  ]
-  const frontLow: P2[] = [
-    [-0.168, WAIST],
-    [-0.195, 0.35],
-    [-0.212, 0.18],
-  ]
   const upper: Record<string, Geo[]> = {
     main: [shell(1.27, WAIST), sleeve(1, 0, 1), sleeve(-1, 0, 1)],
     second: [
@@ -286,33 +258,9 @@ function build() {
       sleeve(1, 0.94, 1, 0.008, true),
       sleeve(-1, 0.94, 1, 0.008, true),
     ],
-    line: [
-      line(front),
-      line(
-        [
-          [0, 1.17],
-          [0, WAIST],
-        ],
-        true,
-      ),
-      side(1, WAIST, 0.95),
-      side(-1, WAIST, 0.95),
-    ],
   }
   const lower: Record<string, Geo[]> = {
     main: [shell(WAIST, 0.15)],
-    line: [
-      line(frontLow),
-      line(
-        [
-          [0, WAIST],
-          [0, 0.18],
-        ],
-        true,
-      ),
-      side(1, 0.18, WAIST),
-      side(-1, 0.18, WAIST),
-    ],
     second: [shell(0.215, 0.165, 0.006)],
     under: [
       new THREE.CircleGeometry(1, 40)
@@ -324,28 +272,31 @@ function build() {
   return { upper: join(upper), lower: join(lower) }
 }
 const BONES = ['chest', 'spine', 'hips', 'upperlegl', 'upperlegr', 'upperarml', 'lowerarml', 'wristl', 'upperarmr', 'lowerarmr', 'wristr'] as const
-function join(set: Record<string, Geo[]>) {
-  return Object.entries(set).map(([role, list]) => {
-    const geo = mergeGeometries(
-      list.map((g) => {
-        const out = g.index ? g.toNonIndexed() : g
-        if (!out.attributes.uv) out.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2))
-        return out
-      }),
-    )
-    skin(geo)
-    return [role, geo] as const
-  })
+function weld(list: Geo[], armOf?: (x: number, y: number) => number) {
+  const geo = mergeGeometries(
+    list.map((g) => {
+      const out = g.index ? g.toNonIndexed() : g
+      if (!out.attributes.uv) out.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2))
+      return out
+    }),
+  )
+  skin(geo, armOf)
+  return geo
+}
+const join = (set: Record<string, Geo[]>) => Object.entries(set).map(([role, list]) => [role, weld(list)] as const)
+/** 두루마기에서 팔을 얼마나 따라갈지. 소매는 몸판보다 바깥에 있어요 */
+const robeArm = (x: number, y: number) => {
+  const far = Math.abs(x)
+  return y > 0.85 ? step(far, 0.2, 0.36) * (far > radii(y)[0] + 0.012 ? 1 : 0.35 * step(far, 0.24, 0.34)) : 0
 }
 /** 자리마다 어느 뼈를 얼마나 따라갈지 */
-function skin(geo: Geo) {
+function skin(geo: Geo, armOf = robeArm) {
   const p = geo.attributes.position
   const [index, weight] = [new Uint16Array(p.count * 4), new Float32Array(p.count * 4)]
   for (let i = 0; i < p.count; i++) {
     const [x, y] = [p.getX(i), p.getY(i)]
     const far = Math.abs(x)
-    // 소매는 몸판보다 바깥에 있어요
-    const arm = y > 0.85 ? step(far, 0.2, 0.36) * (far > radii(y)[0] + 0.012 ? 1 : 0.35 * step(far, 0.24, 0.34)) : 0
+    const arm = armOf(x, y)
     const wrist = 0.55 * step(far, 0.58, 0.76)
     const lower = Math.max(0, step(far, 0.3, 0.54) - wrist)
     const chest = step(y, 0.66, 0.96)
@@ -374,51 +325,30 @@ function skin(geo: Geo) {
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4))
 }
 
-/** 옷감과 같은 색으로 은은하게 짠 꽃무늬. 밝은 회색이라 어떤 색을 골라도 그 색의 짙은 무늬가 돼요 */
-let pattern: THREE.Texture | null = null
-export function silk() {
-  if (pattern) return pattern
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  g.fillStyle = '#ffffff'
-  g.fillRect(0, 0, 128, 128)
-  const flower = (x: number, y: number) => {
-    g.fillStyle = '#dcdcdc'
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 - Math.PI / 2
-      g.beginPath()
-      g.arc(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 8.5, 0, 7)
-      g.fill()
-    }
-    g.fillStyle = '#ffffff'
-    g.beginPath()
-    g.arc(x, y, 5, 0, 7)
-    g.fill()
-  }
-  flower(32, 32)
-  flower(96, 96)
-  pattern = new THREE.CanvasTexture(c)
-  pattern.wrapS = pattern.wrapT = THREE.RepeatWrapping
-  pattern.colorSpace = THREE.SRGBColorSpace
-  pattern.anisotropy = 4
-  return pattern
+const skeletonOf = (find: FindBone) => {
+  const list = BONES.map(find)
+  return new THREE.Skeleton(
+    list.map((b) => b.bone),
+    list.map((b) => b.inverse),
+  )
+}
+function wear(geo: Geo, material: THREE.Material, skeleton: THREE.Skeleton) {
+  const m = new THREE.SkinnedMesh(geo, material)
+  m.bind(skeleton, new THREE.Matrix4())
+  m.castShadow = m.receiveShadow = true
+  m.frustumCulled = false
+  return m
+}
+/** 직접 만든 조각들을 하나로 이어서 몸에 입히는 함수로. armOf는 자리마다 팔을 따라가는 정도 */
+export function bindTo(list: Geo[], armOf: (x: number, y: number) => number) {
+  const geo = weld(list, armOf)
+  return (find: FindBone, material: THREE.Material) => wear(geo, material, skeletonOf(find))
 }
 
 let made: ReturnType<typeof build> | null = null
 export function makeRobe(paint: (role: string) => THREE.Material, find: FindBone) {
   made ??= build()
-  const list = BONES.map(find)
-  const skeleton = new THREE.Skeleton(
-    list.map((b) => b.bone),
-    list.map((b) => b.inverse),
-  )
-  const wear = ([role, geo]: readonly [string, Geo]) => {
-    const m = new THREE.SkinnedMesh(geo, paint(role))
-    m.bind(skeleton, new THREE.Matrix4())
-    m.castShadow = m.receiveShadow = true
-    m.frustumCulled = false
-    return m
-  }
-  return { upper: made.upper.map(wear), lower: made.lower.map(wear) }
+  const skeleton = skeletonOf(find)
+  const put = ([role, geo]: readonly [string, Geo]) => wear(geo, paint(role), skeleton)
+  return { upper: made.upper.map(put), lower: made.lower.map(put) }
 }
