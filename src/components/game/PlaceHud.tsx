@@ -42,30 +42,32 @@ export function PlaceHud({ status, hot, onPress, onBack = () => gameStore.getSta
       <div className={css({ position: 'absolute', top: '12px', zIndex: 2 })} style={{ left: 'calc(12px + env(safe-area-inset-left))' }}>
         <IconButton icon="back" label="뒤로 (B)" size={44} onClick={onBack} />
       </div>
-      <p
-        role="status"
-        style={frameStyle('bubble')}
-        className={css({
-          position: 'absolute',
-          top: '14px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 2,
-          fontFamily: 'title',
-          fontSize: '15px',
-          paddingInline: '15px',
-          paddingBlock: '6px',
-          whiteSpace: 'nowrap',
-          maxWidth: '78vw',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          color: 'cream',
-          '&[data-hot=true]': { color: 'spark' },
-        })}
-        data-hot={!!hot}
-      >
-        {status}
-      </p>
+      {status && (
+        <p
+          role="status"
+          style={frameStyle('bubble')}
+          className={css({
+            position: 'absolute',
+            top: '14px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 2,
+            fontFamily: 'title',
+            fontSize: '15px',
+            paddingInline: '15px',
+            paddingBlock: '6px',
+            whiteSpace: 'nowrap',
+            maxWidth: '78vw',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            color: 'cream',
+            '&[data-hot=true]': { color: 'spark' },
+          })}
+          data-hot={!!hot}
+        >
+          {status}
+        </p>
+      )}
       {body}
       <div
         className={css({ position: 'absolute', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 2, display: 'flex', gap: '10px', alignItems: 'center' })}

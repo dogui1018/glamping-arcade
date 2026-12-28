@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { css } from 'styled-system/css'
+import { css, cx } from 'styled-system/css'
 import { PixelInput, PixelButton, frameStyle } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { scene3d, useScene3d } from '@/game/scene3d'
@@ -42,18 +42,21 @@ export function LampHud() {
         <section
           aria-label="풍등 꾸미기"
           style={{ ...frameStyle('bubble'), left: 'calc(18px + env(safe-area-inset-left))' }}
-          className={css({
-            position: 'absolute',
-            bottom: 'calc(18px + env(safe-area-inset-bottom))',
-            width: 'min(290px, 38vw)',
-            padding: '10px 14px 12px',
-            borderRadius: '18px !important',
-            color: 'cream',
-            pointerEvents: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '9px',
-          })}
+          className={cx(
+            'typing-top',
+            css({
+              position: 'absolute',
+              bottom: 'calc(18px + env(safe-area-inset-bottom))',
+              width: 'min(290px, 38vw)',
+              padding: '10px 14px 12px',
+              borderRadius: '18px !important',
+              color: 'cream',
+              pointerEvents: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '9px',
+            }),
+          )}
         >
           <PixelInput label="풍등에 적을 말" placeholder="2027" maxLength={LAMP_MAX} value={lamp.text} onChange={(e) => set({ text: e.target.value })} />
           <div role="radiogroup" aria-label="풍등 색" className={css({ display: 'flex', gap: '10px' })}>

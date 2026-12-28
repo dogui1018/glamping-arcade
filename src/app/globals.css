@@ -18,3 +18,24 @@
     transition: none !important;
   }
 }
+
+/* 홈 화면에서 앱처럼 열었을 때: 글자판이 닫힌 뒤 화면 높이를 다시 재려면 꽉 찬 요소가 있어야 해요 (ViewportHeal) */
+@media (display-mode: standalone) {
+  body {
+    min-height: 100vh;
+  }
+}
+
+/* 휴대폰에서 글을 쓰는 동안: 글자판에 가리지 않게 창을 위로 올리고, 당장 필요 없는 것은 숨겨요 */
+@media (pointer: coarse) {
+  .typing-top:has(input:not([type='file'], [type='range']):focus, textarea:focus) {
+    top: 6px !important;
+    bottom: auto !important;
+    margin-block: 0 !important;
+    z-index: 5;
+
+    & .typing-hide {
+      display: none !important;
+    }
+  }
+}

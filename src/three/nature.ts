@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { softDot } from './softDot'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Light } from './daylight'
 
@@ -32,19 +33,6 @@ export function paintDetails(g: CanvasRenderingContext2D, r: Rand, p: (v: number
   }
 }
 
-function radial(stops: [number, string][]) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const a = g.createRadialGradient(64, 64, 4, 64, 64, 64)
-  stops.forEach(([at, color]) => a.addColorStop(at, color))
-  g.fillStyle = a
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
 /** 땅에 납작하게 깔리는 둥근 그림들 [x, z, 반지름] */
 function discs(scene: THREE.Scene, mat: THREE.Material, list: number[][], y: number) {
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, list.length)
@@ -56,22 +44,28 @@ function discs(scene: THREE.Scene, mat: THREE.Material, list: number[][], y: num
 
 export class Nature {
   private shade = new THREE.MeshBasicMaterial({
-    map: radial([
-      [0, 'rgba(24,26,58,0.6)'],
-      [0.55, 'rgba(24,26,58,0.28)'],
-      [1, 'rgba(24,26,58,0)'],
-    ]),
+    map: softDot(
+      [
+        [0, 0.6],
+        [0.55, 0.28],
+        [1, 0],
+      ],
+      [24, 26, 58],
+    ),
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
   })
   private pool = new THREE.MeshBasicMaterial({
-    map: radial([
-      [0, 'rgba(255,196,110,0.75)'],
-      [0.4, 'rgba(255,176,90,0.3)'],
-      [1, 'rgba(255,160,80,0)'],
-    ]),
+    map: softDot(
+      [
+        [0, 0.75],
+        [0.4, 0.3],
+        [1, 0],
+      ],
+      [255, 182, 96],
+    ),
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -236,8 +230,11 @@ export class Nature {
   }
 
   /** 느린 휴대폰에서는 풀을 줄여요 */
-  thin() {
-    if (this.grass) this.grass.count = Math.floor(this.grass.count * 0.45)
+  private lush = 0
+  thin(on: boolean) {
+    if (!this.grass) return
+    this.lush ||= this.grass.count
+    this.grass.count = on ? Math.floor(this.lush * 0.45) : this.lush
   }
 
   tick(t: number, night: number) {

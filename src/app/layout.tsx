@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import './fonts.css'
 import '@fontsource/gamja-flower/index.css'
 import './globals.css'
-import { InstallGuide, ToastViewport } from '@/components/ui'
+import { InstallGuide, ToastViewport, ViewportHeal } from '@/components/ui'
 
 export const metadata: Metadata = {
   title: '글램핑 오락실 2027',
@@ -19,6 +19,8 @@ export const viewport: Viewport = {
   themeColor: '#1F140C',
   width: 'device-width',
   initialScale: 1,
+  // 글을 쓰거나 버튼을 빨리 두 번 눌러도 화면이 확대되지 않게
+  maximumScale: 1,
   // 노치와 둥근 모서리까지 채우고, 버튼은 안전한 자리(safe-area)에 둬요
   viewportFit: 'cover',
 }
@@ -30,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {children}
         <ToastViewport />
         <InstallGuide />
+        <ViewportHeal />
       </body>
     </html>
   )

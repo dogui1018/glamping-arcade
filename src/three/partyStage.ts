@@ -3,8 +3,8 @@ import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Look } from '@/characters/look'
 import { sfx } from '@/game/sound'
-import { inGame, party, send, targets, type PartyState } from '@/party/engine'
-import { PEEK_TIME, PENALTIES, RACE_GOAL, SPIN_TIME, TEETH, type GameId } from '@/party/games'
+import { pensOf, inGame, party, send, targets, type PartyState } from '@/party/engine'
+import { PEEK_TIME, RACE_GOAL, SPIN_TIME, TEETH, type GameId } from '@/party/games'
 import { sheep } from './newyear'
 import { label } from './label'
 import { Person, type ClipName } from './people'
@@ -78,11 +78,42 @@ const CAMERA: Record<GameId | 'wheel' | 'lobby', [V3, V3]> = {
   ],
 }
 
+/** 룰렛 칸은 안쪽으로 갈수록 좁아져요. 줄마다 그 자리의 너비(wide)에 맞는 가장 큰 글자를 찾아요 */
+function fitLines(g: CanvasRenderingContext2D, text: string, wide: (radius: number) => number) {
+  const words = text.split(' ')
+  for (let size = 62; size > 24; size -= 2) {
+    g.font = `${size}px ${TITLE_FONT}`
+    for (const byLetter of [false, true]) {
+      if (byLetter && size > 40) continue // 낱말은 되도록 자르지 않아요
+      const parts = byLetter ? [...text] : words
+      const lines: string[] = []
+      let rest = parts
+      while (rest.length && lines.length < 3) {
+        const room = wide(418 - lines.length * size * 1.08 - size * 0.4)
+        let k = rest.length
+        const join = (m: number) =>
+          rest
+            .slice(0, m)
+            .join(byLetter ? '' : ' ')
+            .trim()
+        while (k > 0 && g.measureText(join(k)).width > room) k--
+        if (!k) break
+        lines.push(join(k))
+        rest = rest.slice(k)
+      }
+      if (!rest.length) return { lines, size }
+    }
+  }
+  return { lines: [text.slice(0, 5), text.slice(5, 9), text.slice(9)].filter(Boolean), size: 26 }
+}
+
 export class PartyStage {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(38, 2, 0.3, 120)
   private actors = new Map<string, Actor>()
   private props: Partial<Record<GameId | 'wheel', Prop>> = {}
+  /** 지금 룰렛에 그려진 벌칙들 */
+  private wheelOf = ''
   private eye = new THREE.Vector3(0, 3.3, 14)
   readonly look = new THREE.Vector3(0, 1.7, 0)
   private t = 0
@@ -257,8 +288,14 @@ export class PartyStage {
 
     const playing = s.phase === 'count' || s.phase === 'play' || s.phase === 'over'
     const key = s.phase === 'wheel' ? 'wheel' : playing ? s.game : null
+    // 벌칙이 바뀌었으면 룰렛을 새로 그려요
+    if (key === 'wheel' && this.wheelOf !== pensOf(s).join('|')) {
+      this.wheelOf = pensOf(s).join('|')
+      this.props.wheel?.root.removeFromParent()
+      delete this.props.wheel
+    }
     if (key && !this.props[key]) {
-      this.props[key] = this.build(key)
+      this.props[key] = this.build(key, s)
       this.scene.add(this.props[key]!.root)
     }
     for (const [k, p] of Object.entries(this.props)) p.root.visible = k === key
@@ -417,7 +454,7 @@ export class PartyStage {
     return o
   }
 
-  private build(k: GameId | 'wheel'): Prop {
+  private build(k: GameId | 'wheel', s: PartyState): Prop {
     return {
       bomb: () => this.bomb(),
       croc: () => this.croc(),
@@ -425,7 +462,7 @@ export class PartyStage {
       nunchi: () => this.buzzer(),
       race: () => this.track(),
       ten: () => this.watch(),
-      wheel: () => this.wheel(),
+      wheel: () => this.wheel(pensOf(s)),
     }[k]()
   }
 
@@ -740,34 +777,44 @@ export class PartyStage {
     }
   }
 
-  private wheel(): Prop {
+  private wheel(pens: string[]): Prop {
     const root = new THREE.Group()
-    const n = PENALTIES.length
+    const n = pens.length
     const c = document.createElement('canvas')
     c.width = c.height = 1024
     const g = c.getContext('2d')!
-    PENALTIES.forEach((text, i) => {
-      const a0 = (i / n) * Math.PI * 2 - Math.PI / 2 - Math.PI / n
-      g.fillStyle = FUN[i % FUN.length]
-      g.beginPath()
-      g.moveTo(512, 512)
-      g.arc(512, 512, 512, a0, a0 + (Math.PI * 2) / n)
-      g.fill()
-      g.save()
-      g.translate(512, 512)
-      g.rotate((i / n) * Math.PI * 2)
-      g.fillStyle = '#2a1a3a'
-      g.textAlign = 'center'
-      g.font = `62px ${TITLE_FONT}`
-      const words = text.split(' ')
-      const half = Math.ceil(words.length / 2)
-      const lines = text.length > 6 ? [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean) : [text]
-      lines.forEach((l, j) => g.fillText(l, 0, -350 + j * 66))
-      g.restore()
-    })
+    const paint = () =>
+      pens.forEach((text, i) => {
+        const a0 = (i / n) * Math.PI * 2 - Math.PI / 2 - Math.PI / n
+        // 첫 칸과 마지막 칸이 같은 색으로 붙지 않게
+        g.fillStyle = FUN[i === n - 1 && i % FUN.length === 0 ? 1 : i % FUN.length]
+        g.beginPath()
+        g.moveTo(512, 512)
+        g.arc(512, 512, 512, a0, a0 + (Math.PI * 2) / n)
+        g.fill()
+        g.save()
+        g.translate(512, 512)
+        g.rotate((i / n) * Math.PI * 2)
+        g.fillStyle = '#2a1a3a'
+        g.textAlign = 'center'
+        // 칸에 들어갈 만큼만 크게. 안 되면 두세 줄로 나눠요
+        const { lines, size } = fitLines(g, text, (y) => 2 * y * Math.tan(Math.PI / n) * 0.86)
+        g.font = `${size}px ${TITLE_FONT}`
+        lines.forEach((l, j) => g.fillText(l, 0, -418 + size * 0.36 + j * size * 1.08))
+        g.restore()
+      })
+    paint()
     const map = new THREE.CanvasTexture(c)
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
+    // 직접 적은 글자는 글씨체를 아직 안 받았을 수 있어요. 받으면 다시 그려요
+    void document.fonts
+      .load(`62px ${TITLE_FONT}`, pens.join(''))
+      .then(() => {
+        paint()
+        map.needsUpdate = true
+      })
+      .catch(() => {})
     const disc = new THREE.Group()
     const front = new THREE.Mesh(new THREE.CircleGeometry(2.05, 72), new THREE.MeshBasicMaterial({ map, toneMapped: false }))
     front.position.z = 0.17

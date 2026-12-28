@@ -121,7 +121,9 @@ export type World = {
 export async function createWorld(el: HTMLElement, name: string, look: Look): Promise<World> {
   const coarse = matchMedia('(pointer: coarse)').matches
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
+  /** 또렷함: 화면 점 하나에 그리는 점의 수. 아이폰처럼 점이 촘촘한 폰은 더 또렷하게 */
+  const sharp = Math.min(devicePixelRatio, coarse && devicePixelRatio >= 3 ? 2 : 1.75)
+  renderer.setPixelRatio(sharp)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   // 고른 색이 탁해지지 않고 그대로 보이는 방식
@@ -439,17 +441,45 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let t = 0
   const pos = me.root.position
 
-  // 느린 폰이면 스스로 해상도와 그림자를 낮춰요
+  // 느린 폰이면 스스로 낮춰요. 화면이 뿌예지는 해상도는 조금만 낮춰요
+  let res = sharp
+  const resolution = (k: number) => {
+    let old = res
+    return {
+      down: () => {
+        old = res
+        renderer.setPixelRatio((res = Math.max(1, sharp * k)))
+      },
+      up: () => renderer.setPixelRatio((res = old)),
+    }
+  }
+  const STEPS = [
+    { down: () => camp.thin(true), up: () => camp.thin(false) },
+    resolution(0.8),
+    { down: () => (camp.sun.castShadow = false), up: () => (camp.sun.castShadow = true) },
+    resolution(0.62),
+  ]
   let slow = 0
-  let level = 0
+  let frames = 0
+  let next = 0
+  let tried = -1
+  let before = 0
+  let settled = false
   const ease = (ms: number) => {
-    slow = slow * 0.97 + ms * 0.03
-    if (slow < 30 || level > 2 || t < 4) return
-    level++
-    slow = 0
-    if (level === 2) camp.thin()
-    if (level === 3) camp.sun.castShadow = false
-    else renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), level === 1 ? 1.25 : 1))
+    slow = frames++ ? slow * 0.97 + ms * 0.03 : ms
+    if (settled || t < 5 || frames < 120) return
+    if (tried >= 0) {
+      const helped = slow < before * 0.93
+      if (!helped) STEPS[tried].up()
+      tried = -1
+      // 저전력 모드의 아이폰은 폰이 빨라도 1초에 30번만 그려요. 낮춰도 그대로면 폰이 느린 게 아니라서 그만둬요
+      if (!helped && slow < 45) return void (settled = true)
+    }
+    if (slow < 30 || next === STEPS.length) return
+    before = slow
+    tried = next++
+    STEPS[tried].down()
+    frames = 0
   }
 
   const frame = () => {

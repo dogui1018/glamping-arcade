@@ -4,6 +4,7 @@ import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGlb } from './people'
+import { softDot } from './softDot'
 import { hourNow, lightAt, type Light } from './daylight'
 import { MemoryChest } from './places'
 import { catchModel } from './fishing'
@@ -173,14 +174,11 @@ function groundTexture() {
 }
 
 const glowTexture = () =>
-  canvasTexture(128, 128, (g) => {
-    const a = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-    a.addColorStop(0, 'rgba(255,255,255,1)')
-    a.addColorStop(0.25, 'rgba(255,255,255,0.45)')
-    a.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = a
-    g.fillRect(0, 0, 128, 128)
-  })
+  softDot([
+    [0, 1],
+    [0.25, 0.45],
+    [1, 0],
+  ])
 
 export async function buildCamp(scene: THREE.Scene, { phone = false } = {}) {
   const blockers: Blocker[] = []
@@ -552,7 +550,7 @@ export async function buildCamp(scene: THREE.Scene, { phone = false } = {}) {
     bell,
     wishes,
     glowMap,
-    thin: () => nature.thin(),
+    thin: (on: boolean) => nature.thin(on),
     face: (eye: THREE.Vector3 | null, aim: THREE.Vector3) => nature.face(eye, aim),
     night: () => now.night,
   }

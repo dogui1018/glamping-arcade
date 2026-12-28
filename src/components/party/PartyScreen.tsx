@@ -176,9 +176,28 @@ function PartyEditor({ code }: { code: string }) {
       {/* 위쪽 줄 */}
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })}>
         <IconButton icon="back" label={joined ? '캠핑장으로 돌아가기' : '처음으로'} size={34} onClick={() => router.push(joined ? `/r/${code}` : '/')} />
-        <h1 className={css({ fontFamily: 'title', fontSize: '21px', lineHeight: '28px', textShadow: '0 2px 3px rgba(20,10,4,0.6)' })}>캐릭터 꾸미기</h1>
-        <span className={css({ fontSize: '12px', marginLeft: '1', color: '#E9CFA2' })}>{code} 캠프</span>
-        <span className={css({ flex: 1 })} />
+        <h1 className={css({ srOnly: true })}>캐릭터 꾸미기</h1>
+        <input
+          aria-label="내 이름 (닉네임)"
+          placeholder="친구들에게 보일 이름"
+          maxLength={10}
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+          className={css({
+            flex: 1,
+            minWidth: 0,
+            borderRadius: '6px',
+            paddingInline: '3',
+            height: '36px',
+            maxWidth: '340px',
+            marginRight: 'auto',
+            fontSize: '16px',
+            outline: 'none',
+            _focus: { borderColor: '#D8562A !important' },
+            _placeholder: { color: '#8A6440' },
+          })}
+          style={{ background: '#FBF0D8', border: `2px solid ${C.outline}`, color: C.text }}
+        />
         {others.length > 0 && (
           <button type="button" onClick={() => setPanel('resume')} className={smallBtn} style={frameStyle('wood')}>
             이어서 하기
@@ -189,18 +208,13 @@ function PartyEditor({ code }: { code: string }) {
             내 번호
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => update(randomLook(gender))}
-          className={smallBtn}
-          style={{ ...frameStyle('wood'), background: 'linear-gradient(180deg, #3F8A71, #28594A)', borderColor: '#A9D3B0', boxShadow: '0 4px 0 #173A2F' }}
-        >
-          랜덤
-        </button>
         <FullscreenButton style={{ height: 32, fontSize: 12 }} />
+        <PixelButton onClick={confirm} className={css({ height: '36px', fontSize: '15px', paddingInline: '18px', paddingBlock: '0', flexShrink: 0, whiteSpace: 'nowrap' })}>
+          {joined ? '캠핑장으로' : '입장하기'}
+        </PixelButton>
       </header>
 
-      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '2fr 3fr', gap: '3' })}>
+      <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '1fr 1.9fr', gap: '3' })}>
         {/* 왼쪽: 고른 캐릭터 = 나 */}
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
           <div
@@ -212,10 +226,18 @@ function PartyEditor({ code }: { code: string }) {
             }}
           >
             <PartyStage look={look} name={myName || '내 캐릭터'} />
-            <div className={css({ position: 'absolute', top: '2', left: '2', display: 'flex', alignItems: 'center', gap: '1', pointerEvents: 'none' })}>
-              <span className={css({ fontFamily: 'title', fontSize: '14px', lineHeight: '24px', paddingInline: '12px', color: '#46281A' })} style={frameStyle('cloth')}>
-                {myName || '나'}
-              </span>
+            <div className={css({ position: 'absolute', top: '2', right: '2', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' })}>
+              <button
+                type="button"
+                onClick={() => update(randomLook(gender))}
+                className={smallBtn}
+                style={{ ...frameStyle('wood'), background: 'linear-gradient(180deg, #3F8A71, #28594A)', borderColor: '#A9D3B0', boxShadow: '0 4px 0 #173A2F' }}
+              >
+                랜덤
+              </button>
+              <button type="button" onClick={() => update(defaultLook(GENDER_ID[gender]))} className={smallBtn} style={frameStyle('wood')}>
+                초기화
+              </button>
             </div>
           </div>
 
@@ -230,7 +252,7 @@ function PartyEditor({ code }: { code: string }) {
                   aria-checked={on}
                   onClick={() => setGender(g)}
                   className={css({
-                    height: '48px',
+                    height: '44px',
                     marginBottom: '4px',
                     color: '#FFF6E2',
                     cursor: 'pointer',
@@ -245,7 +267,7 @@ function PartyEditor({ code }: { code: string }) {
                   })}
                   style={frameStyle(on ? 'ember' : 'wood')}
                 >
-                  <Portrait look={looks[g]} crop="head" className={css({ height: '42px', width: '42px' })} />
+                  <Portrait look={looks[g]} crop="head" className={css({ height: '38px', width: '38px' })} />
                   {g}자
                 </button>
               )
@@ -255,31 +277,6 @@ function PartyEditor({ code }: { code: string }) {
 
         {/* 오른쪽: 꾸미기 */}
         <section className={css({ display: 'flex', flexDirection: 'column', gap: '2', minHeight: 0 })}>
-          <div className={css({ display: 'flex', alignItems: 'center', gap: '2' })}>
-            <input
-              aria-label="내 이름 (닉네임)"
-              placeholder="친구들에게 보일 이름"
-              maxLength={10}
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              className={css({
-                flex: 1,
-                minWidth: 0,
-                borderRadius: '6px',
-                paddingInline: '3',
-                height: '36px',
-                fontSize: '16px',
-                outline: 'none',
-                _focus: { borderColor: '#D8562A !important' },
-                _placeholder: { color: '#8A6440' },
-              })}
-              style={{ background: '#FBF0D8', border: `2px solid ${C.outline}`, color: C.text }}
-            />
-            <button type="button" onClick={() => update(defaultLook(GENDER_ID[gender]))} className={smallBtn} style={frameStyle('wood')}>
-              초기화
-            </button>
-          </div>
-
           <div
             role="tablist"
             aria-label="꾸미기 항목"
@@ -388,10 +385,6 @@ function PartyEditor({ code }: { code: string }) {
               </>
             )}
           </div>
-
-          <PixelButton block onClick={confirm} className={css({ fontSize: '16px', marginBottom: '4px' })}>
-            {joined ? '이 모습으로 캠핑장 돌아가기' : '이 모습으로 입장하기'}
-          </PixelButton>
         </section>
       </div>
       {panel === 'resume' && (
@@ -459,7 +452,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** 고르는 칸의 그림. PC처럼 세로가 넉넉하면 커져요 */
-const thumb = css({ display: 'block', height: 'clamp(50px, 12dvh, 104px)', aspectRatio: '1' })
+// 너비를 비율(aspect-ratio)로 두면 사파리가 칸을 넓게 잡아서 그림이 왼쪽으로 쏠려요. 너비도 직접 적어요
+const thumb = css({ display: 'block', width: 'clamp(64px, 19dvh, 116px)', height: 'clamp(64px, 19dvh, 116px)', marginInline: 'auto' })
 
 /** 내 캐릭터에 입혀 본 그림으로 고르는 칸 */
 function Picks<T extends string>({
