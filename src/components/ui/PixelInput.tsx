@@ -7,7 +7,9 @@ const field = css({
   width: '100%',
   bg: 'bg.panelAlt',
   color: 'fg.default',
-  textStyle: 'body',
+  fontFamily: 'body',
+  fontSize: '16px', // 이보다 작으면 아이폰이 글을 쓸 때 화면을 확대해요
+  lineHeight: '1.5',
   borderWidth: 'thin',
   borderStyle: 'solid',
   borderColor: 'fg.muted',

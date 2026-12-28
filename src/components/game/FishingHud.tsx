@@ -31,7 +31,7 @@ export function FishingHud({ code }: { code: string }) {
     }
     if (step === 'cast')
       return next(CAST_TIME, () => {
-        sfx.splash()
+        sfx.plop()
         fishing.setState({ step: 'wait', wait: 2.4 + Math.random() * 4 })
       })
     if (step === 'wait')
@@ -47,10 +47,10 @@ export function FishingHud({ code }: { code: string }) {
       })
     if (step === 'reel')
       return next(REEL_TIME, () => {
-        sfx.splash()
-        setTimeout(sfx.win, 350)
         fishing.setState({ step: 'got' })
         const { kind, cm } = fishing.getState()
+        if (kind === 'boot' || kind === 'sock') sfx.junk()
+        else sfx.caught()
         const { fresh, record, saved } = recordCatch(code, kind, cm)
         setNote(record ? ' 오늘의 월척!' : fresh ? ' 도감에 새로 담았어요!' : '')
         // 간판이 바뀌었으니 친구들도 새로 받게 해요
@@ -69,7 +69,7 @@ export function FishingHud({ code }: { code: string }) {
     if (now === 'bite') {
       let roll = Math.random() * CATCH.reduce((n, c) => n + c.weight, 0)
       const c = CATCH.find((x) => (roll -= x.weight) < 0) ?? CATCH[0]
-      sfx.splash()
+      sfx.reel(REEL_TIME)
       return fishing.setState({ step: 'reel', kind: c.kind, cm: c.size ? Math.round(c.size[0] + Math.random() ** 1.6 * (c.size[1] - c.size[0])) : 0 })
     }
     sfx.jump()

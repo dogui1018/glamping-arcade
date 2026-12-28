@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { css } from 'styled-system/css'
+import { css, cx } from 'styled-system/css'
 import { PixelButton, PixelTextarea, frameStyle, toast } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { scene3d } from '@/game/scene3d'
@@ -88,20 +88,23 @@ function WishPanel({ code, onBack }: { code: string; onBack: () => void }) {
         <section
           aria-label="새해 소원"
           style={{ ...frameStyle('dialog'), right: 'calc(14px + env(safe-area-inset-right))' }}
-          className={css({
-            position: 'absolute',
-            top: '62px',
-            bottom: 'calc(14px + env(safe-area-inset-bottom))',
-            width: 'min(400px, 48vw)',
-            maxHeight: '460px',
-            marginBlock: 'auto',
-            pointerEvents: 'auto',
-            padding: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '9px',
-            color: 'cream',
-          })}
+          className={cx(
+            'typing-top',
+            css({
+              position: 'absolute',
+              top: '62px',
+              bottom: 'calc(14px + env(safe-area-inset-bottom))',
+              width: 'min(400px, 48vw)',
+              maxHeight: '460px',
+              marginBlock: 'auto',
+              pointerEvents: 'auto',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '9px',
+              color: 'cream',
+            }),
+          )}
         >
           <div className={css({ flexShrink: 0, '& textarea': { fontFamily: 'hand', fontSize: '22px !important', lineHeight: 1.3 } })}>
             <PixelTextarea label="내 새해 소원" placeholder="올해는 꼭 취뽀!" maxLength={WISH_MAX} rows={2} value={body} onChange={(e) => setText(e.target.value)} />
@@ -111,7 +114,10 @@ function WishPanel({ code, onBack }: { code: string; onBack: () => void }) {
           </PixelButton>
           <ul
             aria-label="걸린 소원"
-            className={css({ flex: 1, minHeight: 0, overflowY: 'auto', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: '6px', listStyle: 'none' })}
+            className={cx(
+              'typing-hide',
+              css({ flex: 1, minHeight: 0, overflowY: 'auto', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: '6px', listStyle: 'none' }),
+            )}
           >
             {!list.length && <li className={css({ margin: 'auto', color: 'fg.muted', fontSize: '14px' })}>아직 걸린 소원이 없어요</li>}
             {list.map((w) => (

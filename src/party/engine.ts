@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
-import { COUNT_TIME, GAMES, MAX_PLAYERS, PENALTIES, RACE_GOAL, SPIN_TIME, TEETH, type GameId } from './games'
+import { COUNT_TIME, GAMES, MAX_PLAYERS, RACE_GOAL, SPIN_TIME, TEETH, type GameId } from './games'
+import { editPenalties, savePenalties, tidyPenalties, usePenalties, type PenaltyEdit } from './penalties'
 
 /**
  * 같이 하는 게임의 진행. 서버 없이, 게임을 연 사람(방장)의 휴대폰이 규칙을 맡아요.
@@ -35,8 +36,11 @@ export type PartyState = {
   losers: string[]
   why: string
   penalty: number | null
+  /** 룰렛에 들어간 벌칙. 마지막은 늘 통과예요 */
+  pens?: string[]
 }
-type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true; pass?: true }
+export const pensOf = (s: PartyState) => tidyPenalties(s.pens)
+type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true; pass?: true; pens?: PenaltyEdit }
 
 type Store = {
   state: PartyState | null
@@ -77,6 +81,7 @@ function show(next: PartyState) {
   const now = performance.now()
   const phase = !old || old.gid !== next.gid || old.phase !== next.phase
   const turn = phase || old.d.turn !== next.d.turn
+  if (next.pens) savePenalties(pensOf(next))
   party.setState({ state: next, phaseAt: phase ? now : phaseAt, turnAt: turn ? now : turnAt, taps: phase && next.phase === 'count' ? {} : taps, notice: '' })
 }
 function commit(patch: Partial<PartyState>) {
@@ -207,14 +212,15 @@ function handle(id: string, v: Input) {
     if (s.phase === 'play' && s.d.turn === id) botTurn()
     return
   }
+  if (v.pens && s.phase !== 'wheel') return commit({ pens: editPenalties(pensOf(s), v.pens) })
   if (v.pass && s.phase === 'over' && s.losers.includes(id)) {
     // 벌칙 면제권: 나만 빠져요. 아무도 안 남으면 룰렛이 '이번엔 통과!'에 멈춰요
     const losers = s.losers.filter((l) => l !== id)
     const why = `${s.players.find((p) => p.id === id)!.name}님은 면제권을 썼어요!`
-    return losers.length ? commit({ losers, why }) : commit({ phase: 'wheel', penalty: PENALTIES.length - 1, why: '면제권 사용!' })
+    return losers.length ? commit({ losers, why }) : commit({ phase: 'wheel', penalty: pensOf(s).length - 1, why: '면제권 사용!' })
   }
   if (v.wheel && (s.phase === 'over' || s.phase === 'wheel')) {
-    if (s.phase === 'over') commit({ phase: 'wheel', penalty: Math.floor(Math.random() * PENALTIES.length) })
+    if (s.phase === 'over') commit({ phase: 'wheel', penalty: Math.floor(Math.random() * pensOf(s).length) })
     return
   }
   if (s.phase !== 'play') return
@@ -322,7 +328,19 @@ export function openGame(game: GameId) {
   if (!me) return
   calm()
   secret = { ...secret, waiting: [], times: {}, lastLoser: '' }
-  show({ gid: crypto.randomUUID().slice(0, 8), n: 0, host: me.id, game, phase: 'lobby', players: [me], d: {}, losers: [], why: '', penalty: null })
+  show({
+    gid: crypto.randomUUID().slice(0, 8),
+    n: 0,
+    host: me.id,
+    game,
+    phase: 'lobby',
+    players: [me],
+    d: {},
+    losers: [],
+    why: '',
+    penalty: null,
+    pens: usePenalties.getState().list,
+  })
   commit({})
   clearInterval(beat)
   beat = setInterval(() => {
@@ -335,6 +353,11 @@ export function join() {
   if (!me || Date.now() - asked < 400) return
   asked = Date.now()
   send({ join: me.name })
+}
+/** 벌칙 더하고 빼기. 게임을 열기 전이면 내 휴대폰의 목록만 바꿔 두고, 게임을 열 때 모두에게 알려요 */
+export function changePenalties(edit: PenaltyEdit) {
+  if (inGame(party.getState())) send({ pens: edit })
+  else savePenalties(editPenalties(usePenalties.getState().list, edit))
 }
 const BOTS = ['양순봇', '구름봇', '보리봇']
 export function addBot() {

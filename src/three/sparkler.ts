@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { softDot } from './softDot'
 import type { Person } from './people'
 
 const N = 130
@@ -31,7 +32,12 @@ const pictures = () =>
       }
       g.fill()
     }),
-    halo: draw((g) => soft(g, 0.12, 0.42)),
+    halo: softDot([
+      [0, 1],
+      [0.12, 0.9],
+      [0.42, 0.22],
+      [1, 0],
+    ]),
   })
 const POPS = ['#ff5f9e', '#3fb6ff', '#ffc022', '#9a6bff', '#3fdc94'].map((c) => new THREE.Color(c))
 

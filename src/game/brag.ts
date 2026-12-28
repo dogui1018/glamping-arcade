@@ -1,4 +1,4 @@
-import { PENALTIES } from '@/party/games'
+import { tidyPenalties } from '@/party/penalties'
 import { CATCH, LOOT, type Kind, type Loot } from './fishing'
 
 /** 새해 운세 */
@@ -77,7 +77,7 @@ export const ALL_WORDS = [
   ...ROAST_SAY.flat(),
   ...FORTUNES.flat(),
   ...LUCKY,
-  ...PENALTIES,
+  ...tidyPenalties(null),
   ...LOOT.map((l) => l.name),
   '나는벌칙안받는다보물상자에서나왔어요오늘의월척',
   '새해 운세 행운은 물건 · 0123456789cm?!…',

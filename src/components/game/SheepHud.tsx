@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { css } from 'styled-system/css'
+import { css, cx } from 'styled-system/css'
 import { isPartyId, normalizeLook } from '@/characters/look'
 import { Portrait } from '@/components/party/Portrait'
 import { PixelButton, PixelTextarea, frameStyle, toast } from '@/components/ui'
@@ -208,26 +208,29 @@ function BlessHud({ code, onBack }: { code: string; onBack: () => void }) {
         <section
           aria-label="덕담 쓰기"
           style={{ ...frameStyle('dialog'), right: 'calc(14px + env(safe-area-inset-right))' }}
-          className={css({
-            position: 'absolute',
-            top: '62px',
-            bottom: 'calc(14px + env(safe-area-inset-bottom))',
-            width: 'min(440px, 54vw)',
-            maxHeight: '420px',
-            marginBlock: 'auto',
-            pointerEvents: 'auto',
-            padding: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '9px',
-            color: 'cream',
-          })}
+          className={cx(
+            'typing-top',
+            css({
+              position: 'absolute',
+              top: '62px',
+              bottom: 'calc(14px + env(safe-area-inset-bottom))',
+              width: 'min(440px, 54vw)',
+              maxHeight: '420px',
+              marginBlock: 'auto',
+              pointerEvents: 'auto',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '9px',
+              color: 'cream',
+            }),
+          )}
         >
           {!friends.length ? (
             <p className={css({ margin: 'auto', color: 'fg.muted', fontSize: '15px', textAlign: 'center' })}>아직 친구가 없어요. 친구가 들어오면 덕담을 쓸 수 있어요.</p>
           ) : (
             <>
-              <div role="radiogroup" aria-label="누구에게" className={css({ display: 'flex', gap: '8px', overflowX: 'auto', flexShrink: 0 })}>
+              <div role="radiogroup" aria-label="누구에게" className={cx('typing-hide', css({ display: 'flex', gap: '8px', overflowX: 'auto', flexShrink: 0 }))}>
                 {friends.map((f) => {
                   const on = f.id === to
                   return (

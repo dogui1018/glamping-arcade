@@ -17,6 +17,7 @@ import type { PartyStage } from '@/three/partyStage'
 import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
 import { Coin, aroundHand, frameStyle, toast } from '@/components/ui'
 import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
+import { openPenalties } from '@/party/penalties'
 import { refreshFish, useFish } from '@/quest/fish'
 import { refreshWishes, useWishes } from '@/quest/wishes'
 import { useProgress } from '@/quest/useProgress'
@@ -230,12 +231,13 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
 
   // 레트로 TV: 게임에 들어가 있으면 캠프 대신 무대를 그려요
   useEffect(() => {
+    openPenalties(code)
     setMe(myId ? { id: myId, name: me.nickname } : null)
     return () => {
       leaveGame()
       setMe(null)
     }
-  }, [myId, me])
+  }, [myId, me, code])
   const playing = useParty(inGame)
   const notice = useParty((s) => s.notice)
   useEffect(() => {

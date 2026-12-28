@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { css } from 'styled-system/css'
+import { css, cx } from 'styled-system/css'
 import { PixelButton, PixelTextarea, frameStyle, toast } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { SEAL_TIME, scene3d } from '@/game/scene3d'
@@ -104,20 +104,23 @@ export function PhotoHud() {
         <section
           aria-label="사진 남기기"
           style={{ ...frameStyle('dialog'), right: 'calc(14px + env(safe-area-inset-right))' }}
-          className={css({
-            position: 'absolute',
-            top: '62px',
-            bottom: 'calc(14px + env(safe-area-inset-bottom))',
-            width: 'min(460px, 54vw)',
-            maxHeight: '560px',
-            marginBlock: 'auto',
-            pointerEvents: 'auto',
-            padding: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            color: 'cream',
-          })}
+          className={cx(
+            'typing-top',
+            css({
+              position: 'absolute',
+              top: '62px',
+              bottom: 'calc(14px + env(safe-area-inset-bottom))',
+              width: 'min(460px, 54vw)',
+              maxHeight: '560px',
+              marginBlock: 'auto',
+              pointerEvents: 'auto',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              color: 'cream',
+            }),
+          )}
         >
           <div className={css({ flex: 1, minHeight: '84px', display: 'flex', gap: '8px' })}>
             {/* 고른 사진은 자르지 않고 전부 보여줘요 */}
@@ -178,7 +181,7 @@ export function PhotoHud() {
             <ul
               ref={strip}
               aria-label="고른 사진들"
-              className={css({ display: 'flex', gap: '6px', overflowX: 'auto', listStyle: 'none', flexShrink: 0, touchAction: 'pan-x', paddingBottom: '2px' })}
+              className={cx('typing-hide', css({ display: 'flex', gap: '6px', overflowX: 'auto', listStyle: 'none', flexShrink: 0, touchAction: 'pan-x', paddingBottom: '2px' }))}
             >
               {picks.map((p, i) => (
                 <li key={p.id} className={css({ flexShrink: 0 })}>

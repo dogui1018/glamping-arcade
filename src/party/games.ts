@@ -14,9 +14,6 @@ export const GAMES: { id: GameId; name: string; icon: Glyph; how: string }[] = [
 export const eul = (w: string) => `${w}${(w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'}`
 export const gameInfo = (id: GameId) => GAMES.find((g) => g.id === id)!
 
-/** 벌칙 룰렛. 술을 안 마시는 친구도 할 수 있게 섞었어요 */
-export const PENALTIES = ['한 잔 마시기', '노래 한 소절', '10초 댄스', '설거지 당번', '물 한 잔 원샷', '성대모사', '벌칙 지목권', '이번엔 통과!']
-
 export const TEETH = 12
 export const RACE_GOAL = 50
 /** 병과 룰렛이 도는 시간, 시작 전 셋 세는 시간 (초) */

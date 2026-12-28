@@ -12,6 +12,8 @@ const btn = css({
   fontSize: '12px',
   fontWeight: 700,
   cursor: 'pointer',
+  whiteSpace: 'nowrap',
+  '@media (max-width: 760px)': { paddingInline: '6px', fontSize: '11px' },
   bg: 'rgba(74,46,28,0.92)',
   color: '#FFF4DC',
   border: '1.5px solid #D9A75F',

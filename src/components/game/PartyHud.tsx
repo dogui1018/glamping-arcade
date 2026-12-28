@@ -5,9 +5,10 @@ import { css } from 'styled-system/css'
 import { Icon, PixelButton, frameStyle } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { sfx } from '@/game/sound'
-import { addBot, dropPlayer, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
-import { COUNT_TIME, GAMES, PEEK_TIME, PENALTIES, RACE_GOAL, SPIN_TIME, eul, gameInfo, type GameId } from '@/party/games'
+import { pensOf, addBot, dropPlayer, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
+import { COUNT_TIME, GAMES, PEEK_TIME, RACE_GOAL, SPIN_TIME, eul, gameInfo, type GameId } from '@/party/games'
 import { spendPass, useFish } from '@/quest/fish'
+import { PenaltyPanel } from './PenaltyPanel'
 import { BIG, PlaceHud } from './PlaceHud'
 
 /** 화면이 스스로 다시 그려지게 하는 시계 (초) */
@@ -50,6 +51,8 @@ export function PartyHud({ code }: { code: string }) {
 }
 
 function Menu({ status, onPick, onBack }: { status: string; onPick: (g: GameId) => void; onBack: () => void }) {
+  const [editing, setEditing] = useState(false)
+  if (editing) return <Editing onClose={() => setEditing(false)} />
   return (
     <PlaceHud
       status={status}
@@ -59,7 +62,7 @@ function Menu({ status, onPick, onBack }: { status: string; onPick: (g: GameId) 
           className={css({
             position: 'absolute',
             left: '50%',
-            top: '56%',
+            top: '50%',
             transform: 'translate(-50%, -50%)',
             width: 'min(760px, 92vw)',
             display: 'grid',
@@ -98,15 +101,26 @@ function Menu({ status, onPick, onBack }: { status: string; onPick: (g: GameId) 
           ))}
         </ul>
       }
-    />
+    >
+      <PixelButton variant="secondary" className={small} onClick={() => setEditing(true)}>
+        벌칙 정하기
+      </PixelButton>
+    </PlaceHud>
   )
+}
+
+/** 벌칙을 적는 동안에는 뒤의 버튼을 치워요 */
+function Editing({ onClose }: { onClose: () => void }) {
+  return <PlaceHud status="" onBack={onClose} body={<PenaltyPanel onClose={onClose} />} />
 }
 
 function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () => void }) {
   const [picking, setPicking] = useState(false)
+  const [editing, setEditing] = useState(false)
   const g = gameInfo(s.game)
   const bots = s.players.filter((p) => p.bot).length
   const enough = s.players.length > 1
+  if (editing) return <Editing onClose={() => setEditing(false)} />
   if (picking)
     return (
       <Menu
@@ -176,6 +190,9 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
       {host ? (
         <>
           <div className={css({ display: 'flex', flexDirection: 'column', gap: '6px' })}>
+            <PixelButton variant="secondary" className={small} onClick={() => setEditing(true)}>
+              벌칙 정하기
+            </PixelButton>
             <PixelButton variant="secondary" className={small} onClick={() => setPicking(true)}>
               게임 바꾸기
             </PixelButton>
@@ -188,9 +205,14 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
           </PixelButton>
         </>
       ) : (
-        <span style={frameStyle('bubble')} className={css({ paddingInline: '14px', paddingBlock: '7px', fontFamily: 'title', color: 'cream', fontSize: '16px' })}>
-          방장이 곧 시작해요
-        </span>
+        <>
+          <PixelButton variant="secondary" className={small} onClick={() => setEditing(true)}>
+            벌칙 정하기
+          </PixelButton>
+          <span style={frameStyle('bubble')} className={css({ paddingInline: '14px', paddingBlock: '7px', fontFamily: 'title', color: 'cream', fontSize: '16px' })}>
+            방장이 곧 시작해요
+          </span>
+        </>
       )}
     </PlaceHud>
   )
@@ -249,7 +271,7 @@ function Round({ code, s, host, onBack }: { code: string; s: PartyState; host: b
     status = `${names(s, s.losers)} · ${s.why}`
   } else if (s.phase === 'wheel') {
     hot = age > SPIN_TIME
-    status = hot ? `${names(s, s.losers)}: ${PENALTIES[s.penalty ?? 0].replace(/!$/, '')}!` : '두구두구두구…'
+    status = hot ? `${names(s, s.losers)}: ${(pensOf(s)[s.penalty ?? 0] ?? '').replace(/!$/, '')}!` : '두구두구두구…'
   } else if (game === 'bomb') {
     hot = myTurn
     status = myTurn ? '폭탄이 왔어요! 친구를 눌러 던지세요!' : `${names(s, [d.turn!])}님이 폭탄을 들고 있어요`
