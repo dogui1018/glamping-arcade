@@ -8,14 +8,14 @@ import type { Person } from './people'
 /** 스팟을 열면 창 대신 그 자리로 다가가요: 캐릭터가 설 곳, 보는 쪽, 카메라 자리와 보는 곳 */
 type V3 = [number, number, number]
 export const CLOSEUP: Partial<Record<SpotId, { x: number; z: number; face: number; eye: V3; look: V3 }>> = {
-  fire: { x: 1.4, z: -2.2, face: 0, eye: [0, 2.5, 5.9], look: [0, 1.3, -1.6] },
+  fire: { x: 2, z: -1.85, face: 0, eye: [0, 2.5, 5.9], look: [0, 1.3, -1.6] },
   sheep: { x: -3.4, z: 14.6, face: -2.35, eye: [-1.7, 2.7, 19.4], look: [-3.5, 2, 13] },
   arcade: { x: 6.3, z: -2.9, face: 2.75, eye: [8.3, 2.5, 1.6], look: [8.3, 1.55, -5.6] },
   tent: { x: -0.4, z: -5.9, face: 0.5, eye: [1, 2.7, 2.1], look: [0.6, 2, -9] },
-  info: { x: 2.9, z: 13.2, face: 0.1, eye: [0.3, 2.3, 21.6], look: [0.3, 3.4, 6] },
+  info: { x: 0.3, z: 12.6, face: 0, eye: [0.3, 2.6, 19.6], look: [0.3, 0.75, 10.4] },
   photo: { x: -8.1, z: -1.7, face: 0.3, eye: [-8.3, 2.1, 3.2], look: [-6.1, 1.6, -2.6] },
   bell: { x: 5.6, z: 13.5, face: 1.2, eye: [8.6, 2.6, 20.4], look: [6.7, 1.95, 13.4] },
-  gate: { x: 22.6, z: 6, face: 0.5, eye: [24.6, 2.4, 12.4], look: [24, 2.3, 2] },
+  gate: { x: 22.2, z: 6.3, face: Math.PI, eye: [21.6, 2.3, -4.2], look: [21.6, 3.1, 6] },
 }
 
 const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o })
@@ -55,7 +55,7 @@ export class Skewer {
     mesh(this.stick, new THREE.CylinderGeometry(0.018, 0.03, 1.75, 8), std('#9a6a42'), 0, 0.75, 0)
     this.marsh = mesh(this.stick, new THREE.CapsuleGeometry(0.13, 0.1, 6, 18), this.skin, 0, 1.52, 0)
     this.flame = mesh(this.stick, new THREE.ConeGeometry(0.12, 0.42, 12), new THREE.MeshBasicMaterial({ color: '#ff9a3c', transparent: true, opacity: 0.85 }), 0, 1.72, 0)
-    this.stick.rotation.x = 1.12
+    this.stick.scale.setScalar(0.78) // 불꽃에 파묻히지 않는 길이
     who.bone('handslotr')?.add(this.stick)
     for (let i = 0; i < 7; i++) {
       const o = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: '#5a5262', transparent: true, opacity: 0, depthWrite: false }))
@@ -67,14 +67,28 @@ export class Skewer {
   show(on: boolean) {
     this.stick.visible = this.puff.visible = on
   }
+  private now = new THREE.Quaternion()
+  private set = false
+  /** 손이 어느 쪽으로 꺾여 있든, 구울 때는 꼬치가 불을 똑바로 향하고 꺼내면 위로 들어 올려요 */
+  private point(dt: number, up: boolean) {
+    const hand = this.stick.parent
+    if (!hand) return
+    hand.updateWorldMatrix(true, false)
+    const at = hand.getWorldPosition(new THREE.Vector3())
+    // 카메라를 보고 서 있어서, 오른손 바깥쪽으로 기울이면 얼굴을 가리지 않아요
+    const dir = up ? new THREE.Vector3(-0.34, 1, 0.1) : new THREE.Vector3(-at.x, 1.45 - at.y, -at.z)
+    const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
+    if (this.set) this.now.slerp(want, 1 - Math.exp(-8 * dt))
+    else this.now.copy(want)
+    this.set = true
+    this.stick.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.now))
+  }
   update(dt: number, t: number, heat = scene3d.getState().heat, roast = scene3d.getState().roast) {
     const v = heat * 4
     const i = Math.min(3, Math.floor(v))
     this.skin.color.lerpColors(TOAST[i], TOAST[i + 1], v - i)
-    this.marsh.scale.setScalar(1 + Math.min(heat, 0.8) * 0.28 + (roast === 'roasting' ? Math.sin(t * 9) * 0.02 : 0))
-    // 구울 때는 불 가까이, 꺼내면 들어 올려서 보여줘요
-    const tilt = roast === 'done' ? 0.25 : 1.12
-    this.stick.rotation.x += (tilt - this.stick.rotation.x) * Math.min(1, dt * 7)
+    this.marsh.scale.setScalar(2.1 + Math.min(heat, 0.8) * 0.28 + (roast === 'roasting' ? Math.sin(t * 9) * 0.02 : 0))
+    this.point(dt, roast === 'done')
     this.flame.visible = heat >= 0.8
     this.flame.scale.set(1 + Math.sin(t * 21) * 0.15, 1 + Math.sin(t * 17) * 0.2, 1)
     this.marsh.getWorldPosition(this.at)

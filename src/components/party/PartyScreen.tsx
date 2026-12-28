@@ -326,6 +326,7 @@ function PartyEditor({ code }: { code: string }) {
               <>
                 <Picks label="모자" options={HATS} value={look.hat} onPick={(hat) => update({ hat })} look={(v) => ({ ...look, hat: v })} crop="head" cols={4} locks={locks} />
                 {look.hat !== 'none' && color('hat', '모자 색')}
+                {HAT2[look.hat] && color('hat2', HAT2[look.hat]!)}
               </>
             )}
             {tab === 'face' && (
@@ -523,6 +524,9 @@ function Picks<T extends string>({
     </Field>
   )
 }
+
+/** 모자마다 따로 바꿀 수 있는 부분 */
+const HAT2: Partial<Record<Look['hat'], string>> = { jun: '챙 색', mina: '챙 색', hiker: '뒤쪽 색', elfa: '털 색', witch: '띠 색' }
 
 /** 상의마다 따로 바꿀 수 있는 포인트 부분 */
 const TOP2: Partial<Record<Look['top'], string>> = { mina: '소매와 티셔츠', jun: '소매 띠와 밑단', hiker: '줄무늬', elfa: '깃과 소매 끝', witch: '치마' }

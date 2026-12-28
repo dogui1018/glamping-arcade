@@ -25,3 +25,21 @@ export function readRoast(text: string): RoastNews | null {
 }
 /** 굽기 시작하고 지난 시간(초) → 익은 정도. 처음엔 천천히, 나중엔 확 익어요 */
 export const heatAt = (sec: number, speed: number) => Math.min(1, ((sec / 5.2) * speed) ** 1.35)
+
+/** 선착장에서 날리는 풍등: 색과 적은 글 */
+export type Lamp = { color: number; text: string }
+export const LAMP_MAX = 12
+/** [위쪽, 아래쪽] */
+export const LAMP_COLORS: [string, string][] = [
+  ['#e8743c', '#ffc46a'],
+  ['#d8434e', '#ffb089'],
+  ['#e88ab0', '#ffd9d0'],
+  ['#6f9fe0', '#e6f0ff'],
+]
+/** 새 풍등을 들었다는 소식 */
+export const LAMP_NEW = '+'
+export const packLamp = (l: Lamp) => `${l.color}:${l.text}`
+export function readLamp(text: string): Lamp | null {
+  const m = /^(\d):([\s\S]*)$/.exec(text)
+  return m && LAMP_COLORS[Number(m[1])] ? { color: Number(m[1]), text: m[2].slice(0, LAMP_MAX) || '2027' } : null
+}

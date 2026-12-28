@@ -50,7 +50,7 @@ export function SheepHud({ code, seed }: { code: string; seed: string }) {
 
   const left = QUESTS.filter((q) => !progress[q.id].done)
   const say = ended
-    ? '엔딩이 열렸어! 다 같이 영화를 보러 가자.'
+    ? '엔딩이 열렸어! 새해 광장에서 다 같이 영화를 보자.'
     : !left.length
       ? FULL
       : left.length === 3 && !QUESTS.some((q) => progress[q.id].n)

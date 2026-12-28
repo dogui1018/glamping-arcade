@@ -220,6 +220,8 @@ export class Angler {
   private drops: THREE.InstancedMesh
   private specks = Array.from({ length: 26 }, () => ({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3() }))
   private shade: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  /** 어두운 물에서도 그림자가 보이게 두르는 밝은 테두리 */
+  private rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private got?: THREE.Group
   private lid?: THREE.Object3D
   private loot?: THREE.Group
@@ -279,9 +281,15 @@ export class Angler {
     const tail = new THREE.Shape().moveTo(-0.42, 0).lineTo(-0.78, 0.2).lineTo(-0.68, 0).lineTo(-0.78, -0.2)
     this.shade = new THREE.Mesh(
       new THREE.ShapeGeometry([body as THREE.Shape, tail as THREE.Shape]).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#0f1c44', transparent: true, opacity: 0, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#07102e', transparent: true, opacity: 0, depthWrite: false }),
     )
     this.shade.renderOrder = 2
+    this.rim = new THREE.Mesh(this.shade.geometry, new THREE.MeshBasicMaterial({ color: '#a8e6ff', transparent: true, opacity: 0, depthWrite: false }))
+    this.rim.renderOrder = 1
+    this.rim.scale.set(1.16, 1, 1.45)
+    this.rim.position.y = -0.004
+    this.shade.add(this.rim)
+    this.shade.scale.setScalar(1.75)
     this.water.add(this.bob, this.line, this.drops, this.shade)
     scene.add(this.water)
   }
@@ -344,10 +352,11 @@ export class Angler {
     })
     this.ripple()
   }
-  private ripple() {
+  private wakeAt = false
+  private ripple(at = this.bob.position) {
     const r = this.rings.reduce((a, b) => (a.userData.age > b.userData.age ? a : b))
     r.userData.age = 0
-    r.position.set(this.bob.position.x, WATER + 0.01, this.bob.position.z)
+    r.position.set(at.x, WATER + 0.01, at.z)
   }
   private act() {
     const p = this.who
@@ -397,13 +406,15 @@ export class Angler {
 
     this.alert.visible = step === 'bite'
     this.alert.position.set(this.spot.x, WATER + 0.6 + Math.abs(Math.sin(t * 9)) * 0.18, this.spot.z)
-    this.alert.scale.setScalar(Math.min(1.25, age * 9))
+    this.alert.scale.setScalar(Math.min(1.7, age * 11))
 
     // 물결과 물방울
     this.ringAt -= dt
     if (this.ringAt < 0 && ['wait', 'bite', 'reel'].includes(step)) {
-      this.ripple()
-      this.ringAt = step === 'wait' ? 1.7 : 0.28
+      // 기다릴 때는 찌와 물고기 쪽에서 번갈아 물결이 일어요
+      this.wakeAt = !this.wakeAt
+      this.ripple(step === 'wait' && this.wakeAt ? this.shade.position : this.bob.position)
+      this.ringAt = step === 'wait' ? 0.75 : 0.28
       if (step === 'reel') this.splash(9)
     }
     for (const r of this.rings) {
@@ -422,11 +433,12 @@ export class Angler {
 
     // 물속 그림자가 맴돌다가 점점 가까이 와요
     const sh = this.shade
-    const seen = step === 'wait' ? Math.min(1, age) * 0.5 : step === 'bite' || step === 'reel' ? 0.55 : 0
+    const seen = step === 'wait' ? Math.min(1, age) * 0.72 : step === 'bite' || step === 'reel' ? 0.8 : 0
     sh.material.opacity += (seen - sh.material.opacity) * Math.min(1, dt * 5)
+    this.rim.material.opacity = sh.material.opacity * (0.5 + Math.sin(t * 4) * 0.12)
     if (step === 'wait') {
       const v = Math.min(1, age / this.wait)
-      const rad = 0.55 + (1 - ease(v)) * 1.7
+      const rad = 0.55 + (1 - ease(v)) * 2
       this.spin += (dt * (1.5 - v * 0.5)) / Math.max(0.8, rad)
       sh.position.set(this.spot.x + Math.cos(this.spin) * rad, WATER, this.spot.z + Math.sin(this.spin) * rad)
       sh.rotation.y = -this.spin - Math.PI / 2 + Math.sin(t * 5) * 0.12

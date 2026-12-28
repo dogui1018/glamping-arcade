@@ -6,7 +6,7 @@ import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/c
 import { gameStore, useGameStore } from '@/game/store'
 import { fishing } from '@/game/fishing'
 import { scene3d } from '@/game/scene3d'
-import { packFish, packRoast } from '@/game/together'
+import { LAMP_NEW, packFish, packLamp, packRoast } from '@/game/together'
 import { setSpeaker, shout } from '@/game/shout'
 import { holdSound, muteSound, nearFire, setVolume, sfx, startSound, stopSound } from '@/game/sound'
 import { joinLive, type LiveProfile } from '@/room/live'
@@ -155,7 +155,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           world.ring()
           sfx.bell(0.7)
         }
-        if (act === 'fish' || act === 'roast') world.friendDoing(id, act, text)
+        if (act === 'fish' || act === 'roast' || act === 'lamp') world.friendDoing(id, act, text)
         if (act === 'quest') {
           void refreshQuests(code)
           void refreshFish(code)
@@ -208,6 +208,14 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         sfx.bell()
         wire.current?.('bell')
       }
+      if (s.lampTick !== old.lampTick) {
+        const { color, text } = scene3d.getState().lamp
+        const lamp = { color, text: text.trim() || '2027' }
+        world.flyLamp(lamp)
+        scene3d.setState({ holding: false })
+        sfx.lamp()
+        wire.current?.('lamp', packLamp(lamp))
+      }
       if (s.sparkTick !== old.sparkTick) world.emote('Sparkler')
       if (s.questTick !== old.questTick) wire.current?.('quest')
       if (s.openSpot && s.openSpot !== old.openSpot) sfx.open()
@@ -219,9 +227,13 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     const offRoast = scene3d.subscribe((s, old) => {
       if (gameStore.getState().openSpot === 'fire' && s.roast !== old.roast) wire.current?.('roast', packRoast({ state: s.roast, heat: s.heat, speed: s.speed }))
     })
+    const offLamp = scene3d.subscribe((s, old) => {
+      if (gameStore.getState().openSpot === 'gate' && s.holding && !old.holding) wire.current?.('lamp', LAMP_NEW)
+    })
     return () => {
       setSpeaker(null)
       off()
+      offLamp()
       offFish()
       offRoast()
     }
@@ -260,12 +272,20 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       stage = new m.PartyStage((id) => looks.current(id))
       world.setStage(stage)
       const el = box.current!
+      // 밀어서 둘러볼 때는 누른 것으로 치지 않아요
+      let from = { x: 0, y: 0 }
+      const press = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY })
       const tap = (e: PointerEvent) => {
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 14) return
         const r = el.getBoundingClientRect()
         stage?.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
       }
-      el.addEventListener('pointerdown', tap)
-      off = () => el.removeEventListener('pointerdown', tap)
+      el.addEventListener('pointerdown', press)
+      el.addEventListener('pointerup', tap)
+      off = () => {
+        el.removeEventListener('pointerdown', press)
+        el.removeEventListener('pointerup', tap)
+      }
     })
     return () => {
       live = false
@@ -327,6 +347,22 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     const id = setInterval(() => nearFire(Math.hypot(...world.map().me)), 400)
     return () => clearInterval(id)
   }, [world])
+
+  // 카메라를 돌릴 수 있다는 걸 처음 한 번만 알려줘요
+  const free = useGameStore((s) => !s.openSpot && !s.stageClear)
+  useEffect(() => {
+    if (!world || !free) return
+    const id = setTimeout(() => {
+      try {
+        if (localStorage.getItem('glamping-look-hint')) return
+        localStorage.setItem('glamping-look-hint', '1')
+      } catch {
+        return
+      }
+      toast('화면 오른쪽을 밀면 둘러볼 수 있어요. 톡톡 두 번 누르면 돌아와요', 'info')
+    }, 6000)
+    return () => clearTimeout(id)
+  }, [world, free])
 
   const [chat, setChat] = useState(false)
   useEffect(() => {

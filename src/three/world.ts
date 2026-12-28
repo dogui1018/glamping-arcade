@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import type { Wish } from './bell'
-import { heatAt, readFish, readRoast, type FishNews, type RoastNews } from '@/game/together'
+import { LAMP_NEW, heatAt, readFish, readLamp, readRoast, type FishNews, type Lamp, type RoastNews } from '@/game/together'
+import { SkyLanterns } from './lanterns'
 import { Sparkler } from './sparkler'
 import { gameStore, type WindowId } from '@/game/store'
 import { SPOTS, type SpotId } from '@/game/spots'
@@ -16,6 +17,7 @@ import { CLOSEUP, Scroll, Skewer } from './places'
 import { ALL_WORDS, readBrag } from '@/game/brag'
 import { bragCard, chatBubble, readyFonts } from './bubble'
 import { label } from './label'
+import { LookAround } from './lookAround'
 import { Person, type ClipName } from './people'
 
 const SPEED = 5.2
@@ -39,12 +41,27 @@ const SPARK_TIME = 9
 /** 꾸미러 갔다 와도 있던 자리에서 이어가요 */
 let lastSpot: [number, number] | null = null
 /** 폭죽을 든 동안의 몸짓 */
-const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' ? 'Idle_A' : (e as ClipName))
+const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' || e === 'Count' ? 'Idle_A' : e === 'Lamp' ? 'Cheering' : (e as ClipName))
 
 /** 낚시와 마시멜로 자리. 먼저 온 친구를 피해 옆자리에 서요 */
 type Seat = [x: number, z: number]
-const FISH_SEATS: Seat[] = [18.2, 20.3, 22.4, 16.1, 24.2].map((x) => [x, 5.25])
+// 선착장 끝은 풍등 자리라서 낚시는 안쪽부터
+const FISH_SEATS: Seat[] = [18.2, 16.1, 20.3, 22.4, 24.2].map((x) => [x, 5.25])
 // 종 뒤쪽에 비스듬히 줄지어 서서, 카메라 앞을 막지 않아요
+const LAMP_SEATS: Seat[] = [
+  [22.2, 6.3],
+  [20.1, 6.3],
+  [24.1, 6.3],
+  [18, 6.3],
+]
+// 카운트다운은 광장에 나란히 서서 같이 봐요
+const COUNT_SEATS: Seat[] = [
+  [0.3, 12.6],
+  [2.1, 12.8],
+  [-1.5, 12.8],
+  [3.8, 13.3],
+  [-3.2, 13.3],
+]
 const BELL_SEATS: Seat[] = [
   [5.6, 13.5],
   [4.7, 14.35],
@@ -53,13 +70,13 @@ const BELL_SEATS: Seat[] = [
 ]
 // 모닥불 뒤에 부채꼴로. 모두 불과 카메라를 봐요
 const FIRE_SEATS: Seat[] = [
-  [1.4, -2.2],
-  [-1.4, -2.2],
-  [3.05, -0.8],
-  [-3.05, -0.8],
+  [2, -1.85],
+  [-2, -1.85],
+  [3.2, -0.1],
+  [-3.2, -0.1],
   [0, -2.9],
 ]
-export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; update: (dt: number) => void }
+export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; /** 카메라가 보는 곳 */ look: THREE.Vector3; update: (dt: number) => void }
 export type World = {
   dispose: () => void
   emote: (c: Emote) => void
@@ -73,7 +90,9 @@ export type World = {
   /** 머리 위 말풍선. id가 없으면 나 */
   say: (text: string, id?: string) => void
   /** 옆 친구의 낚시나 마시멜로 상황 */
-  friendDoing: (id: string, act: 'fish' | 'roast', text: string) => void
+  friendDoing: (id: string, act: 'fish' | 'roast' | 'lamp', text: string) => void
+  /** 들고 있던 풍등 날리기 */
+  flyLamp: (l: Lamp) => void
   /** 제야의 종 치기 */
   ring: () => void
   setWishes: (list: Wish[]) => void
@@ -130,6 +149,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     spark?: Sparkler
     fish?: FishNews
     roast?: RoastNews & { at: number }
+    /** 풍등을 날려서 빈손인지 */
+    flew?: boolean
     air?: number
     hop?: number
     key: string
@@ -159,6 +180,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     bubbles.delete(key)
   }
 
+  const lamps = new SkyLanterns(scene, camp.glowMap)
+  const PLAIN: Lamp = { color: 0, text: '2027' }
   let stars = new Set<string>()
   const tagFor = (f: Buddy, on: boolean) => {
     const id = [...friends].find(([, x]) => x === f)?.[0] ?? ''
@@ -358,6 +381,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   window.addEventListener('keydown', down)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
+  const around = new LookAround(renderer.domElement, () => gameStore.getState().stageClear)
 
   // 내 낚싯대. 낚시터에서만 보여요
   const rod = new Angler(scene, me)
@@ -422,6 +446,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       stage.camera.aspect = camera.aspect
       stage.camera.updateProjectionMatrix()
       stage.update(dt)
+      around.apply(dt, stage.camera.position, stage.look, pos, false)
+      stage.camera.lookAt(stage.look)
       return renderer.render(stage.scene, stage.camera)
     }
     tick(dt)
@@ -447,7 +473,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let place: SpotId | null = null
   let since = 0
   /** 구경하는 친구가 카메라와 나 사이에 있거나 내 자리에 겹쳐 있으면 내 화면에서만 잠깐 숨겨요 */
-  const mates: Partial<Record<SpotId, string>> = { fish: 'Fishing_Idle', fire: 'Roasting', bell: 'Bell' }
+  const mates: Partial<Record<SpotId, string>> = { fish: 'Fishing_Idle', fire: 'Roasting', bell: 'Bell', info: 'Count', gate: 'Lamp' }
+  /** 혼자만의 자리. 다른 친구는 보이지 않아요 */
+  const alone: SpotId[] = ['photo', 'tent']
   const hideInFront = () => {
     const { wishing } = scene3d.getState()
     const [ex, ez] = [eye2.x, eye2.z]
@@ -462,10 +490,12 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       const off = Math.hypot(at.x - ex - dx * v, at.z - ez - dz * v)
       const wide = 1.3 + 1.7 * (1 - v) // 카메라에 가까울수록 크게 보여서 더 넓게
       // 소원을 적을 때는 소원 줄이 보이게 모두 비켜요
-      f.person.root.visible = !wishing && (same || off > wide)
+      f.person.root.visible = !wishing && !alone.includes(place!) && (same || off > wide)
     })
     me.root.visible = !wishing
   }
+  /** 내가 풍등을 날린 뒤 지난 시간 */
+  let flown = 99
   /** 내가 종을 친 뒤 지난 시간 */
   let struck = 99
   const closeUp = (dt: number, open: WindowId | null) => {
@@ -489,6 +519,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       if (from && !emoting) me.play('Idle_A')
       // 카메라가 사람들을 뚫고 날아가지 않게, 화면을 살짝 깜빡이고 바로 옮겨요
       cut = true
+      around.reset(next ? 'place' : 'walk')
       zoom = next ? 1 : 0
       renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })
       if (!next) {
@@ -499,6 +530,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }
     since += dt
     struck += dt
+    flown += dt
     zoom += ((place ? 1 : 0) - zoom) * (1 - Math.exp(-4 * dt))
     if (!place) return
     let face = Math.PI
@@ -514,17 +546,22 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       rod.set(f.step, f)
       rod.open(f.loot)
       if (got) {
-        toEye.set(pos.x - 0.35, 2.15, -0.9)
-        toAim.set(pos.x - 0.35, 1.55, 5.2)
+        toEye.set(pos.x - 0.35, 2.5, -2.4)
+        toAim.set(pos.x - 0.35, 1.5, 5.2)
       } else {
-        toEye.set(mid - 0.4, 3.5, -5)
-        toAim.set(mid - 0.4, 1, 3)
+        // 찌와 물고기 그림자가 화면 가운데쯤 오게 내려다봐요
+        toEye.set(mid - 0.2, 4.7, -7.2)
+        toAim.set(mid - 0.1, 0.65, 1.2)
       }
     } else {
       const c = CLOSEUP[place]!
       ;[sx, sz, face] = [c.x, c.z, c.face]
-      toEye.set(...c.eye)
       toAim.set(...c.look)
+      toEye
+        .set(...c.eye)
+        .sub(toAim)
+        .multiplyScalar(1.16)
+        .add(toAim)
       const { roast, heat, sealing, wishing } = scene3d.getState()
       if (place === 'fire') {
         ;[sx, sz] = keepSeat('Roasting', FIRE_SEATS)
@@ -532,10 +569,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         const done = roast === 'done'
         me.play(done && heat >= 0.55 && heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
         // 혼자면 내 쪽을, 같이 있으면 가운데를 봐요
-        const alone = !doing('Roasting').length
-        if (alone || done) {
-          const k = alone ? 0.5 : 0.3
-          toEye.set(sx * k, 2.3, done ? 4.2 : 5)
+        const solo = !doing('Roasting').length
+        if (solo || done) {
+          const k = solo ? 0.5 : 0.3
+          toEye.set(sx * k, 2.6, done ? 5.2 : 6.2)
           toAim.set(sx * k, 1.35, -1.8)
         }
         if (done) face = Math.atan2(toEye.x - sx, toEye.z - sz)
@@ -550,7 +587,20 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         }
         me.play(struck < 0.75 ? 'Interact' : struck < 3.4 ? 'Cheering' : 'Idle_A')
       } else if (place === 'photo') me.play(sealing ? 'Cheering' : since < 3 ? 'Waving' : 'Idle_A')
-      else me.play((place === 'info' || place === 'gate') && since < 3 ? 'Waving' : 'Idle_A')
+      else if (place === 'info') {
+        ;[sx, sz] = keepSeat('Count', COUNT_SEATS)
+        me.play(since < 3 ? 'Waving' : 'Idle_A')
+      } else if (place === 'gate') {
+        ;[sx, sz] = keepSeat('Lamp', LAMP_SEATS)
+        const xs = [sx, ...doing('Lamp').map(([, l]) => l.m.x)]
+        const mid = (Math.min(...xs) + Math.max(...xs)) / 2
+        // 날리면 풍등을 따라 하늘을 올려다봤다가 돌아와요
+        const up = flown < 6 ? Math.sin((flown / 6) * Math.PI) * 5 : 0
+        // 왼쪽 아래는 글 적는 창이라 사람들이 오른쪽에 오게 해요
+        toEye.set(mid + 1.1, 2.3, -5)
+        toAim.set(mid + 1.1, 2.6 + up, 6)
+        me.play(scene3d.getState().holding || flown < 2.4 ? 'Cheering' : flown < 7 ? 'Waving' : 'Idle_A', { speed: flown < 2.4 ? 1 : 0.6 })
+      } else me.play('Idle_A')
     }
     if (cut) {
       // 새 자리와 카메라로 한 번에
@@ -582,6 +632,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (Math.abs(x) >= Math.abs(y)) y = 0
     else x = 0
     const power = Math.min(1, Math.hypot(x, y))
+    // 카메라를 돌렸으면 보이는 화면 기준으로: 위로 밀면 늘 화면 안쪽으로 걸어요
+    const [cy, sy] = [Math.cos(around.yaw), Math.sin(around.yaw)]
+    ;[x, y] = [x * cy + y * sy, y * cy - x * sy]
     vx = vz = 0
     if (power > 0.15) {
       emoting = null
@@ -595,7 +648,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       else {
         // 물건에 걸리면 멈추지 않고 옆으로 미끄러져 돌아가요
         for (const side of [1, -1]) {
-          const [sx, sz] = [y * side, x * side]
+          const [sx, sz] = [-y * side, x * side]
           const step = SPEED * power * 0.75 * dt
           if (!camp.canStand(nx + sx * 1.1, nz + sz * 1.1) || !camp.canStand(pos.x + sx * step, pos.z + sz * step)) continue
           go(pos.x + sx * step, pos.z + sz * step)
@@ -623,7 +676,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     sparkLeft = Math.max(0, sparkLeft - dt)
     if (sparkLeft > 0) {
       // 서 있을 때는 얼굴이 보이게 화면 쪽으로 돌아서요
-      if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(-heading), Math.cos(-heading)) * (1 - Math.exp(-6 * dt))
+      if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(around.yaw - heading), Math.cos(around.yaw - heading)) * (1 - Math.exp(-6 * dt))
       else if (!emoting && !vx && !vz && air <= 0) {
         emoting = 'Sparkler'
         me.play(clipOf('Sparkler'))
@@ -656,6 +709,16 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     holySheep.position.y = 0.82 + joy * 0.42
     holySheep.scale.set(1.55 + joy * 0.08, 1.55 - joy * 0.12, 1.55 + joy * 0.08)
     moveFriends(dt)
+    // 풍등: 선착장에 선 사람은 머리 위에 들고 있어요
+    const { lamp: mine, holding } = scene3d.getState()
+    lamps.hold('me', place === 'gate' && holding ? pos : null, { ...mine, text: mine.text.trim() || '2027' }, t)
+    friends.forEach((f, id) => {
+      const there = live.get(id)?.m.e === 'Lamp'
+      if (!there) f.flew = false
+      const on = there && !f.flew && f.person?.root.visible
+      lamps.hold(id, on ? f.person!.root.position : null, PLAIN, t)
+    })
+    lamps.update(dt, t, camp.night())
     camp.ticks.forEach((f) => f(t, dt))
     myTag.visible = halo.visible = !place
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
@@ -688,20 +751,30 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     // 선착장과 광장에서는 카메라가 낮아져서 밤하늘과 폭죽이 보여요
     const low = pos.x > 14 ? 1 : pos.z > 9.5 ? 0.6 : 0
     view += (low - view) * (1 - Math.exp(-2 * dt))
-    eye.set(look3.x, look3.y + 5.6 - view * 4.3, look3.z + 13.4 - view * 2)
+    eye.set(look3.x, look3.y + 6.6 - view * 5, look3.z + 16.4 - view * 2.6)
     camera.position.copy(eye)
     aim2.set(look3.x, look3.y + view * 1.9, look3.z)
     if (zoom > 0.001) {
       camera.position.lerp(eye2, zoom)
       aim2.lerp(aim3, zoom)
     }
+    around.apply(dt, camera.position, aim2, pos, power > 0.15)
     camera.lookAt(aim2)
     camera.updateMatrixWorld()
     // 카메라가 다가가도 친구 이름표가 커지지 않게 해요
     friends.forEach(({ tag }) => tag?.scale.set(tag.userData.w, tag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(tag.position) / 13)))
+    // 둘러보다가 카메라 바로 앞에 온 글씨판과 표지판은 숨겨요
+    for (const m of marks)
+      for (const l of [m.near, m.far]) {
+        const d = camera.position.distanceTo(l.position)
+        l.scale.set(l.userData.w, l.userData.h, 1).multiplyScalar(Math.min(1, d / 11))
+        if (d < 5) l.visible = false
+      }
+    if (!place) myTag.scale.set(myTag.userData.w, myTag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(myTag.position) / 11))
+    camp.sign.visible = place !== 'fire' && (!!place || camera.position.distanceTo(camp.sign.position) > 7)
     scroll.update(dt, t, camera)
     for (const f of camp.fades) {
-      const hide = !place && pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
+      const hide = !place && around.turned < 0.6 && pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
       f.mats.forEach((m) => {
         m.opacity += ((hide ? 0.12 : 1) - m.opacity) * Math.min(1, dt * 8)
         m.depthWrite = m.opacity > 0.9 // 흐려졌을 때 뒤의 불꽃과 모닥불까지 지우지 않게
@@ -785,7 +858,19 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       vx,
       vz,
       h: Math.atan2(Math.sin(heading), Math.cos(heading)),
-      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : place === 'bell' ? 'Bell' : sparkLeft > 0 ? 'Sparkler' : (emoting ?? undefined),
+      e: angling
+        ? 'Fishing_Idle'
+        : place === 'fire'
+          ? 'Roasting'
+          : place === 'bell'
+            ? 'Bell'
+            : place === 'info'
+              ? 'Count'
+              : place === 'gate'
+                ? 'Lamp'
+                : sparkLeft > 0
+                  ? 'Sparkler'
+                  : (emoting ?? undefined),
     }),
     emote: (c) => {
       emoting = c
@@ -796,8 +881,18 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       const f = friends.get(id)
       if (!f) return
       if (act === 'fish') f.fish = readFish(text) ?? f.fish
+      const lamp = act === 'lamp' ? readLamp(text) : null
+      if (lamp && f.person) {
+        lamps.launch(id, f.person.root.position, lamp)
+        f.flew = true
+      }
+      if (act === 'lamp' && text === LAMP_NEW) f.flew = false
       const r = act === 'roast' ? readRoast(text) : null
       if (r) f.roast = { ...r, at: performance.now() }
+    },
+    flyLamp: (l) => {
+      lamps.launch('me', pos, l)
+      flown = 0
     },
     ring: () => {
       camp.bell.ring()
@@ -822,6 +917,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     },
     setTrophy: camp.trophy.set,
     setStage: (s) => {
+      if (!!stage !== !!s) around.reset(s ? 'stage' : place ? 'place' : 'walk')
       stage = s
     },
     boom: () => camp.launch(5.2, 15.4),
@@ -837,6 +933,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
+      around.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

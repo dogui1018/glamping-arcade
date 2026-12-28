@@ -19,14 +19,14 @@ export const PEOPLE = {
 /** 색상표 텍스처의 칸 (가로 8 × 세로 4). [왼쪽 위 칸, 너비] */
 type Cell = readonly [x: number, y: number, w?: number]
 /** 캐릭터마다 어느 칸이 무슨 색인지. 여기 적힌 칸만 바뀌고 나머지(피부, 흰 티, 단추, 스티커)는 그대로예요 */
-export const CELLS: Record<PersonId, { hair: Cell; hat?: Cell; top?: Cell; top2?: Cell; hip?: Cell; bottom: Cell; shoes: Cell; pants: string; bag?: Cell; logo?: Cell }> = {
-  mina: { hair: [1, 0], hat: [0, 1], top: [1, 1], top2: [4, 0], hip: [0, 1], bottom: [0, 1], shoes: [1, 1], pants: '#68a6d6' },
-  jun: { hair: [1, 0], hat: [5, 1], top: [5, 1], top2: [7, 0], hip: [4, 1], bottom: [4, 1], shoes: [7, 0], pants: '#4b6b80' },
-  hiker: { hair: [1, 0], hat: [3, 1], top: [2, 1], top2: [0, 1], hip: [4, 0], bottom: [4, 0], shoes: [6, 0], pants: '#434d52', bag: [3, 1] },
-  driver: { hair: [1, 0], top: [1, 1], hip: [7, 1], bottom: [7, 1], shoes: [3, 2], pants: '#52728a', logo: [6, 3, 2] },
-  elfa: { hair: [1, 0], hat: [0, 1], top: [0, 1], top2: [0, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
+export const CELLS: Record<PersonId, { hair: Cell; hat?: Cell; hat2?: Cell; top?: Cell; top2?: Cell; hip?: Cell; bottom: Cell; shoes: Cell; pants: string; bag?: Cell }> = {
+  mina: { hair: [1, 0], hat: [0, 1], hat2: [1, 1], top: [1, 1], top2: [4, 0], hip: [0, 1], bottom: [0, 1], shoes: [1, 1], pants: '#68a6d6' },
+  jun: { hair: [1, 0], hat: [5, 1], hat2: [7, 0], top: [5, 1], top2: [7, 0], hip: [4, 1], bottom: [4, 1], shoes: [7, 0], pants: '#4b6b80' },
+  hiker: { hair: [1, 0], hat: [3, 1], hat2: [0, 1], top: [2, 1], top2: [0, 1], hip: [4, 0], bottom: [4, 0], shoes: [6, 0], pants: '#434d52', bag: [3, 1] },
+  driver: { hair: [1, 0], top: [1, 1], hip: [7, 1], bottom: [7, 1], shoes: [3, 2], pants: '#52728a' },
+  elfa: { hair: [1, 0], hat: [0, 1], hat2: [0, 2], top: [0, 1], top2: [0, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
   elfb: { hair: [1, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
-  witch: { hair: [1, 0], hat: [1, 1], top: [1, 2], top2: [0, 1], bottom: [7, 0], shoes: [6, 0], pants: '#6b5d53' },
+  witch: { hair: [1, 0], hat: [1, 1], hat2: [0, 1], top: [1, 2], top2: [0, 1], bottom: [7, 0], shoes: [6, 0], pants: '#6b5d53' },
 }
 /** 안경 모델의 테와 (색칠된) 렌즈 칸. 투명한 유리는 따로 물들여요 */
 const GLASS_CELLS: Partial<Record<PersonId, { frame: Cell[]; lens?: Cell }>> = {
@@ -186,6 +186,18 @@ const humanEars = (head: THREE.BufferGeometry) => {
   return earGeo
 }
 
+/** 코트 등에 찍힌 번호를 지워요. 등판이 옷감과 같은 색을 쓰게 색상표 자리를 옮겨요 */
+function plainCoat(geo: THREE.BufferGeometry) {
+  if (geo.userData.tidy) return
+  geo.userData.tidy = true
+  const { position: pos, uv } = geo.attributes
+  for (let i = 0; i < uv.count; i++) {
+    if (Math.floor(uv.getX(i) * 8) < 6 || Math.floor(uv.getY(i) * 4) !== 3) continue
+    uv.setXY(i, 1.5 / 8, (1 + THREE.MathUtils.clamp(1.379 - 0.942 * pos.getY(i), 0.05, 0.95)) / 4)
+  }
+  uv.needsUpdate = true
+}
+
 /** 원본 모델에서 어색한 곳을 다듬어요 (한 번만) */
 function tidy(id: PersonId, geo: THREE.BufferGeometry) {
   if (geo.userData.tidy) return
@@ -336,7 +348,7 @@ export class Person {
       [
         look.top,
         look.top === 'jun' ? ['Body'] : ['Body', 'ArmLeft', 'ArmRight'],
-        [...dye(at(look.top).top, ink(c.top)), ...dye(at(look.top).logo, ink(c.top), true), ...dye(at(look.top).top2, ink(c.top2)), ...dye(at(look.top).hip, hip)],
+        [...dye(at(look.top).top, ink(c.top)), ...dye(at(look.top).top2, ink(c.top2)), ...dye(at(look.top).hip, hip)],
       ],
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
@@ -345,7 +357,7 @@ export class Person {
     const hatAt = want.length
     const prizeHat = look.hat === 'crown' || look.hat === 'ram' || look.hat === 'fish' ? look.hat : null
     if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram' && look.hat !== 'fish')
-      want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+      want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], [...dye(at(look.hat).hat, ink(c.hat)), ...dye(at(look.hat).hat2, ink(c.hat2))]])
     if (look.glasses !== 'none')
       want.push([
         look.glasses,
@@ -383,6 +395,7 @@ export class Person {
           return
         }
         if (part === 'Head') tidy(id, src.geometry)
+        if (part === 'Body' && id === 'driver') plainCoat(src.geometry)
         let geo = src.geometry
         if (i === earAt) geo = humanEars(geo)
         else if (part === 'Head') {
