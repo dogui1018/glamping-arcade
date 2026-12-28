@@ -114,8 +114,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
+  // 고른 색이 탁해지지 않고 그대로 보이는 방식
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 1.08
   el.append(renderer.domElement)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 260)
@@ -131,7 +132,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   await document.fonts.load(`700 44px ${BODY_FONT}`).catch(() => {})
   await document.fonts.load(`104px ${TITLE_FONT}`).catch(() => {})
   void readyFonts(ALL_WORDS)
-  const [camp, me] = await Promise.all([buildCamp(scene), Person.create(look)])
+  const [camp, me] = await Promise.all([buildCamp(scene, { phone: coarse }), Person.create(look)])
 
   scene.add(me.root)
   if (lastSpot && camp.canStand(...lastSpot)) me.root.position.set(lastSpot[0], camp.heightAt(...lastSpot), lastSpot[1])
@@ -428,6 +429,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (slow < 30 || level > 2 || t < 4) return
     level++
     slow = 0
+    if (level === 2) camp.thin()
     if (level === 3) camp.sun.castShadow = false
     else renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), level === 1 ? 1.25 : 1))
   }
@@ -778,8 +780,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         m.depthWrite = m.opacity > 0.9 // 흐려졌을 때 뒤의 불꽃과 모닥불까지 지우지 않게
       })
     }
-    camp.sun.position.set(look3.x + 12, 26, look3.z - 6)
+    camp.sun.position.set(look3.x + 17, 22, look3.z + 7)
     camp.sun.target.position.set(look3.x, 0, look3.z)
+    camp.face(place ? camera.position : null, look3)
   }
   // 렉의 원인은 처음 보는 물건이 나타날 때마다 그때서야 준비하는 것이었어요.
   // 시작하기 전에 캠프 전체를 한 번 그려서 모두 준비해 둬요.

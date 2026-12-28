@@ -434,7 +434,7 @@ export class Angler {
     const sh = this.shade
     const seen = step === 'wait' ? Math.min(1, age) * 0.72 : step === 'bite' || step === 'reel' ? 0.8 : 0
     sh.material.opacity += (seen - sh.material.opacity) * Math.min(1, dt * 5)
-    this.rim.material.opacity = sh.material.opacity * (0.5 + Math.sin(t * 4) * 0.12)
+    this.rim.material.opacity = sh.material.opacity * (0.85 + Math.sin(t * 4) * 0.15)
     if (step === 'wait') {
       const v = Math.min(1, age / this.wait)
       const rad = 0.55 + (1 - ease(v)) * 2

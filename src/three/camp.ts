@@ -7,6 +7,7 @@ import { hourNow, lightAt, type Light } from './daylight'
 import { MemoryChest } from './places'
 import { catchModel } from './fishing'
 import { BellHouse, WishRack } from './bell'
+import { LAKE_GLSL, Nature, paintDetails, warmLight } from './nature'
 import { luckyPouch, sheep, sheepStatue, signpost, silkLantern, trophyBoard } from './newyear'
 
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
@@ -41,6 +42,9 @@ function onPath(x: number, z: number) {
     return Math.hypot(x - ax - dx * u, z - az - dz * u) < w
   })
 }
+
+/** 심는 것마다 발밑 그늘의 크기 (키 1일 때 반지름) */
+const SHADE: Record<string, number> = { tree_1: 1.7, tree_4: 1.9, tree_7: 1.7, bush_1_a: 0.42, bush_1_c: 0.8, bush_1_f: 2 }
 
 export function rng(seed: number) {
   return () => {
@@ -158,6 +162,7 @@ function groundTexture() {
         g.fill()
       }
     }
+    paintDetails(g, rng(19), p, onPath)
     // 호숫가 모래
     g.fillStyle = '#d3bb8f'
     g.beginPath()
@@ -176,7 +181,7 @@ const glowTexture = () =>
     g.fillRect(0, 0, 128, 128)
   })
 
-export async function buildCamp(scene: THREE.Scene) {
+export async function buildCamp(scene: THREE.Scene, { phone = false } = {}) {
   const blockers: Blocker[] = []
   const ticks: ((t: number, dt: number) => void)[] = []
   const glowMap = glowTexture()
@@ -238,11 +243,14 @@ export async function buildCamp(scene: THREE.Scene) {
   scene.add(fill)
   const sun = new THREE.DirectionalLight('#a9b8ff', 1.5)
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(1024)
+  sun.shadow.mapSize.setScalar(phone ? 1024 : 2048)
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 })
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.04
   scene.add(sun, sun.target)
+
+  const time = { value: 0 }
+  const nature = new Nature(scene, rng(77), time)
 
   // ---------- 땅과 호수 ----------
   const ground = new THREE.Mesh(new THREE.CircleGeometry(GROUND * 0.7, 48), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1 }))
@@ -254,7 +262,6 @@ export async function buildCamp(scene: THREE.Scene) {
   ground.receiveShadow = true
   scene.add(ground)
 
-  const time = { value: 0 }
   const dayMix = { value: 0 }
   const lake = new THREE.Mesh(
     new THREE.CircleGeometry(1, 56),
@@ -267,12 +274,10 @@ export async function buildCamp(scene: THREE.Scene) {
         void main(){
           vec2 d = (w-vec2(${LAKE.x}.,${LAKE.z}.))/vec2(${LAKE.rx}.,${LAKE.rz}.); float e = length(d);
           float v = n(w)+n(w*2.3+4.)*.5;
-          vec3 c = mix(vec3(.13,.18,.44), vec3(.24,.27,.6), smoothstep(-1.,1.4,v));
-          c = mix(c, vec3(.36,.45,.72), smoothstep(.82,1.,e));
-          c = mix(c, mix(vec3(.16,.5,.72), vec3(.42,.76,.88), smoothstep(-1.,1.4,v)), day);
+          vec3 c;
           float moon = (1.-day)*smoothstep(2.6,0.,abs(w.x-24.-w.y*.02))*smoothstep(.95,1.3,v);
+          ${LAKE_GLSL}
           c += vec3(1.,.86,.55)*moon*.9 + vec3(.9,.9,1.)*smoothstep(1.86,1.95,v)*.3;
-          c += vec3(1.)*smoothstep(.955,.975,e+.012*sin(t*1.4+w.x*3.+w.y*2.))*.4;
           gl_FragColor = vec4(c,1.);
         }`,
     }),
@@ -311,7 +316,10 @@ export async function buildCamp(scene: THREE.Scene) {
       }
     })
     scene.add(o)
-    if (block) blockers.push({ x, z, r: block })
+    if (block) {
+      blockers.push({ x, z, r: block })
+      nature.ground([[x, z, block * 1.75]])
+    }
     return o
   }
   /** 같은 모델을 많이 심을 때: 한 번에 그려서 가벼워요 */
@@ -321,6 +329,9 @@ export async function buildCamp(scene: THREE.Scene) {
     const g = (await loadGlb(`props/${name}`)).scene
     g.updateMatrixWorld(true)
     g.traverse((o) => (o as THREE.Mesh).isMesh && src.push(o as THREE.Mesh))
+    // 나무와 덤불은 그림자 대신 발밑에 부드러운 그늘을 깔아요 (가볍고, 떠 보이지 않아요)
+    const under = SHADE[name] ?? SHADE[name.slice(0, 6)]
+    if (under) nature.ground(spots.map((s) => [s.x, s.z, s.s * under]))
     const m4 = new THREE.Matrix4()
     for (const m of src) {
       const inst = new THREE.InstancedMesh(m.geometry, m.material, spots.length)
@@ -467,10 +478,22 @@ export async function buildCamp(scene: THREE.Scene) {
   }
   await Promise.all([...Object.entries(trees).map(([n, l]) => plant(n, l, false)), ...Object.entries(small).map(([n, l]) => plant(n, l, false))])
 
+  const open = (x: number, z: number) => !onPath(x, z) && !inLake(x, z, 1.7)
+  nature.meadow(phone ? 1500 : 2300, open)
+  nature.lampPools(LAMPS)
+  const dark = rng(5)
+  nature.fireflies(
+    glowMap,
+    Array.from({ length: 60 }, () => [(dark() - 0.5) * 34, (dark() - 0.5) * 30 + 1] as [number, number])
+      .filter(([x, z]) => open(x, z))
+      .slice(0, 26),
+  )
+
   const show = fireworks(scene, glowMap)
   ticks.push(
     (t) => (time.value = t),
     (t) => show.tick(t, now.night > 0.6),
+    (t) => nature.tick(t, now.night),
   )
 
   // ---------- 낮과 밤 ----------
@@ -482,9 +505,9 @@ export async function buildCamp(scene: THREE.Scene) {
     fog.color.copy(l.mid).lerp(l.low, 0.25)
     fill.color.copy(l.fill)
     fill.groundColor.copy(l.ground)
-    fill.intensity = l.fillPower
     sun.color.copy(l.sun)
-    sun.intensity = l.sunPower
+    warmLight(l, fill, sun)
+    nature.light(l)
     starMat.opacity = 0.85 * l.night
     moon.material.opacity = l.night
     dayMix.value = 1 - l.night
@@ -508,7 +531,25 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, trophy, bell, wishes, glowMap, night: () => now.night }
+  return {
+    sun,
+    ticks,
+    canStand,
+    heightAt,
+    fades,
+    launch: show.launch,
+    statue,
+    chest,
+    sign,
+    pouches,
+    trophy,
+    bell,
+    wishes,
+    glowMap,
+    thin: () => nature.thin(),
+    face: (eye: THREE.Vector3 | null, aim: THREE.Vector3) => nature.face(eye, aim),
+    night: () => now.night,
+  }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh
