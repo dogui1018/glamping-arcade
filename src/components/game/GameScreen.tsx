@@ -1,14 +1,16 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession, useSessionHydrated } from '@/stores/session'
 import { css } from 'styled-system/css'
-import { PixelButton, SceneScreen } from '@/components/ui'
+import { PixelButton, SceneScreen, toast } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { isPartyId } from '@/characters/look'
 import { memoryStore, useMemories } from '@/memories/local'
 import { connectRoom, useRoom } from '@/room/room'
+import { askLater, choosePin, needsPin } from '@/room/account'
+import { NewPin } from '@/components/party/PinPad'
 import { useSealedCount } from '@/room/useSealedCount'
 import { GameWorld } from './GameWorld'
 import { Joystick } from './Joystick'
@@ -49,6 +51,16 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
     // 주소 끝에 ?admin을 붙이면 관리자 창이 바로 떠요
     if (new URLSearchParams(location.search).has('admin')) gameStore.getState().openSpotWindow('admin')
   }, [])
+
+  // 번호를 아직 안 정한 친구에게 한 번 물어봐요 (예전에 들어온 친구, 나중에 정한다고 한 친구)
+  const online = useRoom((s) => s.code === code && s.link === 'online')
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!online || !needsPin(code)) return
+    const id = setTimeout(() => setAsking(needsPin(code)), 1500)
+    return () => clearTimeout(id)
+  }, [online, code])
+  const hasPin = useSession((s) => !!s.rooms[code]?.pinSet || !!s.pinWait[code])
 
   // 엔딩은 서버만 열 수 있어요. 이 휴대폰에서 처음 볼 때만 새해 축하 화면을 띄워요.
   const open = useRoom((s) => s.code === code && !!s.status?.open)
@@ -114,6 +126,18 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       <PartyInvite />
       <QuestTracker code={code} />
       <SpotWindow code={code} />
+      {asking && !hasPin && !close && !stageClear && (
+        <NewPin
+          onDone={(pin) => {
+            choosePin(code, pin)
+            toast('내 번호를 정했어요. 다른 휴대폰에서도 이어서 할 수 있어요', 'success')
+          }}
+          onLater={() => {
+            askLater(code)
+            setAsking(false)
+          }}
+        />
+      )}
       <RotateOverlay />
     </div>
   )

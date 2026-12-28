@@ -7,6 +7,7 @@ import { useSession, type Profile } from '@/stores/session'
 import { markUploaded, memoryStore } from '@/memories/local'
 import { refreshFish } from '@/quest/fish'
 import { refreshWishes } from '@/quest/wishes'
+import { flushPin, newToken } from './account'
 import { refreshQuests } from '@/quest/quests'
 
 /**
@@ -34,9 +35,7 @@ function identity(code: string, nickname: string) {
   const { rooms, setRoom } = useSession.getState()
   const saved = rooms[code]
   if (saved) return saved
-  const bytes = crypto.getRandomValues(new Uint8Array(24))
-  const deviceToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-  const mine = { memberId: crypto.randomUUID(), deviceToken, nickname, isAdmin: false }
+  const mine = { memberId: crypto.randomUUID(), deviceToken: newToken(), nickname, isAdmin: false }
   setRoom(code, mine)
   return mine
 }
@@ -55,6 +54,7 @@ async function syncOnce(code: string, profile: Profile) {
     p_token: me.deviceToken,
   })
   if (join.error) throw join.error
+  await flushPin(code)
   const roomId = (join.data as { room_id: string }).room_id
 
   const refresh = async () => {
