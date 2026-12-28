@@ -17,10 +17,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: '#1F140C',
+  colorScheme: 'light dark', // 다크 모드를 스스로 챙긴다고 알려서 휴대폰이 색을 바꾸지 않게 (globals.css)
   width: 'device-width',
   initialScale: 1,
   // 글을 쓰거나 버튼을 빨리 두 번 눌러도 화면이 확대되지 않게
+  minimumScale: 1,
   maximumScale: 1,
+  userScalable: false,
   // 노치와 둥근 모서리까지 채우고, 버튼은 안전한 자리(safe-area)에 둬요
   viewportFit: 'cover',
 }
