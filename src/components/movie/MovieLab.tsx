@@ -66,7 +66,7 @@ export function MovieLab() {
         color: 'cream',
         textAlign: 'center',
       })}
-      style={{ background: 'linear-gradient(rgba(18,13,48,0.62), rgba(18,13,48,0.8)), url(/game3d/scenes/newyear.jpg) center / cover' }}
+      style={{ background: 'linear-gradient(rgba(38,24,15,0.62), rgba(38,24,15,0.8)), url(/game3d/scenes/newyear.jpg) center / cover' }}
     >
       <h1 className={css({ fontFamily: 'title', fontSize: '34px' })}>엔딩 영화 시험</h1>
       <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' })}>
@@ -82,7 +82,7 @@ export function MovieLab() {
             minHeight: '44px',
             borderRadius: '16px',
             border: '2px solid #FFC98A',
-            bg: 'rgba(30,25,64,0.86)',
+            bg: 'rgba(58,37,24,0.86)',
             cursor: 'pointer',
             fontWeight: 700,
             _focusWithin: { outline: '2px solid white' },

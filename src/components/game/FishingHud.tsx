@@ -156,7 +156,7 @@ function DexBook({ onClose }: { onClose: () => void }) {
         color: '#4A2F22',
         borderRadius: '18px',
         border: '6px solid #A5643A',
-        boxShadow: '0 12px 34px rgba(8,5,30,0.55)',
+        boxShadow: '0 12px 34px rgba(20,10,4,0.55)',
         padding: '8px 14px 10px',
         display: 'flex',
         flexDirection: 'column',

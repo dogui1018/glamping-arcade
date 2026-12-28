@@ -126,13 +126,13 @@ export function PhotoHud() {
                 position: 'relative',
                 flex: 1,
                 minWidth: 0,
-                borderRadius: '14px',
+                borderRadius: '6px',
                 overflow: 'hidden',
                 display: 'grid',
                 placeItems: 'center',
-                bg: 'rgba(10,8,30,0.55)',
+                bg: 'rgba(22,13,7,0.55)',
               })}
-              style={{ border: cur ? '3px solid #FFF8EA' : '2px dashed rgba(255,255,255,0.35)' }}
+              style={{ border: cur ? '3px solid #FFF8EA' : '2px dashed rgba(241,211,160,0.55)' }}
             >
               {cur ? (
                 <>
@@ -246,7 +246,7 @@ const arrow = css({
   width: '38px',
   height: '38px',
   borderRadius: '50%',
-  bg: 'rgba(20,14,48,0.72)',
+  bg: 'rgba(38,24,15,0.72)',
   color: 'cream',
   fontSize: '24px',
   lineHeight: 1,
@@ -260,16 +260,14 @@ function PickButton({ label, camera, tile, onPick }: { label: string; camera?: b
         display: 'grid',
         placeItems: 'center',
         minHeight: '44px',
-        borderRadius: '12px',
         cursor: 'pointer',
         fontSize: '14px',
         fontWeight: 700,
         textAlign: 'center',
-        bg: 'rgba(143,116,216,0.45)',
-        border: '1px solid rgba(185,162,242,0.7)',
+        color: '#FFF6E2',
         _focusWithin: { outline: '2px solid white' },
       })}
-      style={tile ? { width: 58, minHeight: 46, fontSize: 12, borderRadius: 9 } : undefined}
+      style={{ ...frameStyle('wood'), ...(tile && { width: 62, minHeight: 44, fontSize: 12, borderRadius: 9 }) }}
     >
       {label}
       <input

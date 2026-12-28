@@ -196,7 +196,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }
     const at = f.tag?.position
     f.tagLive = kind
-    f.tag = label(on ? f.nickname : `${f.nickname} · 쉬는 중`, on ? { bg: '#8fe3c0', fg: '#123326', size: 0.5, gold } : { bg: 'rgba(28,24,58,0.85)', fg: '#d9d2ee', size: 0.42 })
+    f.tag = label(on ? f.nickname : `${f.nickname} · 쉬는 중`, on ? { bg: '#8fe3c0', fg: '#123326', size: 0.5, gold } : { bg: 'rgba(58,37,24,0.85)', fg: '#ead9bd', size: 0.42 })
     if (at) f.tag.position.copy(at)
     scene.add(f.tag)
   }
@@ -352,8 +352,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     disc.rotation.x = ring.rotation.x = -Math.PI / 2
     disc.position.set(s.x, y, s.z)
     ring.position.set(s.x, y + 0.01, s.z)
-    const far = label(s.title, { bg: 'rgba(28,24,58,0.88)', fg: '#fff3dc', size: 0.48 })
-    const near = label(`${coarse ? 'A' : 'F'} · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.52 })
+    const far = label(s.title, { bg: 'rgba(58,37,24,0.9)', fg: '#fff3dc', size: 0.48 })
+    const near = label(coarse ? s.prompt : `F · ${s.prompt}`, { bg: '#ffc55c', fg: '#3a2208', size: 0.52 })
     far.position.set(s.x, 3.7, s.z)
     near.position.set(s.x, 3.9, s.z)
     near.visible = false
@@ -517,7 +517,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       rod.show(angling)
       skewer.show(next === 'fire')
       camp.trophy.root.visible = next !== 'fish' // 호수 쪽에서는 간판 뒷면이 보여요
-      camp.sign.visible = next !== 'fire' // 표지판이 모닥불을 가려요
+      camp.sign.visible = next !== 'fire' && next !== 'tent' // 표지판이 모닥불과 카라반을 가려요
       if (angling) fishing.setState({ step: 'ready' })
       if (next === 'fire') scene3d.setState({ heat: 0, roast: 'ready' })
       if (from && !emoting) me.play('Idle_A')
@@ -778,7 +778,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         if (d < 5) l.visible = false
       }
     if (!place) myTag.scale.set(myTag.userData.w, myTag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(myTag.position) / 11))
-    camp.sign.visible = place !== 'fire' && (!!place || camera.position.distanceTo(camp.sign.position) > 7)
+    camp.sign.visible = place !== 'fire' && place !== 'tent' && (!!place || camera.position.distanceTo(camp.sign.position) > 7)
     scroll.update(dt, t, camera)
     for (const f of camp.fades) {
       const hide = !place && around.turned < 0.6 && pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half

@@ -63,7 +63,7 @@ export function PinPad({ title, note, twice, onDone, cancel, onCancel }: Props) 
     return () => window.removeEventListener('keydown', key, true)
   }, [])
   return (
-    <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(10,8,30,0.78)', padding: '10px' })}>
+    <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(22,13,7,0.78)', padding: '10px' })}>
       <section
         role="dialog"
         aria-modal="true"
@@ -123,16 +123,15 @@ export function PinPad({ title, note, twice, onDone, cancel, onCancel }: Props) 
                 disabled={busy}
                 onClick={() => void press(k)}
                 className={css({
-                  height: 'clamp(46px, 15dvh, 60px)',
-                  borderRadius: '14px',
+                  height: 'clamp(44px, 14dvh, 60px)',
                   fontFamily: 'title',
                   fontSize: '22px',
                   cursor: 'pointer',
                   touchAction: 'manipulation',
-                  bg: 'rgba(143,116,216,0.45)',
-                  border: '1px solid rgba(185,162,242,0.7)',
-                  _active: { transform: 'scale(0.95)', bg: 'rgba(143,116,216,0.8)' },
+                  color: '#FFF6E2',
+                  _active: { transform: 'translateY(2px)', filter: 'brightness(0.9)' },
                 })}
+                style={frameStyle('wood')}
               >
                 {k}
               </button>

@@ -43,7 +43,7 @@ export function IconButton({ icon, label, size = 44, className, style, ...rest }
         }),
         className,
       )}
-      style={{ ...frameStyle('purple'), borderRadius: size * 0.3, width: size, height: size, ...style }}
+      style={{ ...frameStyle('wood'), borderRadius: size * 0.3, width: size, height: size, ...style }}
       {...rest}
     >
       <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

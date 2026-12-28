@@ -41,7 +41,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (open !== 'admin') return null
   return (
     <div
-      className={css({ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'rgba(10,8,30,0.7)', padding: '3' })}
+      className={css({ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'rgba(22,13,7,0.7)', padding: '3' })}
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       <section
@@ -76,7 +76,7 @@ function CaravanScene() {
         body={
           items.length > 0 && (
             <ul
-              className={cx(bottom, css({ display: 'flex', gap: '14px', overflowX: 'auto', padding: '12px', bg: 'rgba(20,18,43,0.45)', borderRadius: '16px', listStyle: 'none' }))}
+              className={cx(bottom, css({ display: 'flex', gap: '14px', overflowX: 'auto', padding: '12px', bg: 'rgba(38,24,15,0.45)', borderRadius: '16px', listStyle: 'none' }))}
             >
               {items.map((m) => (
                 <li key={m.id} className={css({ flexShrink: 0 })}>
@@ -96,7 +96,7 @@ function CaravanScene() {
                     <span
                       className={css({
                         display: 'block',
-                        color: '#3a2a4a',
+                        color: '#46281a',
                         fontSize: '13px',
                         textAlign: 'left',
                         paddingTop: '4px',
@@ -126,7 +126,7 @@ function CaravanScene() {
             position: 'fixed',
             inset: 0,
             zIndex: 60,
-            bg: 'rgba(8,5,24,0.93)',
+            bg: 'rgba(20,11,6,0.93)',
             cursor: 'pointer',
             display: 'flex',
             flexDirection: 'column',

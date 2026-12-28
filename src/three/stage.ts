@@ -24,10 +24,10 @@ export async function createStage(el: HTMLElement, look: Look): Promise<Stage> {
   warm.position.set(-2.4, 1.6, 1.4)
   scene.add(warm)
 
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.18, 48), new THREE.MeshStandardMaterial({ color: '#7f6fb8', roughness: 0.8 }))
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.18, 48), new THREE.MeshStandardMaterial({ color: '#a9713f', roughness: 0.8 }))
   floor.position.y = -0.09
   floor.receiveShadow = true
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.045, 10, 64), new THREE.MeshBasicMaterial({ color: '#ffc55c' }))
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.045, 10, 64), new THREE.MeshBasicMaterial({ color: '#e8bd6c' }))
   rim.rotation.x = Math.PI / 2
   scene.add(floor, rim)
   const deco = async (n: string, x: number, z: number, s: number, rot = 0) => {

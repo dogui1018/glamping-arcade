@@ -15,30 +15,20 @@ import { useSession, type Profile } from '@/stores/session'
 import type { Emote, World } from '@/three/world'
 import type { PartyStage } from '@/three/partyStage'
 import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/party/engine'
-import { toast } from '@/components/ui'
+import { Coin, aroundHand, frameStyle, toast, type Glyph } from '@/components/ui'
 import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
 import { refreshFish, useFish } from '@/quest/fish'
 import { refreshWishes, useWishes } from '@/quest/wishes'
 import { useProgress } from '@/quest/useProgress'
 import { MiniMap } from './MiniMap'
 
-const EMOTES: [Emote, string, string][] = [
-  ['Waving', '👋', '인사하기'],
-  ['Cheering', '🎉', '환호하기'],
-  ['Sit_Floor_Idle', '🔥', '앉기'],
-  ['Sparkler', '🎇', '손폭죽 들기'],
+/** 동작 단추: 큰 손 버튼을 둥글게 감싸는 자리(dx, dy)에 놓여요 */
+const EMOTES: [Emote, Glyph, string, number, number][] = [
+  ['Waving', 'wave', '인사하기', -79, 12],
+  ['Cheering', 'cheer', '환호하기', -70, -37],
+  ['Sit_Floor_Idle', 'sit', '앉기', -35, -74],
+  ['Sparkler', 'spark', '손폭죽 들기', 15, -83],
 ]
-
-const round = css({
-  width: '40px',
-  height: '38px',
-  borderRadius: '12px',
-  fontSize: '18px',
-  cursor: 'pointer',
-  bg: 'rgba(28,24,58,0.8)',
-  border: '1px solid rgba(255,255,255,0.3)',
-  _active: { transform: 'scale(0.92)' },
-})
 
 /** 한마디 적기: 내 머리 위 말풍선으로 6초 동안 보여요 */
 function ChatBox({ onClose }: { onClose: () => void }) {
@@ -50,7 +40,8 @@ function ChatBox({ onClose }: { onClose: () => void }) {
         shout(text)
         onClose()
       }}
-      className={css({ position: 'absolute', left: '50%', top: '54px', transform: 'translateX(-50%)', zIndex: 38, display: 'flex', gap: '8px', width: 'min(440px, 60vw)' })}
+      className={css({ position: 'absolute', top: '10px', zIndex: 38, display: 'flex', gap: '8px', marginInline: 'auto', maxWidth: '400px' })}
+      style={{ left: 'calc(262px + env(safe-area-inset-left))', right: 'calc(200px + env(safe-area-inset-right))' }}
     >
       <input
         autoFocus
@@ -66,16 +57,21 @@ function ChatBox({ onClose }: { onClose: () => void }) {
           flex: 1,
           minWidth: 0,
           height: '42px',
-          borderRadius: '14px',
+          borderRadius: '8px',
           paddingInline: '14px',
           fontSize: '16px',
-          bg: '#fffdf5',
-          color: '#2a2140',
+          bg: '#fbf0d8',
+          border: '1.5px solid #C49A63',
+          color: '#3a2416',
           outline: 'none',
           userSelect: 'text',
         })}
       />
-      <button type="submit" className={css({ height: '42px', paddingInline: '16px', borderRadius: '14px', bg: '#FFB86B', color: '#3A2208', fontWeight: 700, cursor: 'pointer' })}>
+      <button
+        type="submit"
+        style={frameStyle('ember')}
+        className={css({ height: '42px', paddingInline: '18px', color: '#FFF6E2', fontFamily: 'title', fontSize: '15px', cursor: 'pointer' })}
+      >
         보내기
       </button>
     </form>
@@ -377,29 +373,23 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       )}
       {world && !close && <MiniMap world={world} />}
       {chat && <ChatBox onClose={() => setChat(false)} />}
-      <div
-        className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '4px' })}
-        style={{ right: 'calc(12px + env(safe-area-inset-right))', display: close ? 'none' : undefined }}
-      >
-        {EMOTES.map(([id, icon, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={label}
-            title={label}
-            onClick={(e) => {
-              world?.emote(id)
-              e.currentTarget.blur()
-            }}
-            className={round}
-          >
-            {icon}
-          </button>
-        ))}
-        <button type="button" aria-label="말하기" title="말하기 (T)" onClick={() => setChat(true)} className={round}>
-          💬
-        </button>
-      </div>
+      {world && !close && (
+        <>
+          {EMOTES.map(([id, icon, label, dx, dy]) => (
+            <Coin
+              key={id}
+              icon={icon}
+              label={label}
+              style={{ ...aroundHand(dx, dy, 40), zIndex: 30 }}
+              onClick={(e) => {
+                world.emote(id)
+                e.currentTarget.blur()
+              }}
+            />
+          ))}
+          <Coin icon="talk" label="말하기" title="말하기 (T)" style={{ ...aroundHand(30, -133, 40), zIndex: 30 }} onClick={() => setChat(true)} />
+        </>
+      )}
     </>
   )
 }

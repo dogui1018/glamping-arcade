@@ -49,8 +49,8 @@ function Magnifier({ heat }: { heat: number }) {
         overflow: 'hidden',
         display: 'grid',
         placeItems: 'center',
-        background: 'radial-gradient(circle at 50% 108%, #FFB347 0%, #8A3B2A 42%, #2A1B45 78%)',
-        boxShadow: '0 8px 24px rgba(8,5,30,0.5)',
+        background: 'radial-gradient(circle at 50% 108%, #FFB347 0%, #8A3B2A 42%, #3A2416 78%)',
+        boxShadow: '0 8px 24px rgba(20,10,4,0.5)',
       })}
     >
       <svg viewBox="0 0 100 100" width="84%" height="84%">

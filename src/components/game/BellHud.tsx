@@ -115,7 +115,7 @@ function WishPanel({ code, onBack }: { code: string; onBack: () => void }) {
           >
             {!list.length && <li className={css({ margin: 'auto', color: 'fg.muted', fontSize: '14px' })}>아직 걸린 소원이 없어요</li>}
             {list.map((w) => (
-              <li key={w.id} className={css({ bg: '#FFF6E0', color: '#3A2A3E', borderRadius: '10px', padding: '6px 12px' })}>
+              <li key={w.id} className={css({ bg: '#FFF6E0', color: '#46281a', borderRadius: '10px', padding: '6px 12px' })}>
                 <strong className={css({ fontSize: '12px', color: '#A5503C' })}>{w.nickname}</strong>
                 <p className={css({ fontFamily: 'hand', fontSize: '20px', lineHeight: 1.25, wordBreak: 'keep-all', overflowWrap: 'anywhere' })}>{w.body}</p>
               </li>

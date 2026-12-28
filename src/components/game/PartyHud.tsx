@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
-import { PixelButton, frameStyle } from '@/components/ui'
+import { Icon, PixelButton, frameStyle } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { sfx } from '@/game/sound'
 import { addBot, dropPlayer, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
@@ -88,8 +88,8 @@ function Menu({ status, onPick, onBack }: { status: string; onPick: (g: GameId) 
                   _active: { transform: 'scale(0.97)' },
                 })}
               >
-                <span aria-hidden className={css({ fontSize: '32px', gridRow: 'span 2' })}>
-                  {g.icon}
+                <span className={css({ gridRow: 'span 2' })}>
+                  <Icon name={g.icon} size={42} />
                 </span>
                 <strong className={css({ fontFamily: 'title', fontSize: '18px', color: 'spark', fontWeight: 400 })}>{g.name}</strong>
                 <span className={css({ fontSize: '12px', lineHeight: 1.4, color: 'fg.muted', '@media (max-height: 340px)': { display: 'none' } })}>{g.how}</span>
@@ -136,8 +136,8 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
             color: 'cream',
           })}
         >
-          <strong className={css({ fontFamily: 'title', fontSize: '18px', color: 'spark', fontWeight: 400 })}>
-            {g.icon} {g.name}
+          <strong className={css({ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'title', fontSize: '18px', color: 'spark', fontWeight: 400 })}>
+            <Icon name={g.icon} size={26} /> {g.name}
           </strong>
           <p className={css({ fontSize: '14px', lineHeight: 1.5 })}>{g.how}</p>
           <ul aria-label="참가한 사람" className={css({ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px', listStyle: 'none' })}>
@@ -150,7 +150,7 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
                   height: '34px',
                   borderRadius: '17px',
                   paddingLeft: '12px',
-                  bg: 'rgba(143,116,216,0.45)',
+                  bg: 'rgba(168,112,64,0.45)',
                   fontSize: '14px',
                   fontWeight: 700,
                 })}
@@ -188,7 +188,9 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
           </PixelButton>
         </>
       ) : (
-        <span className={css({ fontFamily: 'title', color: 'cream', fontSize: '16px' })}>방장이 곧 시작해요</span>
+        <span style={frameStyle('bubble')} className={css({ paddingInline: '14px', paddingBlock: '7px', fontFamily: 'title', color: 'cream', fontSize: '16px' })}>
+          방장이 곧 시작해요
+        </span>
       )}
     </PlaceHud>
   )
@@ -358,7 +360,7 @@ export function PartyInvite() {
       style={frameStyle('dialog')}
       className={css({
         position: 'absolute',
-        top: '56px',
+        top: '86px',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 36,
@@ -370,8 +372,9 @@ export function PartyInvite() {
         whiteSpace: 'nowrap',
       })}
     >
+      <Icon name={gameInfo(s.game).icon} size={28} />
       <span className={css({ fontFamily: 'title', fontSize: '16px' })}>
-        {gameInfo(s.game).icon} {names(s, [s.host])}님이 {eul(gameInfo(s.game).name)} 열었어요
+        {names(s, [s.host])}님이 {eul(gameInfo(s.game).name)} 열었어요
       </span>
       <PixelButton
         onClick={() => {

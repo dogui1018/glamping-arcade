@@ -103,7 +103,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
 
       {stageClear && (
         <div
-          className={css({ position: 'absolute', inset: 0, zIndex: 50, bg: 'rgba(10,8,30,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3' })}
+          className={css({ position: 'absolute', inset: 0, zIndex: 50, bg: 'rgba(22,13,7,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3' })}
         >
           <SceneScreen
             scene="newyear"

@@ -195,7 +195,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
         position: 'fixed',
         inset: 0,
         zIndex: 60,
-        bg: '#07041A',
+        bg: '#120A05',
         color: 'cream',
         display: 'grid',
         placeItems: 'center',
@@ -238,7 +238,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
             width: '84px',
             height: '84px',
             borderRadius: '50%',
-            bg: 'rgba(20,14,50,0.72)',
+            bg: 'rgba(38,24,15,0.72)',
             border: '2px solid #FFC98A',
             display: 'grid',
             placeItems: 'center',
@@ -274,7 +274,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
           <button
             type="button"
             onClick={() => (phase === 'playing' ? pause() : play(phase === 'ended' ? 0 : undefined))}
-            className={css({ minWidth: '58px', height: '38px', borderRadius: '12px', bg: 'rgba(20,14,50,0.78)', cursor: 'pointer', fontSize: '14px', fontWeight: 700 })}
+            className={css({ minWidth: '58px', height: '38px', borderRadius: '12px', bg: 'rgba(38,24,15,0.78)', cursor: 'pointer', fontSize: '14px', fontWeight: 700 })}
           >
             {phase === 'playing' ? '멈춤' : '재생'}
           </button>
@@ -288,7 +288,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
             onChange={(e) => void seek(Number(e.target.value))}
             className={css({ flex: 1, height: '38px', accentColor: '#FFC98A', cursor: 'pointer', touchAction: 'none' })}
           />
-          <span className={css({ fontSize: '13px', fontVariantNumeric: 'tabular-nums', bg: 'rgba(20,14,50,0.78)', borderRadius: '10px', padding: '6px 10px' })}>
+          <span className={css({ fontSize: '13px', fontVariantNumeric: 'tabular-nums', bg: 'rgba(38,24,15,0.78)', borderRadius: '10px', padding: '6px 10px' })}>
             {mmss(now)} / {mmss(total)}
           </span>
         </footer>

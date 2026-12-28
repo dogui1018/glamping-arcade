@@ -2,15 +2,17 @@ import { defineConfig, defineRecipe } from '@pandacss/dev'
 
 /**
  * 글램핑 오락실 디자인 토큰
- * 컨셉: 밤하늘 아래 캠프파이어 오락실 (다크 모드 단일 테마)
+ * 컨셉: 캠핑 도구. 짙은 나무판, 나무 단추, 바느질한 천, 모닥불 불씨 색
  * 화면정의서: https://claude.ai/artifact/Q5hg8tYXfPLVxzzHHF2cUR
  */
 
-/** 도톰한 젤리 버튼 */
-const jelly = (top: string, bottom: string, edge: string, under: string) => ({
+/** 나무를 깎아 만든 단추. 안쪽 점선은 바느질 자국이에요 */
+const carved = (top: string, bottom: string, edge: string, under: string) => ({
   background: `linear-gradient(180deg, ${top}, ${bottom})`,
   border: `2px solid ${edge}`,
-  boxShadow: `0 4px 0 ${under}, inset 0 2px 0 rgba(255,255,255,0.32)`,
+  boxShadow: `0 4px 0 ${under}, 0 6px 10px rgba(20,10,4,0.35), inset 0 1px 0 rgba(255,240,210,0.4)`,
+  outline: '1.5px dashed rgba(255,240,207,0.45)',
+  outlineOffset: '-6px',
 })
 
 const pixelButton = defineRecipe({
@@ -21,25 +23,26 @@ const pixelButton = defineRecipe({
     lineHeight: '1.3',
     paddingInline: '20px',
     paddingBlock: '2',
-    borderRadius: '16px',
-    color: 'white',
+    borderRadius: '12px',
+    color: '#FFF6E2',
     textAlign: 'center',
-    textShadow: '0 1px 2px rgba(60,25,40,0.45)',
+    textShadow: '0 1px 2px rgba(50,20,6,0.55)',
     cursor: 'pointer',
     transitionDuration: 'tap',
     transitionTimingFunction: 'pixel',
     transitionProperty: 'transform, filter',
     userSelect: 'none',
     _active: { transform: 'translateY(2px)', filter: 'brightness(0.9)' },
+    _focusVisible: { outline: '2.5px solid #FFD15C', outlineOffset: '2px' },
     _disabled: { opacity: 0.5, cursor: 'not-allowed', _active: { transform: 'none', filter: 'none' } },
   },
   variants: {
     variant: {
       // 지금 해야 할 일
-      primary: jelly('#FFB45E', '#EE7F3A', '#FFE0AE', '#9C4B1C'),
-      secondary: jelly('#8F74D8', '#6B51B0', '#B9A2F2', '#44327A'),
+      primary: carved('#F79A4C', '#D8562A', '#FFD9A0', '#7C2F16'),
+      secondary: carved('#A06A3E', '#7A4B2A', '#D9A75F', '#3B2416'),
       ghost: { bg: 'transparent', borderWidth: '0', textShadow: 'none', color: 'fg.default' },
-      danger: jelly('#EE6E7C', '#C23F55', '#FFC0C6', '#7C2335'),
+      danger: carved('#D9574A', '#A8352F', '#FFC9B0', '#5E1B18'),
     },
     block: { true: { width: '100%' } },
   },
@@ -70,9 +73,9 @@ export default defineConfig({
   theme: {
     tokens: {
       colors: {
-        night: { 900: { value: '#14122B' }, 800: { value: '#221F3F' }, 700: { value: '#2E2A52' } },
+        night: { 900: { value: '#1F140C' }, 800: { value: '#332116' }, 700: { value: '#43301F' } },
         cream: { value: '#F4E9D2' },
-        lilac: { value: '#9C93B8' },
+        lilac: { value: '#C3AA88' },
         fire: { value: '#FF7A3D' },
         spark: { value: '#FFD15C' },
         pine: { value: '#4FBF7A' },
@@ -136,6 +139,8 @@ export default defineConfig({
       // 치비 걷기: 게임 시트의 서기/걸음A/서기/걸음B와 같은 순서
       confettiFall: { '0%': { transform: 'translateY(0) rotate(0deg)' }, '100%': { transform: 'translateY(110dvh) rotate(620deg)' } },
       rotatePhone: { '0%, 30%': { transform: 'rotate(0deg)' }, '60%, 100%': { transform: 'rotate(-90deg)' } },
+      // 누를 것이 가까이 있을 때 손 버튼이 은은하게 밝아져요
+      emberGlow: { '0%, 100%': { filter: 'brightness(1)' }, '50%': { filter: 'brightness(1.13)' } },
       shake: {
         '0%, 100%': { transform: 'translate(0, 0)' },
         '25%': { transform: 'translate(-4px, 0)' },

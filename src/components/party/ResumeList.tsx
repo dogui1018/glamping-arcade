@@ -40,7 +40,7 @@ export function ResumeList({
       />
     )
   return (
-    <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(10,8,30,0.78)', padding: '10px' })}>
+    <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(22,13,7,0.78)', padding: '10px' })}>
       <section
         role="dialog"
         aria-modal="true"
@@ -66,8 +66,8 @@ export function ResumeList({
                   padding: '8px 4px',
                   cursor: 'pointer',
                   textAlign: 'center',
-                  bg: 'rgba(143,116,216,0.35)',
-                  border: '2px solid rgba(185,162,242,0.6)',
+                  bg: 'rgba(168,112,64,0.35)',
+                  border: '2px solid rgba(226,186,126,0.6)',
                 })}
                 style={p.has_pin ? undefined : { opacity: 0.5 }}
               >

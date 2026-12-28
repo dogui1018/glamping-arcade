@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { isPartyId, normalizeLook } from '@/characters/look'
 import { Portrait } from '@/components/party/Portrait'
-import { IconButton, PixelButton, PhotoFrame, toast } from '@/components/ui'
+import { IconButton, PixelButton, PhotoFrame, toast, frameStyle } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { loadAlbum, savePhoto, useAlbum } from '@/memories/album'
 import { photoUrl, useMemories } from '@/memories/local'
@@ -59,7 +59,7 @@ export function AlbumScreen({ code }: { code: string }) {
       aria-label="추억 앨범"
       className={css({ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', flexDirection: 'column', color: 'cream' })}
       style={{
-        background: 'linear-gradient(180deg, rgba(18,13,48,0.82), rgba(18,13,48,0.94)), url(/game3d/scenes/newyear.jpg) center / cover',
+        background: 'linear-gradient(180deg, rgba(38,24,15,0.82), rgba(38,24,15,0.94)), url(/game3d/scenes/newyear.jpg) center / cover',
         paddingLeft: 'env(safe-area-inset-left)',
         paddingRight: 'env(safe-area-inset-right)',
       }}
@@ -176,7 +176,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
         cursor: 'pointer',
         textStyle: 'caption',
         border: '1.5px solid rgba(255,255,255,0.26)',
-        bg: 'rgba(30,25,64,0.86)',
+        bg: 'rgba(58,37,24,0.86)',
         '&[aria-pressed=true]': { bg: '#FFB867', color: '#3A2208', borderColor: '#FFE3B0' },
       })}
     >
@@ -267,7 +267,7 @@ function Viewer({ shots, at, playing, onMove, onPlay, onBroken, onClose }: Viewe
     <div
       role="dialog"
       aria-label={`${m.nickname}의 추억, ${shots.length}장 중 ${at + 1}번째`}
-      className={css({ position: 'absolute', inset: 0, zIndex: 2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(190px, 28%)', bg: 'rgba(10,7,28,0.97)' })}
+      className={css({ position: 'absolute', inset: 0, zIndex: 2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(190px, 28%)', bg: 'rgba(22,13,7,0.97)' })}
       style={{ paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
     >
       <div
@@ -346,14 +346,13 @@ function Tool({ children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElemen
       type="button"
       className={css({
         height: '42px',
-        borderRadius: '12px',
+        color: '#FFF6E2',
         cursor: 'pointer',
         fontSize: '14px',
-        bg: 'rgba(143,116,216,0.4)',
-        border: '1px solid rgba(185,162,242,0.6)',
-        _active: { transform: 'scale(0.96)' },
+        _active: { transform: 'translateY(2px)' },
         _disabled: { opacity: 0.35, cursor: 'default' },
       })}
+      style={frameStyle('wood')}
       {...rest}
     >
       {children}

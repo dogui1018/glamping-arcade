@@ -411,7 +411,7 @@ export async function buildCamp(scene: THREE.Scene, { phone = false } = {}) {
   }
   const sign = place(
     signpost([
-      { text: '텐트 포토존', side: -1, color: '#8a5fc0' },
+      { text: '텐트 포토존', side: -1, color: '#c9782a' },
       { text: '레트로 TV', side: 1, color: '#3f7fc4' },
       { text: '호숫가 선착장', side: 1, color: '#2f9a8c' },
       { text: '새해 광장', side: -1, color: '#c94148' },
