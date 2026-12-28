@@ -94,7 +94,7 @@ function Speech({ text }: { text: string }) {
       style={{ left: 'calc(16px + env(safe-area-inset-left))' }}
       className={css({
         position: 'absolute',
-        bottom: '18px',
+        bottom: 'calc(18px + env(safe-area-inset-bottom))',
         width: 'min(400px, 46vw)',
         bg: '#FFFAF0',
         color: '#46281a',
@@ -211,7 +211,7 @@ function BlessHud({ code, onBack }: { code: string; onBack: () => void }) {
           className={css({
             position: 'absolute',
             top: '62px',
-            bottom: '14px',
+            bottom: 'calc(14px + env(safe-area-inset-bottom))',
             width: 'min(440px, 54vw)',
             maxHeight: '420px',
             marginBlock: 'auto',

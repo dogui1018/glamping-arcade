@@ -166,7 +166,12 @@ function PartyEditor({ code }: { code: string }) {
         color: '#FBF0D8',
         fontFamily: 'body',
       })}
-      style={{ paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))', background: PLANKS }}
+      style={{
+        paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(12px, env(safe-area-inset-left))',
+        paddingRight: 'max(12px, env(safe-area-inset-right))',
+        background: PLANKS,
+      }}
     >
       {/* 위쪽 줄 */}
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })}>

@@ -107,7 +107,7 @@ export function PhotoHud() {
           className={css({
             position: 'absolute',
             top: '62px',
-            bottom: '14px',
+            bottom: 'calc(14px + env(safe-area-inset-bottom))',
             width: 'min(460px, 54vw)',
             maxHeight: '560px',
             marginBlock: 'auto',

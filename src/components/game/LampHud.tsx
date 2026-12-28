@@ -44,7 +44,7 @@ export function LampHud() {
           style={{ ...frameStyle('bubble'), left: 'calc(18px + env(safe-area-inset-left))' }}
           className={css({
             position: 'absolute',
-            bottom: '18px',
+            bottom: 'calc(18px + env(safe-area-inset-bottom))',
             width: 'min(290px, 38vw)',
             padding: '10px 14px 12px',
             borderRadius: '18px !important',

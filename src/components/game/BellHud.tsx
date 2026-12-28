@@ -91,7 +91,7 @@ function WishPanel({ code, onBack }: { code: string; onBack: () => void }) {
           className={css({
             position: 'absolute',
             top: '62px',
-            bottom: '14px',
+            bottom: 'calc(14px + env(safe-area-inset-bottom))',
             width: 'min(400px, 48vw)',
             maxHeight: '460px',
             marginBlock: 'auto',

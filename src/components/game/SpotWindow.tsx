@@ -62,7 +62,7 @@ export function SpotWindow({ code }: { code: string }) {
   )
 }
 
-const bottom = css({ position: 'absolute', left: '50%', bottom: '14px', transform: 'translateX(-50%)', maxWidth: '94vw' })
+const bottom = css({ position: 'absolute', left: '50%', bottom: 'calc(14px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', maxWidth: '94vw' })
 
 /** S-03 내 카라반: 카라반 앞에 내가 남긴 추억을 줄지어 보여줘요 */
 function CaravanScene() {

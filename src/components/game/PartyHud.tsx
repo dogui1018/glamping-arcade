@@ -128,7 +128,7 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
           style={{ ...frameStyle('bubble'), left: 'calc(18px + env(safe-area-inset-left))' }}
           className={css({
             position: 'absolute',
-            bottom: '18px',
+            bottom: 'calc(18px + env(safe-area-inset-bottom))',
             maxWidth: 'min(400px, 44vw)',
             paddingInline: '16px',
             paddingBlock: '10px',
