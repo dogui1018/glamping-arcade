@@ -3,14 +3,24 @@
 import { useSyncExternalStore } from 'react'
 import { css, cx } from 'styled-system/css'
 import { frameStyle } from './Frame'
+import { openInstallGuide } from './InstallGuide'
 
+type Mode = 'none' | 'window' | 'full' | 'guide'
 const watch = (cb: () => void) => {
   document.addEventListener('fullscreenchange', cb)
   return () => document.removeEventListener('fullscreenchange', cb)
 }
-const now = () => (!document.documentElement.requestFullscreen ? 'none' : document.fullscreenElement ? 'full' : 'window')
+/** 홈 화면 아이콘으로 열었는지. 이때는 이미 주소창 없이 꽉 차 있어요 */
+const asApp = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+const now = (): Mode => {
+  if (asApp()) return 'none'
+  if (!document.documentElement.requestFullscreen) return /iPhone|iPod/.test(navigator.userAgent) ? 'guide' : 'none'
+  return document.fullscreenElement ? 'full' : 'window'
+}
 
 const toggle = async () => {
+  // 아이폰은 웹에서 전체 화면을 켤 수 없어서, 홈 화면에 추가하는 방법을 알려줘요
+  if (now() === 'guide') return openInstallGuide()
   try {
     if (document.fullscreenElement) return await document.exitFullscreen()
     await document.documentElement.requestFullscreen()
@@ -19,9 +29,9 @@ const toggle = async () => {
   } catch {}
 }
 
-/** 전체 화면 상태. 안 되는 휴대폰(아이폰 사파리)에서는 'none'이에요 */
+/** 전체 화면 상태. 이미 꽉 차 있거나 방법이 없으면 'none', 아이폰이면 'guide' */
 export function useFullscreen() {
-  return { mode: useSyncExternalStore(watch, now, () => 'none'), toggle }
+  return { mode: useSyncExternalStore<Mode>(watch, now, () => 'none'), toggle }
 }
 
 /** 전체 화면 켜고 끄기. 켜 두면 다른 화면으로 가도 이어져요 */

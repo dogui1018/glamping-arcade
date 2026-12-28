@@ -37,7 +37,7 @@ export function ToastViewport() {
       className={css({
         position: 'fixed',
         left: '50%',
-        bottom: '6',
+        bottom: 'calc(24px + env(safe-area-inset-bottom))',
         transform: 'translateX(-50%)',
         width: 'calc(100% - 32px)',
         maxWidth: 'screen',

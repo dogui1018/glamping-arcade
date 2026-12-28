@@ -41,7 +41,7 @@ function Magnifier({ heat }: { heat: number }) {
       style={{ left: 'calc(20px + env(safe-area-inset-left))' }}
       className={css({
         position: 'absolute',
-        bottom: '20px',
+        bottom: 'calc(20px + env(safe-area-inset-bottom))',
         width: 'clamp(112px, 34dvh, 170px)',
         aspectRatio: '1',
         borderRadius: '50%',

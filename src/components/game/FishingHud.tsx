@@ -146,7 +146,7 @@ function DexBook({ onClose }: { onClose: () => void }) {
         position: 'absolute',
         left: '50%',
         top: '54px',
-        bottom: '84px',
+        bottom: 'calc(84px + env(safe-area-inset-bottom))',
         transform: 'translateX(-50%)',
         width: 'min(620px, 82vw)',
         maxHeight: '520px',

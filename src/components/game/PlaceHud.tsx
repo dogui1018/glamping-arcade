@@ -68,7 +68,7 @@ export function PlaceHud({ status, hot, onPress, onBack = () => gameStore.getSta
       </p>
       {body}
       <div
-        className={css({ position: 'absolute', bottom: '18px', zIndex: 2, display: 'flex', gap: '10px', alignItems: 'center' })}
+        className={css({ position: 'absolute', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 2, display: 'flex', gap: '10px', alignItems: 'center' })}
         style={{ right: 'calc(18px + env(safe-area-inset-right))' }}
       >
         {children}

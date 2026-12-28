@@ -50,7 +50,7 @@ export function ActionButtons() {
           style={{ ...frameStyle('bubble'), right: `calc(${62 + 98 + 26 + 12}px + env(safe-area-inset-right))` }}
           className={css({
             position: 'absolute',
-            bottom: '20px',
+            bottom: 'calc(20px + env(safe-area-inset-bottom))',
             zIndex: 30,
             color: '#FFE9BF',
             fontFamily: 'title',
@@ -59,7 +59,7 @@ export function ActionButtons() {
             paddingBlock: '6px',
             whiteSpace: 'nowrap',
             pointerEvents: 'none',
-            '@media (hover: hover) and (pointer: fine)': { bottom: '48px' },
+            '@media (hover: hover) and (pointer: fine)': { bottom: 'calc(48px + env(safe-area-inset-bottom))' },
           })}
         >
           <span className={css({ display: 'none', '@media (hover: hover) and (pointer: fine)': { display: 'inline' } })}>F: </span>

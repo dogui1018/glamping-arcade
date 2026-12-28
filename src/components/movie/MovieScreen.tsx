@@ -268,7 +268,16 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
       </header>
       {total > 0 && (
         <footer
-          className={css({ position: 'absolute', bottom: '8px', left: 0, right: 0, display: 'flex', alignItems: 'center', gap: '12px', transition: 'opacity 0.25s' })}
+          className={css({
+            position: 'absolute',
+            bottom: 'calc(8px + env(safe-area-inset-bottom))',
+            left: 0,
+            right: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            transition: 'opacity 0.25s',
+          })}
           style={{ ...side, opacity: bar ? 1 : 0, pointerEvents: bar ? 'auto' : 'none' }}
         >
           <button
