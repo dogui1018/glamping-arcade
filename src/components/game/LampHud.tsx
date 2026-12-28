@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { PixelInput, PixelButton, frameStyle } from '@/components/ui'
 import { gameStore } from '@/game/store'
@@ -13,11 +13,15 @@ const NAMES = ['주황', '빨강', '분홍', '하늘']
 /** 호숫가 선착장: 짧은 글을 적은 풍등을 밤하늘로 날려요. 친구들 화면에서도 같이 떠올라요 */
 export function LampHud() {
   const lamp = useScene3d((s) => s.lamp)
+  const holding = useScene3d((s) => s.holding)
+  useEffect(() => scene3d.setState({ holding: true }), [])
   const [count, setCount] = useState(0)
   const last = useRef(0)
+  /** 들고 있으면 날리고, 빈손이면 새 풍등을 들어요 */
   const fly = () => {
-    if (Date.now() - last.current < 2200) return // 새 풍등을 들 때까지
+    if (Date.now() - last.current < 700) return // 두 번 눌리지 않게
     last.current = Date.now()
+    if (!holding) return scene3d.setState({ holding: true })
     setCount((n) => n + 1)
     ;(document.activeElement as HTMLElement | null)?.blur()
     gameStore.setState((s) => ({ lampTick: s.lampTick + 1 }))
@@ -25,8 +29,14 @@ export function LampHud() {
   const set = (patch: Partial<typeof lamp>) => scene3d.setState({ lamp: { ...lamp, ...patch } })
   return (
     <PlaceHud
-      hot={count > 0}
-      status={count ? ['두둥실… 소원이 하늘로 올라가요', '높이높이 날아라!', '하늘이 점점 밝아져요'][(count - 1) % 3] : '풍등에 한마디 적어서 날려 보세요'}
+      hot={!holding}
+      status={
+        count && holding
+          ? '이번에는 뭐라고 적을까요?'
+          : count
+            ? ['두둥실… 소원이 하늘로 올라가요', '높이높이 날아라!', '하늘이 점점 밝아져요'][(count - 1) % 3]
+            : '풍등에 한마디 적어서 날려 보세요'
+      }
       onPress={fly}
       body={
         <section
@@ -64,7 +74,7 @@ export function LampHud() {
       }
     >
       <PixelButton className={BIG} onClick={fly}>
-        풍등 날리기
+        {holding ? '풍등 날리기' : '하나 더 들기'}
       </PixelButton>
     </PlaceHud>
   )

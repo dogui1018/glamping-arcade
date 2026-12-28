@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import type { Wish } from './bell'
-import { heatAt, readFish, readLamp, readRoast, type FishNews, type Lamp, type RoastNews } from '@/game/together'
+import { LAMP_NEW, heatAt, readFish, readLamp, readRoast, type FishNews, type Lamp, type RoastNews } from '@/game/together'
 import { SkyLanterns } from './lanterns'
 import { Sparkler } from './sparkler'
 import { gameStore, type WindowId } from '@/game/store'
@@ -70,10 +70,10 @@ const BELL_SEATS: Seat[] = [
 ]
 // 모닥불 뒤에 부채꼴로. 모두 불과 카메라를 봐요
 const FIRE_SEATS: Seat[] = [
-  [1.4, -2.2],
-  [-1.4, -2.2],
-  [3.05, -0.8],
-  [-3.05, -0.8],
+  [2, -1.85],
+  [-2, -1.85],
+  [3.2, -0.1],
+  [-3.2, -0.1],
   [0, -2.9],
 ]
 export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; /** 카메라가 보는 곳 */ look: THREE.Vector3; update: (dt: number) => void }
@@ -149,8 +149,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     spark?: Sparkler
     fish?: FishNews
     roast?: RoastNews & { at: number }
-    /** 풍등을 날린 때. 잠깐 뒤에 새 풍등을 들어요 */
-    flew?: number
+    /** 풍등을 날려서 빈손인지 */
+    flew?: boolean
     air?: number
     hop?: number
     key: string
@@ -599,7 +599,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         // 왼쪽 아래는 글 적는 창이라 사람들이 오른쪽에 오게 해요
         toEye.set(mid + 1.1, 2.3, -5)
         toAim.set(mid + 1.1, 2.6 + up, 6)
-        me.play(flown < 2.4 || flown > 6 ? 'Cheering' : 'Waving', { speed: flown < 2.4 ? 1 : 0.6 })
+        me.play(scene3d.getState().holding || flown < 2.4 ? 'Cheering' : flown < 7 ? 'Waving' : 'Idle_A', { speed: flown < 2.4 ? 1 : 0.6 })
       } else me.play('Idle_A')
     }
     if (cut) {
@@ -710,10 +710,12 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     holySheep.scale.set(1.55 + joy * 0.08, 1.55 - joy * 0.12, 1.55 + joy * 0.08)
     moveFriends(dt)
     // 풍등: 선착장에 선 사람은 머리 위에 들고 있어요
-    const mine = scene3d.getState().lamp
-    lamps.hold('me', place === 'gate' && flown > 2 ? pos : null, { ...mine, text: mine.text.trim() || '2027' }, t)
+    const { lamp: mine, holding } = scene3d.getState()
+    lamps.hold('me', place === 'gate' && holding ? pos : null, { ...mine, text: mine.text.trim() || '2027' }, t)
     friends.forEach((f, id) => {
-      const on = live.get(id)?.m.e === 'Lamp' && f.person?.root.visible && t - (f.flew ?? -9) > 2
+      const there = live.get(id)?.m.e === 'Lamp'
+      if (!there) f.flew = false
+      const on = there && !f.flew && f.person?.root.visible
       lamps.hold(id, on ? f.person!.root.position : null, PLAIN, t)
     })
     lamps.update(dt, t, camp.night())
@@ -882,8 +884,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       const lamp = act === 'lamp' ? readLamp(text) : null
       if (lamp && f.person) {
         lamps.launch(id, f.person.root.position, lamp)
-        f.flew = t
+        f.flew = true
       }
+      if (act === 'lamp' && text === LAMP_NEW) f.flew = false
       const r = act === 'roast' ? readRoast(text) : null
       if (r) f.roast = { ...r, at: performance.now() }
     },

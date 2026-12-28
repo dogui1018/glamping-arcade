@@ -138,7 +138,7 @@ export class SkyLanterns {
         return false
       }
       // 처음엔 살며시, 점점 빠르게. 바람에 조금씩 흔들려요
-      const up = a < 4 ? 0.13 * a * a : 2.08 + (a - 4) * 1.04 - Math.max(0, a - 30) * 0.35
+      const up = a < 3 ? 0.27 * a * a : 2.43 + (a - 3) * 1.4 - Math.max(0, a - 30) * 0.35
       const w = Math.min(1, a / 6)
       l.root.position.set(l.from.x + Math.sin(a * 0.31 + l.drift) * 1.3 * w, l.from.y + up, l.from.z - a * 0.1 + Math.cos(a * 0.24 + l.drift) * 0.9 * w)
       l.root.rotation.set(Math.sin(a * 1.1 + l.drift) * 0.05, Math.sin(a * 0.35 + l.drift) * 0.35 * w, Math.cos(a * 0.9) * 0.05)

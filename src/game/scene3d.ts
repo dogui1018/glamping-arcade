@@ -15,10 +15,21 @@ type State = {
   wishing: boolean
   /** 들고 있는 풍등 */
   lamp: Lamp
+  /** 지금 손에 풍등이 있는지. 날리면 비고, 새로 들어야 생겨요 */
+  holding: boolean
   /** 지금 상자에 봉인하는 사진 */
   sealing: string | null
 }
-export const scene3d = createStore<State>()(() => ({ heat: 0, roast: 'ready', speed: 1, fortune: null, wishing: false, lamp: { color: 0, text: '' }, sealing: null }))
+export const scene3d = createStore<State>()(() => ({
+  heat: 0,
+  roast: 'ready',
+  speed: 1,
+  fortune: null,
+  wishing: false,
+  lamp: { color: 0, text: '' },
+  holding: true,
+  sealing: null,
+}))
 export const useScene3d = <T>(pick: (s: State) => T) => useStore(scene3d, pick)
 /** 사진이 상자로 날아가 뚜껑이 닫힐 때까지 (초) */
 export const SEAL_TIME = 2.7

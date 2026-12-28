@@ -6,7 +6,7 @@ import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/c
 import { gameStore, useGameStore } from '@/game/store'
 import { fishing } from '@/game/fishing'
 import { scene3d } from '@/game/scene3d'
-import { packFish, packLamp, packRoast } from '@/game/together'
+import { LAMP_NEW, packFish, packLamp, packRoast } from '@/game/together'
 import { setSpeaker, shout } from '@/game/shout'
 import { holdSound, muteSound, nearFire, setVolume, sfx, startSound, stopSound } from '@/game/sound'
 import { joinLive, type LiveProfile } from '@/room/live'
@@ -212,6 +212,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         const { color, text } = scene3d.getState().lamp
         const lamp = { color, text: text.trim() || '2027' }
         world.flyLamp(lamp)
+        scene3d.setState({ holding: false })
         sfx.lamp()
         wire.current?.('lamp', packLamp(lamp))
       }
@@ -226,9 +227,13 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     const offRoast = scene3d.subscribe((s, old) => {
       if (gameStore.getState().openSpot === 'fire' && s.roast !== old.roast) wire.current?.('roast', packRoast({ state: s.roast, heat: s.heat, speed: s.speed }))
     })
+    const offLamp = scene3d.subscribe((s, old) => {
+      if (gameStore.getState().openSpot === 'gate' && s.holding && !old.holding) wire.current?.('lamp', LAMP_NEW)
+    })
     return () => {
       setSpeaker(null)
       off()
+      offLamp()
       offFish()
       offRoast()
     }

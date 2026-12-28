@@ -36,6 +36,8 @@ export const LAMP_COLORS: [string, string][] = [
   ['#e88ab0', '#ffd9d0'],
   ['#6f9fe0', '#e6f0ff'],
 ]
+/** 새 풍등을 들었다는 소식 */
+export const LAMP_NEW = '+'
 export const packLamp = (l: Lamp) => `${l.color}:${l.text}`
 export function readLamp(text: string): Lamp | null {
   const m = /^(\d):([\s\S]*)$/.exec(text)
