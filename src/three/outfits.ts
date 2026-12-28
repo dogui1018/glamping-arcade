@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { silk } from './robe'
 
 /**
  * 직접 만든 옷과 소품: 비니, 군밤 모자, 갓, 2027 안경, 눈꽃 니트, 한복 두 벌, 목도리, 통기타, 곰 인형 가방, 털 부츠, 토끼 슬리퍼.
@@ -16,13 +17,13 @@ const put = (g: Geo, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 = [1, 1, 1]) =>
   return (g.index ? g.toNonIndexed() : g).applyMatrix4(m)
 }
 const ball = (r: number, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b)
-const dome = (r: number, v = 0.5) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI * v)
 const ring = (R: number, t: number, n = 40) => new THREE.TorusGeometry(R, t, 10, n).rotateX(Math.PI / 2)
 const box = (x: number, y: number, z: number, r: number) => new RoundedBoxGeometry(x, y, z, 2, r)
 const pill = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10)
+/** 돌려 만든 모양. 아래에서 위로 그려야 겉면이 바깥을 봐요 (거꾸로면 그림자가 얼룩져요) */
 const lathe = (pts: [number, number][], n = 40) =>
   new THREE.LatheGeometry(
-    pts.map(([x, y]) => new THREE.Vector2(x, y)),
+    (pts[0][1] > pts[pts.length - 1][1] ? [...pts].reverse() : pts).map(([x, y]) => new THREE.Vector2(x, y)),
     n,
   )
 const flat = (sh: THREE.Shape, depth: number, bevel: number) =>
@@ -44,9 +45,9 @@ const collar = () => [
   put(
     tube(
       [
-        [-0.2, 1.24, 0.18],
-        [-0.1, 1.13, 0.325],
-        [0.06, 0.98, 0.365],
+        [0.2, 1.24, 0.18],
+        [0.1, 1.13, 0.325],
+        [-0.06, 0.98, 0.365],
       ],
       0.032,
     ),
@@ -54,16 +55,16 @@ const collar = () => [
   put(
     tube(
       [
-        [0.2, 1.24, 0.18],
-        [0.13, 1.13, 0.31],
-        [0.03, 1.02, 0.35],
+        [-0.2, 1.24, 0.18],
+        [-0.13, 1.13, 0.31],
+        [-0.03, 1.02, 0.35],
       ],
       0.032,
     ),
   ),
 ]
 const goreum = () => {
-  const [x, y] = [0.08, 0.955]
+  const [x, y] = [-0.075, 0.955]
   const strip = (pts: [number, number][], z: number, rx: number) => put(flat(poly(pts), 0.012, 0.006), [x, y, z], [rx, 0, 0])
   return [
     put(ball(0.045), [x, y, 0.385]),
@@ -100,20 +101,40 @@ const goreum = () => {
   ]
 }
 
+/** 뒤통수까지 감싸는 모자. 앞은 이마 위, 뒤는 목 가까이까지 내려와요 */
+type Cap = { front: number; back: number; top: number; x: number; zf: number; zb: number }
+const CAP = {
+  beanie: { front: 1.85, back: 1.53, top: 2.38, x: 0.565, zf: 0.52, zb: 0.555 },
+  trapper: { front: 1.87, back: 1.5, top: 2.36, x: 0.56, zf: 0.51, zb: 0.56 },
+} satisfies Record<string, Cap>
+/** 모자 밑단의 한 점. a는 앞에서부터 돈 각도 */
+const rim = (c: Cap, a: number): V3 => {
+  const k = Math.cos(a)
+  return [Math.sin(a) * c.x, (c.front + c.back) / 2 + ((c.front - c.back) / 2) * k, k * (k > 0 ? c.zf : c.zb) - 0.01]
+}
+function cap(c: Cap, rib = 0) {
+  const g = new THREE.SphereGeometry(1, 96, 18, 0, Math.PI * 2, 0, Math.PI / 2)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getX(i), p.getZ(i))
+    const out = Math.hypot(p.getX(i), p.getZ(i))
+    const [x, y, z] = rim(c, a)
+    // 둥글지만 옆은 머리를 따라 조금 더 곧게
+    const k = Math.pow(out, 0.86) * (1 + rib * Math.cos(a * 24) * Math.min(1, out * 2))
+    p.setXYZ(i, x * k, y + (c.top - y) * Math.pow(p.getY(i), 0.94), (z + 0.01) * k - 0.01)
+  }
+  return put(smooth(g))
+}
+
 const shapes = {
-  beanie(): Shape {
-    const knit = new THREE.SphereGeometry(0.55, 96, 16, 0, Math.PI * 2, 0, Math.PI * 0.52)
-    const p = knit.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const k = 1 + 0.016 * Math.cos(Math.atan2(p.getX(i), p.getZ(i)) * 24) * Math.min(1, Math.hypot(p.getX(i), p.getZ(i)) * 4)
-      p.setXYZ(i, p.getX(i) * k, p.getY(i) * 1.02, p.getZ(i) * k)
-    }
-    return {
-      main: [put(smooth(knit), [0, 1.82, -0.05], [-0.1, 0, 0])],
-      second: turn(40, (a) => put(pill(0.043, 0.13), [Math.sin(a) * 0.545, 1.84 + Math.cos(a) * 0.05, Math.cos(a) * 0.55 - 0.05])),
-      tag: [put(box(0.17, 0.09, 0.03, 0.01), [0, 1.89, 0.545], [-0.05, 0, 0])],
-    }
-  },
+  beanie: (): Shape => ({
+    main: [cap(CAP.beanie, 0.016)],
+    second: turn(40, (a) => {
+      const [x, y, z] = rim(CAP.beanie, a)
+      return put(pill(0.043, 0.13), [x, y + 0.02, z], [-0.16 * Math.cos(a), 0, 0.02 * Math.sin(a)])
+    }),
+    tag: [put(box(0.17, 0.09, 0.03, 0.01), [0, 1.89, 0.572], [-0.2, 0, 0])],
+  }),
   trapper(): Shape {
     const fur = (n: number, fn: (v: number) => V3, r: number) => Array.from({ length: n }, (_, i) => put(ball(r * (0.92 + ((i * 7) % 5) * 0.04), 10, 8), fn(i / (n - 1))))
     const brow = (y: number, wide: number, r: number, z: number) =>
@@ -126,9 +147,18 @@ const shapes = {
         r,
       )
     return {
-      main: [put(dome(0.55, 0.52), [0, 1.84, -0.05], [-0.08, 0, 0], [1, 0.95, 1]), ...both((s) => [put(box(0.11, 0.66, 0.4, 0.05), [s * 0.535, 1.62, -0.04], [0, 0, s * 0.03])])],
+      main: [cap(CAP.trapper), ...both((s) => [put(box(0.11, 0.66, 0.4, 0.05), [s * 0.535, 1.62, -0.04], [0, 0, s * 0.03])])],
       second: [
         ...brow(1.93, 0.72, 0.1, 0.5),
+        // 뒤통수를 따라 두른 털
+        ...fur(
+          13,
+          (v) => {
+            const [x, y, z] = rim(CAP.trapper, Math.PI * 0.62 + v * Math.PI * 0.76)
+            return [x, y + 0.01, z]
+          },
+          0.062,
+        ),
         ...brow(2.05, 0.62, 0.09, 0.45),
         ...both((s) => [
           // 귀덮개 가장자리와 안쪽 털
@@ -387,25 +417,6 @@ const shapes = {
     }
   },
   hanbok: (): Shape => ({ white: collar(), second: goreum() }),
-  durumagi: (): Shape => ({
-    white: collar(),
-    second: goreum(),
-    main: [
-      put(
-        flat(
-          poly([
-            [-0.15, -0.42],
-            [0.15, -0.42],
-            [0.13, 0.27],
-            [-0.13, 0.27],
-          ]),
-          0.03,
-          0.02,
-        ),
-        [0, 0.87, 0.292],
-      ),
-    ],
-  }),
   ugg: (s: 1 | -1): Shape => ({
     main: [put(ball(0.5, 20, 14), [s * 0.17, 0.1, 0.06], [0, 0, 0], [0.33, 0.26, 0.5]), put(new THREE.CylinderGeometry(0.168, 0.16, 0.24, 20), [s * 0.17, 0.19, 0])],
     fur: turn(12, (a) => put(ball(0.052, 8, 6), [s * 0.17 + Math.sin(a) * 0.145, 0.315, Math.cos(a) * 0.145])),
@@ -457,7 +468,6 @@ const COLORS: Record<Gear, (a: string, b: string) => Record<string, string>> = {
     strap: '#5a3a28',
   }),
   hanbok: (_, b) => ({ white: '#ffffff', second: darker(b || '#d63f5a', 0.18) }),
-  durumagi: (a, b) => ({ main: a || '#4a68a8', white: '#ffffff', second: b || darker(a || '#4a68a8', 0.5) }),
   ugg: (a) => ({ main: a || '#c89560', fur: '#fff0dc', sole: darker(a || '#c89560', 0.45) }),
   slipper: (a) => ({ main: a || '#fbdfe8', sole: a ? darker(a, 0.3) : '#f59cbd', ink: bright(a || '#ffffff') < 0.35 ? '#fff4e6' : '#3a2a30' }),
 }
@@ -465,10 +475,10 @@ const COLORS: Record<Gear, (a: string, b: string) => Record<string, string>> = {
 const GLOSS: Partial<Record<Gear, number>> = { gat: 0.5, year: 0.3, guitar: 0.4 }
 
 const mats = new Map<string, THREE.MeshStandardMaterial>()
-const mat = (color: string, roughness: number) => {
-  const key = `${color}_${roughness}`
+const mat = (color: string, roughness: number, map: THREE.Texture | null = null) => {
+  const key = `${color}_${roughness}_${map ? 1 : 0}`
   let m = mats.get(key)
-  if (!m) mats.set(key, (m = new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide })))
+  if (!m) mats.set(key, (m = new THREE.MeshStandardMaterial({ color, roughness, map, side: THREE.DoubleSide })))
   return m
 }
 const built = new Map<string, [string, Geo][]>()
@@ -492,9 +502,17 @@ export function makeGear(kind: Gear, a = '', b = '', side: 1 | -1 = 1) {
   return g
 }
 
-/** 한복 치마와 두루마기 자락. 허리와 두 다리뼈를 함께 따라가서 걷거나 앉아도 다리가 뚫고 나오지 않아요 */
+/** 두루마기의 부분마다 색. 깃과 고름을 따로 고르지 않으면 옷감보다 짙은 색이에요 */
+export function robePaint(a: string, b: string) {
+  const main = a || DEFAULT_TOP.durumagi[0]
+  const second = b || (bright(main) > 0.85 ? '#46578c' : darker(main, 0.5))
+  const colors: Record<string, string> = { main, second, white: '#ffffff', line: darker(main, 0.32), under: darker(main, 0.45) }
+  return (role: string) => mat(colors[role], role === 'main' ? 0.7 : 0.85, role === 'main' ? silk() : null)
+}
+
+/** 한복 치마. 허리와 두 다리뼈를 함께 따라가서 걷거나 앉아도 다리가 뚫고 나오지 않아요 */
 const SKIRTS: Record<
-  'hanbok' | 'durumagi',
+  'hanbok',
   { line: [number, number][]; pleats: number; /** 앉을 때 속이 들여다보이지 않게 막는 속치마 [반지름, 높이] */ under: [number, number]; band?: number; hem?: [number, number] }
 > = {
   hanbok: {
@@ -513,22 +531,10 @@ const SKIRTS: Record<
     band: 0.8,
     hem: [0.558, 0.15],
   },
-  durumagi: {
-    line: [
-      [0.33, 0.62],
-      [0.375, 0.54],
-      [0.405, 0.44],
-      [0.43, 0.34],
-      [0.445, 0.25],
-      [0.435, 0.235],
-    ],
-    pleats: 0,
-    under: [0.42, 0.3],
-  },
 }
 const SKIRT_BONES = ['hips', 'upperlegl', 'upperlegr'] as const
 const skirts = new Map<string, Geo>()
-export function makeSkirt(kind: 'hanbok' | 'durumagi', color: string, find: (bone: string) => { bone: THREE.Bone; inverse: THREE.Matrix4 }) {
+export function makeSkirt(kind: 'hanbok', color: string, find: (bone: string) => { bone: THREE.Bone; inverse: THREE.Matrix4 }) {
   const { line, pleats, under, band, hem } = SKIRTS[kind]
   const mesh = (key: string, build: () => Geo, hex: string) => {
     let geo = skirts.get(key)
@@ -584,7 +590,7 @@ export function makeSkirt(kind: 'hanbok' | 'durumagi', color: string, find: (bon
           Array.from({ length: 7 }, (_, i) => [(under[0] * i) / 6, under[1]] as [number, number]),
           40,
         ),
-      kind === 'hanbok' ? '#f6ece6' : darker(color, 0.35),
+      '#f6ece6',
     ),
   )
   if (band) out.push(mesh(`${kind}_band`, () => put(ring(0.366, 0.026), [0, band, 0]), '#ffffff'))
@@ -613,6 +619,7 @@ export function makeSpread(kind: 'hanbok' | 'durumagi', color: string) {
       ).map(([r, y]) => [r > 0.4 ? r * big : r, y]),
       110,
     )
+    if (kind === 'durumagi') g.rotateY(Math.PI) // 이음매는 등 쪽으로
     const p = g.attributes.position
     for (let i = 0; i < p.count; i++) {
       const a = Math.atan2(p.getX(i), p.getZ(i))
@@ -622,17 +629,23 @@ export function makeSpread(kind: 'hanbok' | 'durumagi', color: string) {
       // 앉으면 몸이 살짝 뒤로 기울어서 허리도 뒤로
       p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k - 0.13 * (1 - low))
     }
-    geo = smooth(g)
+    if (kind === 'hanbok') geo = smooth(g)
+    else {
+      const uv = g.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16, uv.getY(i) * 4)
+      g.computeVertexNormals()
+      geo = g
+    }
     skirts.set(key, geo)
   }
-  const m = new THREE.Mesh(geo, mat(color, 0.8))
+  const m = new THREE.Mesh(geo, kind === 'hanbok' ? mat(color, 0.8) : mat(color, 0.7, silk()))
   m.castShadow = m.receiveShadow = true
   m.visible = false
   return m
 }
 
 /** 천에 무늬를 그려요. 차렷 자세의 자리를 기준으로 그려서 움직여도 무늬가 옷에 붙어 있어요 */
-type Weave = 'plain' | 'snow' | 'jeogori'
+type Weave = 'snow' | 'jeogori'
 type Cloth = {
   weave: Weave
   part: 'body' | 'arm'
@@ -660,7 +673,6 @@ export function weave(src: THREE.Material, o: Cloth) {
   const q = arm ? 'vec2(atan(vRest.y - 1.11, vRest.z) * .13, abs(vRest.x))' : 'vec2(atan(vRest.x, vRest.z) * .34, vRest.y)'
   const y0 = arm ? '.52' : '.93'
   const draw = {
-    plain: 'vec3 k = A;',
     jeogori: arm ? 'vec3 k = q.y > .63 ? B : A;' : 'vec3 k = A;',
     snow: `vec3 k = A; float d = abs(q.y - ${y0}); float w = fract(q.x / .135) - .5;
       if (d < .15) k = d > .125 ? C : B;

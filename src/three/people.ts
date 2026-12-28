@@ -4,7 +4,8 @@ import { PALETTE, type BottomId, type ColorId, type Look, type PersonId, type To
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
 import { makeEarrings } from './earrings'
-import { DEFAULT_TOP, knitColors, makeGear, makeSkirt, makeSpread, weave } from './outfits'
+import { DEFAULT_TOP, knitColors, makeGear, makeSkirt, makeSpread, robePaint, weave } from './outfits'
+import { makeRobe } from './robe'
 import { makeCamera, makeCrown, makeFishHat, makeRamHat } from './prizes'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
@@ -70,12 +71,19 @@ const isMadeHat = (h: Look['hat']) => h === 'beanie' || h === 'trapper' || h ===
 
 /** 모자를 쓸 때는 머리카락을 안으로 눌러서 모자를 뚫고 나오지 않게 해요 */
 const pressed = new Map<string, THREE.BufferGeometry>()
-function underHat(id: PersonId, src: THREE.BufferGeometry) {
-  const key = src.uuid
+function underHat(id: PersonId, src: THREE.BufferGeometry, hat: Look['hat']) {
+  // 갓은 머리 위에 얹혀요. 머리는 그대로 두고, 갓에 가려지는 정수리만 납작하게 해요
+  const flat = hat === 'gat'
+  const key = `${src.uuid}_${flat}`
   let geo = pressed.get(key)
   if (geo) return geo
   geo = src.clone()
   const pos = geo.attributes.position
+  if (flat) {
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 2.03) pos.setY(i, 2.03)
+    pressed.set(key, geo)
+    return geo
+  }
   const uv = geo.attributes.uv
   const [cx, cy] = CELLS[id].hair
   const find = islands(src)
@@ -346,7 +354,7 @@ async function loadClips(film: boolean) {
 }
 
 /** 직접 만든 상의의 천 색과 무늬 */
-function clothOf(top: 'knit' | 'hanbok' | 'durumagi', part: 'body' | 'arm', a: string, b: string, hip: string) {
+function clothOf(top: 'knit' | 'hanbok', part: 'body' | 'arm', a: string, b: string, hip: string) {
   const [da, db] = DEFAULT_TOP[top]
   const { cells, hipCell } =
     top === 'hanbok'
@@ -365,7 +373,7 @@ function clothOf(top: 'knit' | 'hanbok' | 'durumagi', part: 'body' | 'arm', a: s
           hipCell: [7, 1] as const,
         }
   const ink = top === 'knit' ? knitColors(a, b) : { a: a || da, b: b || db, c: '' }
-  return { weave: ({ knit: 'snow', hanbok: 'jeogori', durumagi: 'plain' } as const)[top], part, ...ink, cells, hip: hipCell ? { cell: hipCell, hex: hip } : undefined }
+  return { weave: ({ knit: 'snow', hanbok: 'jeogori' } as const)[top], part, ...ink, cells, hip: hipCell ? { cell: hipCell, hex: hip } : undefined }
 }
 
 export class Person {
@@ -464,14 +472,16 @@ export class Person {
           // 원래 짝인 캡이면 머리를 누르지 않아도 딱 맞아요
           const fits = look.hat === 'none' || look.hat === 'crown' || look.hat === look.head
           if (two) geo = split(geo, isCap ? 'cap' : fits ? 'hair' : 'bare')
-          if (!isCap && !fits) geo = underHat(id, geo)
+          if (!isCap && !fits) geo = underHat(id, geo, look.hat)
         }
         // 두 번째는 상의, 세 번째는 하의예요
         if (i === 2 && look.bottom !== bottom) geo = without(geo, [at('driver').shoes, [4, 2]])
         if (i === 1 && part === 'Body' && madeTop === 'hanbok') geo = without(geo, [at('witch').top2!, at('witch').bottom])
+        // 두루마기는 몸판과 소매를 새로 만들어서, 옷본에서는 손만 써요
+        if (i === 1 && madeTop === 'durumagi' && part !== 'Body') geo = without(geo, [at('driver').top!])
         const m = new THREE.SkinnedMesh(
           geo,
-          i === 1 && madeTop
+          i === 1 && madeTop && madeTop !== 'durumagi'
             ? weave(src.material as THREE.Material, clothOf(madeTop, part === 'Body' ? 'body' : 'arm', ink(c.top), ink(c.top2), hip))
             : (src.material as THREE.MeshStandardMaterial).map
               ? paint(src.material as THREE.Material, paints)
@@ -488,6 +498,7 @@ export class Person {
           ),
           src.bindMatrix,
         )
+        m.visible = !(part === 'Body' && madeTop === 'durumagi')
         this.rig.add(m)
         // 직접 만든 물건은 뼈에 매달아요 (차렷 자세 좌표를 그 뼈 기준으로 바꿔서)
         const hang = (name: string, o: THREE.Object3D) => {
@@ -500,10 +511,18 @@ export class Person {
         if (part === 'Body' && (look.bag === 'guitar' || look.bag === 'bear')) hang('chest', makeGear(look.bag, ink(c.bag)))
         if (part === 'Body' && look.neck === 'scarf') hang('chest', makeGear('scarf', ink(c.neck)))
         if (part === 'Body' && (madeTop === 'hanbok' || madeTop === 'durumagi')) {
-          hang('chest', makeGear(madeTop, ink(c.top), ink(c.top2)))
           const find = (name: string) => ({ bone: bones.get(name)!, inverse: src.skeleton.boneInverses[src.skeleton.bones.findIndex((b) => b.name === name)] })
           const color = madeTop === 'hanbok' ? ink(c.top2) || DEFAULT_TOP.hanbok[1] : ink(c.top) || DEFAULT_TOP.durumagi[0]
-          const [stand, sit] = [makeSkirt(madeTop, color, find), makeSpread(madeTop, color)]
+          let stand: THREE.Object3D[]
+          if (madeTop === 'hanbok') {
+            hang('chest', makeGear('hanbok', ink(c.top), ink(c.top2)))
+            stand = makeSkirt('hanbok', color, find)
+          } else {
+            const robe = makeRobe(robePaint(ink(c.top), ink(c.top2)), find)
+            this.rig.add(...robe.upper)
+            stand = robe.lower
+          }
+          const sit = makeSpread(madeTop, color)
           this.rig.add(...stand, sit)
           this.skirt = { stand, sit, hips: bones.get('hips')!, chest: bones.get('chest')! }
         }

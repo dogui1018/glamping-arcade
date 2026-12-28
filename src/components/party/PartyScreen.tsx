@@ -548,7 +548,7 @@ const TOP2: Partial<Record<Look['top'], string>> = {
   witch: '치마',
   knit: '무늬',
   hanbok: '치마와 고름',
-  durumagi: '고름',
+  durumagi: '깃과 고름',
 }
 
 /** 색 고르기: 원래 색과 견본. 고른 부위만 바뀌어요 */
