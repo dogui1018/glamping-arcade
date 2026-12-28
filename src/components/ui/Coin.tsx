@@ -32,7 +32,7 @@ export function Coin({ icon, label, size = 40, hot, className, style, ...rest }:
       style={{ ...frameStyle(hot ? 'ember' : 'wood'), outlineOffset: size > 60 ? -9 : -5, borderRadius: '50%', width: size, height: size, ...style }}
       {...rest}
     >
-      <Icon name={icon} size={size * 0.56} />
+      <Icon name={icon} size={size * (icon === 'hand' ? 0.66 : 0.56)} />
     </button>
   )
 }
