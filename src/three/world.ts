@@ -592,6 +592,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     if (Math.abs(x) >= Math.abs(y)) y = 0
     else x = 0
     const power = Math.min(1, Math.hypot(x, y))
+    // 카메라를 돌렸으면 보이는 화면 기준으로: 위로 밀면 늘 화면 안쪽으로 걸어요
+    const [cy, sy] = [Math.cos(around.yaw), Math.sin(around.yaw)]
+    ;[x, y] = [x * cy + y * sy, y * cy - x * sy]
     vx = vz = 0
     if (power > 0.15) {
       emoting = null
@@ -605,7 +608,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       else {
         // 물건에 걸리면 멈추지 않고 옆으로 미끄러져 돌아가요
         for (const side of [1, -1]) {
-          const [sx, sz] = [y * side, x * side]
+          const [sx, sz] = [-y * side, x * side]
           const step = SPEED * power * 0.75 * dt
           if (!camp.canStand(nx + sx * 1.1, nz + sz * 1.1) || !camp.canStand(pos.x + sx * step, pos.z + sz * step)) continue
           go(pos.x + sx * step, pos.z + sz * step)
@@ -633,7 +636,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     sparkLeft = Math.max(0, sparkLeft - dt)
     if (sparkLeft > 0) {
       // 서 있을 때는 얼굴이 보이게 화면 쪽으로 돌아서요
-      if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(-heading), Math.cos(-heading)) * (1 - Math.exp(-6 * dt))
+      if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(around.yaw - heading), Math.cos(around.yaw - heading)) * (1 - Math.exp(-6 * dt))
       else if (!emoting && !vx && !vz && air <= 0) {
         emoting = 'Sparkler'
         me.play(clipOf('Sparkler'))
