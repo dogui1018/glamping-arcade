@@ -1,3 +1,4 @@
+import { keepInLake } from './lake'
 import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
@@ -299,6 +300,7 @@ export class Angler {
   /** 서 있는 곳에서 바라보는 쪽 물 위로 찌를 정해요 */
   aim(x: number, z: number, heading: number) {
     this.spot.set(x + Math.sin(heading) * 5.6 + 0.5, WATER, z + Math.cos(heading) * 5.6)
+    keepInLake(this.spot, 0.78)
   }
   set(step: FishStep, o: { wait?: number; kind?: Kind; cm?: number } = {}) {
     if (o.wait) this.wait = o.wait
@@ -440,6 +442,7 @@ export class Angler {
       const rad = 0.55 + (1 - ease(v)) * 2
       this.spin += (dt * (1.5 - v * 0.5)) / Math.max(0.8, rad)
       sh.position.set(this.spot.x + Math.cos(this.spin) * rad, WATER, this.spot.z + Math.sin(this.spin) * rad)
+      keepInLake(sh.position, 0.86) // 물가 모래밭으로 올라오지 않게
       sh.rotation.y = -this.spin - Math.PI / 2 + Math.sin(t * 5) * 0.12
     } else if (step === 'bite' || step === 'reel') {
       sh.position.lerp(new THREE.Vector3(bob.position.x, WATER, bob.position.z), Math.min(1, dt * 9))

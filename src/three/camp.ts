@@ -4,6 +4,7 @@ import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGlb } from './people'
+import { LAKE, inLake } from './lake'
 import { softDot } from './softDot'
 import { hourNow, lightAt, type Light } from './daylight'
 import { MemoryChest } from './places'
@@ -16,8 +17,6 @@ import { luckyPouch, sheep, sheepStatue, signpost, silkLantern, trophyBoard } fr
 
 export type Blocker = { x: number; z: number; r: number }
 const PIER = { x0: 14.2, x1: 25, z0: 4.8, z1: 7.2 }
-const LAKE = { x: 25, z: 5, rx: 11, rz: 14 }
-const inLake = (x: number, z: number, pad = 0) => ((x - LAKE.x) / (LAKE.rx + pad)) ** 2 + ((z - LAKE.z) / (LAKE.rz + pad)) ** 2 < 1
 
 /** 등불 자리. 앞의 두 개(광장, 선착장)만 진짜 조명이에요 */
 const LAMPS: [number, number][] = [
