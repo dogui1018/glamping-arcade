@@ -1,6 +1,7 @@
 'use client'
 
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import { EMOTES } from '@/game/emotes'
 import { supabase } from '@/lib/supabase'
 
 /**
@@ -46,7 +47,7 @@ const KEEP_STILL = 12_000
 const LOST = 30_000
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle', 'Roasting', 'Sparkler', 'Bell', 'Count', 'Lamp']
+const DOING = [...EMOTES.map((e) => e.id as string), 'Fishing_Idle', 'Roasting', 'Bell', 'Count', 'Lamp']
 
 /** 남이 보낸 값이라 숫자가 맞는지 보고 써요 */
 function parse(raw: unknown): (Motion & { id: string }) | null {
@@ -55,7 +56,7 @@ function parse(raw: unknown): (Motion & { id: string }) | null {
   const n = [m.x, m.z, m.vx, m.vz, m.h]
   if (!n.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100)) return null
   const [x, z, vx, vz, h] = n as number[]
-  return { id: m.id, x, z, vx, vz, h, e: EMOTES.includes(m.e as string) ? (m.e as string) : undefined }
+  return { id: m.id, x, z, vx, vz, h, e: DOING.includes(m.e as string) ? (m.e as string) : undefined }
 }
 
 export function joinLive(roomId: string, myId: string, { mine, profile, onMove, onProfile, onAct, onLeave, onGame }: Handlers) {

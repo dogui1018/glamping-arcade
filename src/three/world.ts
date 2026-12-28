@@ -18,7 +18,8 @@ import { ALL_WORDS, readBrag } from '@/game/brag'
 import { bragCard, chatBubble, readyFonts } from './bubble'
 import { label } from './label'
 import { LookAround } from './lookAround'
-import { Person, type ClipName } from './people'
+import { Person, loadMoves, type ClipName, type FilmClip } from './people'
+import { emoteInfo, type Emote } from '@/game/emotes'
 
 const SPEED = 5.2
 const REACH = 1.9
@@ -35,13 +36,19 @@ const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
 ]
 export type Friend = { id: string; nickname: string; look: Look }
 
-export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle' | 'Sparkler'
 /** 손폭죽 하나가 타는 시간 (초) */
 const SPARK_TIME = 9
 /** 꾸미러 갔다 와도 있던 자리에서 이어가요 */
 let lastSpot: [number, number] | null = null
-/** 폭죽을 든 동안의 몸짓 */
-const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' || e === 'Count' ? 'Idle_A' : e === 'Lamp' ? 'Cheering' : (e as ClipName))
+/** 친구에게 보낸 이름을 몸짓으로. 춤은 왼쪽과 오른쪽 스텝을 번갈아 밟아요 */
+const clipOf = (e: string, t: number): ClipName | FilmClip => {
+  if (e === 'Dance') return t % 0.86 < 0.43 ? 'Dodge_Left' : 'Dodge_Right'
+  if (e === 'Sparkler' || e === 'Lamp') return 'Cheering'
+  if (e === 'Bell' || e === 'Count') return 'Idle_A'
+  return e as ClipName
+}
+/** 동작에 맞는 이름표 높이 */
+const tagUp = (e?: string | null) => emoteInfo(e)?.tag ?? 2.95
 
 /** 낚시와 마시멜로 자리. 먼저 온 친구를 피해 옆자리에 서요 */
 type Seat = [x: number, z: number]
@@ -80,6 +87,8 @@ export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; /** �
 export type World = {
   dispose: () => void
   emote: (c: Emote) => void
+  /** 동작을 미리 불러와서 고르자마자 하게 해요 */
+  warmUp: () => void
   setFriends: (list: Friend[], myId: string) => void
   /** 지금 내 위치와 움직임 (친구들에게 보낼 것) */
   mine: () => Motion
@@ -307,7 +316,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         if (f.air > 0) hop(p)
         else if (walking) p.walk(gap > 1.2 ? SPEED : Math.max(speed, 0.8))
         else if (m.e === 'Roasting') p.play(f.roast?.state === 'done' && f.roast.heat >= 0.55 && f.roast.heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
-        else if (m.e !== 'Fishing_Idle') p.play(m.e ? clipOf(m.e) : 'Idle_A') // 낚시 동작은 낚싯대가 맡아요
+        else if (m.e !== 'Fishing_Idle') p.play(m.e ? clipOf(m.e, t) : 'Idle_A') // 낚시 동작은 낚싯대가 맡아요
         at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
         at.y += f.hop
         // 낚시하는 친구는 낚싯대를 들고 있어요
@@ -319,7 +328,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         } else if (m.e === 'Roasting' && !walking) f.stick ??= new Skewer(scene, p)
         else if (m.e === 'Sparkler') f.spark ??= new Sparkler(scene, p)
         else putAway(f)
-        f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
+        f.tag?.position.set(at.x, at.y + (walking ? 2.95 : tagUp(m.e)), at.z)
       }
       p.update(dt)
       if (f.tag) f.tag.visible = !place || (live.has(id) && p.root.visible) // 다가간 장면에서는 쉬는 친구 이름표를 숨겨요
@@ -406,9 +415,13 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let stage: Stage | null = null
   let dead = false
   let emoting: Emote | null = null
+  /** 동작을 시작하고 지난 시간 (초) */
+  let emoted = 0
   let mySpark: Sparkler | null = null
   /** 손폭죽이 남은 시간 (초). 들고 걸어 다닐 수 있어요 */
   let sparkLeft = 0
+  /** 내 이름표 높이 */
+  let tall = 2.95
   let seat: Seat | null = null
   let pace = 1
   let vx = 0
@@ -664,7 +677,14 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       d = Math.atan2(Math.sin(d), Math.cos(d))
       heading += d * (1 - Math.exp(-14 * dt))
       if (air <= 0) me.walk(power * SPEED)
-    } else if (!emoting && air <= 0 && !place) me.play('Idle_A')
+    } else if (air <= 0 && !place) {
+      if (emoting) me.play(clipOf(emoting, t))
+      else me.play('Idle_A')
+      // 얼굴이나 옆모습이 보이게, 시작할 때 화면 쪽으로 몸을 돌려요
+      const turn = emoteInfo(emoting)?.turn
+      emoted += dt
+      if (turn !== undefined && emoted < 0.7) heading += Math.atan2(Math.sin(around.yaw + turn - heading), Math.cos(around.yaw + turn - heading)) * (1 - Math.exp(-10 * dt))
+    }
     closeUp(dt, st.openSpot)
     me.root.rotation.y = heading
     me.lean(dt, Math.atan2(Math.sin(heading - faced), Math.cos(heading - faced)) / Math.max(dt, 0.001), place ? 0 : Math.hypot(vx, vz))
@@ -686,7 +706,6 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(around.yaw - heading), Math.cos(around.yaw - heading)) * (1 - Math.exp(-6 * dt))
       else if (!emoting && !vx && !vz && air <= 0) {
         emoting = 'Sparkler'
-        me.play(clipOf('Sparkler'))
       }
     } else if (emoting === 'Sparkler') emoting = null
     if (sparkLeft > 0) (mySpark ??= new Sparkler(scene, me)).update(dt, t)
@@ -728,12 +747,13 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     lamps.update(dt, t, camp.night())
     camp.ticks.forEach((f) => f(t, dt))
     myTag.visible = halo.visible = !place
-    myTag.position.set(pos.x, pos.y + 2.95, pos.z)
+    tall += (tagUp(emoting) - tall) * Math.min(1, dt * 10)
+    myTag.position.set(pos.x, pos.y + tall, pos.z)
     halo.position.set(pos.x, ground + 0.06, pos.z)
     bubbles.forEach((b, key) => {
       const who = key === 'me' ? me : friends.get(key)?.person
       if (t > b.until || !who) return dropBubble(key)
-      b.sprite.position.copy(who.root.position).setY(who.root.position.y + 3.24)
+      b.sprite.position.copy(who.root.position).setY(who.root.position.y + (key === 'me' ? tall : tagUp(live.get(key)?.m.e)) + 0.29)
       // 톡 튀어나오듯 커져요
       const v = Math.min(1, (t - b.from) * 4)
       const { w, h } = b.sprite.userData as { w: number; h: number }
@@ -883,8 +903,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     emote: (c) => {
       emoting = c
       sparkLeft = c === 'Sparkler' ? SPARK_TIME : 0
-      me.play(clipOf(c))
+      emoted = 0
+      me.play(clipOf(c, t))
     },
+    warmUp: () => void loadMoves(),
     friendDoing: (id, act, text) => {
       const f = friends.get(id)
       if (!f) return

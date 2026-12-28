@@ -141,6 +141,7 @@ export default defineConfig({
       rotatePhone: { '0%, 30%': { transform: 'rotate(0deg)' }, '60%, 100%': { transform: 'rotate(-90deg)' } },
       // 누를 것이 가까이 있을 때 손 버튼이 은은하게 밝아져요
       emberGlow: { '0%, 100%': { filter: 'brightness(1)' }, '50%': { filter: 'brightness(1.13)' } },
+      wheelOpen: { '0%': { transform: 'scale(0.35)', opacity: 0 }, '100%': { transform: 'scale(1)', opacity: 1 } },
       shake: {
         '0%, 100%': { transform: 'translate(0, 0)' },
         '25%': { transform: 'translate(-4px, 0)' },

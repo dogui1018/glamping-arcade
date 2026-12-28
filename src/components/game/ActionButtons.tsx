@@ -11,10 +11,11 @@ const jumpOrB = () => {
   gameStore.getState().jump()
 }
 
-/** 오른손의 큰 손 버튼(A)과 점프 또는 닫기(B),, 스팟 근처에서 뜨는 안내(SpotPrompt) */
+/** 오른손의 큰 손 버튼(A)과 점프 또는 닫기(B), 스팟 근처에서 뜨는 안내(SpotPrompt) */
 export function ActionButtons() {
   const near = useGameStore((s) => s.nearSpot)
   const open = useGameStore((s) => s.openSpot)
+  const wheel = useGameStore((s) => s.wheel) // 동작 원판이 펼쳐져 있으면 그 자리의 버튼은 비켜요
   const spot = SPOTS.find((s) => s.id === near)
   const hot = !!spot && !open
   if (open && open !== 'admin') return null // 어딘가에 다가가 있으면 그곳 버튼만 보여요
@@ -41,12 +42,12 @@ export function ActionButtons() {
           '@media (hover: hover) and (pointer: fine)': { display: 'block' },
         })}
       >
-        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · Esc 닫기 · 마우스로 끌어 둘러보기
+        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · R 동작 · Esc 닫기 · 마우스로 끌어 둘러보기
       </p>
-      {hot && (
+      {hot && !wheel && (
         <div
           role="status"
-          style={{ ...frameStyle('bubble'), right: `calc(${62 + 126 + 26 + 12}px + env(safe-area-inset-right))` }}
+          style={{ ...frameStyle('bubble'), right: `calc(${62 + 98 + 26 + 12}px + env(safe-area-inset-right))` }}
           className={css({
             position: 'absolute',
             bottom: '20px',
@@ -65,20 +66,24 @@ export function ActionButtons() {
           {spot.prompt}
         </div>
       )}
-      {open ? (
-        <Coin icon="close" label="B 닫기" size={52} style={{ ...aroundHand(-126, 26, 52), zIndex: 30 }} onPointerDown={() => gameStore.getState().pressB()} />
-      ) : (
-        <Coin icon="jump" label="점프" size={52} style={{ ...aroundHand(-126, 26, 52), zIndex: 30 }} onPointerDown={jumpOrB} />
+      {!wheel && (
+        <>
+          {open ? (
+            <Coin icon="close" label="B 닫기" size={52} style={{ ...aroundHand(-98, 26, 52), zIndex: 30 }} onPointerDown={() => gameStore.getState().pressB()} />
+          ) : (
+            <Coin icon="jump" label="점프" size={52} style={{ ...aroundHand(-98, 26, 52), zIndex: 30 }} onPointerDown={jumpOrB} />
+          )}
+          <Coin
+            icon="hand"
+            label="A 상호작용"
+            size={82}
+            hot={hot}
+            className={hot ? css({ animation: 'emberGlow 1.4s ease-in-out infinite' }) : undefined}
+            style={{ ...aroundHand(0, 0, 82), zIndex: 30, borderWidth: 3 }}
+            onPointerDown={() => gameStore.getState().pressA()}
+          />
+        </>
       )}
-      <Coin
-        icon="hand"
-        label="A 상호작용"
-        size={82}
-        hot={hot}
-        className={hot ? css({ animation: 'emberGlow 1.4s ease-in-out infinite' }) : undefined}
-        style={{ ...aroundHand(0, 0, 82), zIndex: 30, borderWidth: 3 }}
-        onPointerDown={() => gameStore.getState().pressA()}
-      />
     </>
   )
 }
