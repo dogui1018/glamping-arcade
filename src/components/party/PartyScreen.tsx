@@ -332,8 +332,8 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'face' && (
               <>
                 <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
-                {look.glasses !== 'none' && color('frame', look.glasses === 'driver' ? '선글라스 테 색' : '안경테 색')}
-                {look.glasses !== 'none' && color('lens', '렌즈 색')}
+                {look.glasses !== 'none' && color('frame', look.glasses === 'driver' ? '선글라스 테 색' : look.glasses === 'year' ? '안경 색' : '안경테 색')}
+                {look.glasses !== 'none' && look.glasses !== 'year' && color('lens', '렌즈 색')}
                 <Picks label="귀걸이" options={EARS} value={look.ear} onPick={(ear) => update({ ear })} look={(v) => ({ ...look, ear: v })} crop="ear" cols={4} />
                 {look.ear !== 'none' && color('ear', '귀걸이 색')}
               </>
@@ -341,7 +341,7 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'top' && (
               <>
                 <Picks label="상의" options={TOPS} value={look.top} onPick={(top) => update({ top })} look={(v) => ({ ...look, top: v, bag: 'none' })} crop="top" cols={3} />
-                {color('top', '상의 색')}
+                {color('top', TOP1[look.top] ?? '상의 색')}
                 {TOP2[look.top] && color('top2', `${TOP2[look.top]} 색`)}
               </>
             )}
@@ -363,9 +363,9 @@ function PartyEditor({ code }: { code: string }) {
             {tab === 'bag' && (
               <>
                 <Picks label="가방" options={BAGS} value={look.bag} onPick={(bag) => update({ bag })} look={(v) => ({ ...look, bag: v })} crop="back" cols={4} />
-                {look.bag !== 'none' && color('bag', '가방 색')}
+                {look.bag !== 'none' && color('bag', look.bag === 'guitar' ? '기타 색' : look.bag === 'bear' ? '곰 색' : '가방 색')}
                 <Picks
-                  label="목걸이"
+                  label="목도리와 목걸이"
                   options={NECKS}
                   value={look.neck}
                   onPick={(neck) => update({ neck })}
@@ -374,6 +374,7 @@ function PartyEditor({ code }: { code: string }) {
                   cols={4}
                   locks={locks}
                 />
+                {look.neck === 'scarf' && color('neck', '목도리 색')}
               </>
             )}
           </div>
@@ -526,10 +527,29 @@ function Picks<T extends string>({
 }
 
 /** 모자마다 따로 바꿀 수 있는 부분 */
-const HAT2: Partial<Record<Look['hat'], string>> = { jun: '챙 색', mina: '챙 색', hiker: '뒤쪽 색', elfa: '털 색', witch: '띠 색' }
+const HAT2: Partial<Record<Look['hat'], string>> = {
+  jun: '챙 색',
+  mina: '챙 색',
+  hiker: '뒤쪽 색',
+  elfa: '털 색',
+  witch: '띠 색',
+  beanie: '접힌 단 색',
+  trapper: '털 색',
+  gat: '갓끈 색',
+}
 
 /** 상의마다 따로 바꿀 수 있는 포인트 부분 */
-const TOP2: Partial<Record<Look['top'], string>> = { mina: '소매와 티셔츠', jun: '소매 띠와 밑단', hiker: '줄무늬', elfa: '깃과 소매 끝', witch: '치마' }
+const TOP1: Partial<Record<Look['top'], string>> = { knit: '바탕 색', hanbok: '저고리 색', durumagi: '두루마기 색' }
+const TOP2: Partial<Record<Look['top'], string>> = {
+  mina: '소매와 티셔츠',
+  jun: '소매 띠와 밑단',
+  hiker: '줄무늬',
+  elfa: '깃과 소매 끝',
+  witch: '치마',
+  knit: '무늬',
+  hanbok: '치마와 고름',
+  durumagi: '깃과 고름',
+}
 
 /** 색 고르기: 원래 색과 견본. 고른 부위만 바뀌어요 */
 function Swatches({ label, value, onChange }: { label: string; value: ColorId; onChange: (v: ColorId) => void }) {

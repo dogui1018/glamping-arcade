@@ -321,6 +321,7 @@ export class PartyStage {
         p.root.rotation.y += d * near
         p.root.scale.setScalar(ride ? 0.72 : 1)
         const has = s.phase === 'play' && s.d.turn === a.id
+        p.riding = ride > 0
         let clip: ClipName = 'Idle_A'
         if (ride) clip = s.phase === 'over' && !lost ? 'Cheering' : 'Sit_Floor_Idle'
         else if (lost) clip = s.game === 'bomb' ? 'Death_A' : age < 1 ? 'Hit_A' : 'Sit_Floor_Idle'
