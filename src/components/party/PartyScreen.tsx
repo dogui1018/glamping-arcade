@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { IconButton, toast } from '@/components/ui'
+import { FullscreenButton, IconButton, toast } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
@@ -78,6 +78,8 @@ function PartyEditor({ code }: { code: string }) {
   const router = useRouter()
   const saved = useSession((s) => s.profile)
   const setProfile = useSession((s) => s.setProfile)
+  // 캠핑장에 있다가 꾸미러 온 거면 뒤로 가기는 캠핑장으로
+  const joined = useSession((s) => !!s.rooms[code] && !!s.profile?.nickname && isPartyId(s.profile.character))
   const [gender, setGender] = useState<Gender>(isPartyId(saved?.character) ? genderOf(saved.character) : '남')
   // 남자와 여자 모습을 따로 기억해서, 바꿨다가 돌아와도 꾸민 게 남아 있어요
   const [looks, setLooks] = useState<Record<Gender, Look>>(() => {
@@ -138,7 +140,7 @@ function PartyEditor({ code }: { code: string }) {
     >
       {/* 위쪽 줄 */}
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })} style={{ borderBottom: `1px solid ${C.outline}` }}>
-        <IconButton icon="back" label="처음으로" size={34} onClick={() => router.push('/')} />
+        <IconButton icon="back" label={joined ? '캠핑장으로 돌아가기' : '처음으로'} size={34} onClick={() => router.push(joined ? `/r/${code}` : '/')} />
         <h1 className={css({ fontFamily: 'title', fontSize: '22px', lineHeight: '28px' })}>캐릭터 꾸미기</h1>
         <span className={css({ fontSize: '12px', marginLeft: '2' })} style={{ color: C.muted }}>
           ROOM {code}
@@ -147,6 +149,7 @@ function PartyEditor({ code }: { code: string }) {
         <button type="button" onClick={() => update(randomLook(gender))} className={smallBtn} style={{ background: C.primary, color: C.onPrimary, border: `1px solid #D1BCFF` }}>
           ✦ 랜덤
         </button>
+        <FullscreenButton style={{ height: 30 }} />
       </header>
 
       <div className={css({ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '3' })}>
@@ -349,7 +352,7 @@ function PartyEditor({ code }: { code: string }) {
             })}
             style={{ background: C.accent, color: C.onAccent, border: `2px solid ${C.accent}` }}
           >
-            이 모습으로 입장하기
+            {joined ? '이 모습으로 캠핑장 돌아가기' : '이 모습으로 입장하기'}
           </button>
         </section>
       </div>

@@ -10,14 +10,15 @@ const spark = () => {
   const g = c.getContext('2d')!
   const a = g.createRadialGradient(32, 32, 0, 32, 32, 32)
   a.addColorStop(0, '#ffffff')
-  a.addColorStop(0.25, 'rgba(255,255,255,0.85)')
+  a.addColorStop(0.42, 'rgba(255,255,255,0.95)')
+  a.addColorStop(0.6, 'rgba(255,255,255,0.3)')
   a.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = a
   g.fillRect(0, 0, 64, 64)
   // 반짝이는 십자
   g.fillStyle = '#fff'
-  g.fillRect(31, 4, 2, 56)
-  g.fillRect(4, 31, 56, 2)
+  g.fillRect(29, 0, 6, 64)
+  g.fillRect(0, 29, 64, 6)
   dot = new THREE.CanvasTexture(c)
   return dot
 }
@@ -55,16 +56,20 @@ export class Sparkler {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3).fill(-9), 3))
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 4), 4))
-    this.pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: spark(), size: 0.32, vertexColors: true, transparent: true, depthWrite: false }))
+    this.pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: spark(), size: 0.36, vertexColors: true, toneMapped: false, transparent: true, depthWrite: false }))
     this.pts.frustumCulled = false
-    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark(), color: '#ffcf7a', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }))
+    this.glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: spark(), color: '#ffcf7a', transparent: true, opacity: 1, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }),
+    )
+    this.glow.renderOrder = 5 // 모닥불 빛무리나 흐려진 깃발에 묻히지 않게 나중에 그려요
+    this.pts.renderOrder = 6
     scene.add(this.pts, this.glow)
   }
   update(dt: number, t: number) {
     this.age += dt
     this.tip.getWorldPosition(this.at)
     this.glow.position.copy(this.at)
-    this.glow.scale.setScalar(1.05 + Math.sin(t * 31) * 0.14 + Math.sin(t * 47) * 0.1)
+    this.glow.scale.setScalar(1.5 + Math.sin(t * 31) * 0.14 + Math.sin(t * 47) * 0.1)
     // 막대 끝에서 사방으로 튀는 불티
     this.next += dt * 95
     const free = this.p.slice(POP)
@@ -77,7 +82,7 @@ export class Sparkler {
       const speed = 1.5 + Math.random() * 1.9
       s.at.copy(this.at)
       s.v.set(Math.cos(a) * speed * 0.75, u * speed * 0.8, Math.sin(a) * speed * 0.75)
-      s.life = s.max = 0.25 + Math.random() * 0.4
+      s.life = s.max = 0.35 + Math.random() * 0.45
       s.c.set(Math.random() < 0.6 ? '#ffb52e' : '#fff0b8')
     }
     if (this.age > this.popAt) {
