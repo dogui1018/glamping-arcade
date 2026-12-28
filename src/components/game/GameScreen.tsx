@@ -55,11 +55,13 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
   // 번호를 아직 안 정한 친구에게 한 번 물어봐요 (예전에 들어온 친구, 나중에 정한다고 한 친구)
   const online = useRoom((s) => s.code === code && s.link === 'online')
   const [asking, setAsking] = useState(false)
+  /** false면 서버에도 번호가 없는 것이 확실해요 */
+  const noPin = useSession((s) => s.rooms[code]?.pinSet)
   useEffect(() => {
-    if (!online || !needsPin(code)) return
+    if (!online || noPin !== false || !needsPin(code)) return
     const id = setTimeout(() => setAsking(needsPin(code)), 1500)
     return () => clearTimeout(id)
-  }, [online, code])
+  }, [online, code, noPin])
   const hasPin = useSession((s) => !!s.rooms[code]?.pinSet || !!s.pinWait[code])
 
   // 엔딩은 서버만 열 수 있어요. 이 휴대폰에서 처음 볼 때만 새해 축하 화면을 띄워요.
@@ -130,6 +132,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
         <NewPin
           onDone={(pin) => {
             choosePin(code, pin)
+            setAsking(false)
             toast('내 번호를 정했어요. 다른 휴대폰에서도 이어서 할 수 있어요', 'success')
           }}
           onLater={() => {

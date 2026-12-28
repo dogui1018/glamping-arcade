@@ -1,10 +1,25 @@
 import * as THREE from 'three'
 import type { Look } from '@/characters/look'
 
-/** 양쪽 귀에 다는 귀걸이 (차렷 자세 좌표). 긴 단발은 귀가 머리에 덮여서 머리 바깥쪽에 달아요 */
-export function makeEarrings(kind: Exclude<Look['ear'], 'none'>, color: string, longHair: boolean) {
+type Kind = Exclude<Look['ear'], 'none'>
+/** 납작한 모양을 도톰하게 */
+const plump = (sh: THREE.Shape, depth: number, bevel: number) =>
+  new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, -depth / 2)
+const heart = () => {
+  const s = new THREE.Shape()
+  s.moveTo(0, -0.032)
+  s.bezierCurveTo(-0.05, 0, -0.036, 0.034, -0.016, 0.03)
+  s.bezierCurveTo(-0.006, 0.028, 0, 0.02, 0, 0.014)
+  s.bezierCurveTo(0, 0.02, 0.006, 0.028, 0.016, 0.03)
+  s.bezierCurveTo(0.036, 0.034, 0.05, 0, 0, -0.032)
+  return s
+}
+
+/** 양쪽 귀에 다는 작은 귀걸이 (차렷 자세 좌표). 긴 단발은 귀가 머리에 덮여서 머리 바깥쪽에 달아요 */
+export function makeEarrings(kind: Kind, color: string, longHair: boolean) {
   const g = new THREE.Group()
-  const metal = new THREE.MeshStandardMaterial({ color: color || '#f5c451', metalness: 0.45, roughness: 0.3 })
+  const std = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, ...o })
+  const gold = std(color || '#f0bd4a', { metalness: 0.45 })
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0, ry = 0) => {
     const m = new THREE.Mesh(geo, mat)
     m.position.set(x, y, z)
@@ -13,65 +28,44 @@ export function makeEarrings(kind: Exclude<Look['ear'], 'none'>, color: string, 
     g.add(m)
     return m
   }
-  const side = Math.PI / 2 // 링과 별은 옆에서 볼 때 제 모양이 보이게 돌려요
+  const side = Math.PI / 2
   for (const s of [-1, 1]) {
-    // 귓불 자리
-    const x = s * (longHair ? 0.6 : 0.49)
-    const y = 1.39
-    const z = longHair ? 0.06 : 0.0
-    if (kind === 'stud')
+    // 귓불의 바깥 면
+    const x = s * (longHair ? 0.575 : 0.505)
+    const y = longHair ? 1.38 : 1.425
+    const z = longHair ? 0.05 : 0.012
+    if (kind === 'ball') add(new THREE.SphereGeometry(0.028, 16, 12), gold, x, y, z)
+    if (kind === 'gem') {
+      add(new THREE.CylinderGeometry(0.031, 0.026, 0.016, 18).rotateZ(side), std('#f0bd4a', { metalness: 0.45 }), x, y, z)
       add(
-        new THREE.OctahedronGeometry(0.058),
-        color ? metal : new THREE.MeshStandardMaterial({ color: '#8fe0ff', roughness: 0.12, metalness: 0.1, emissive: '#3a9cc8', emissiveIntensity: 0.35 }),
-        x + s * 0.025,
-        y + 0.02,
-        z + 0.035,
+        new THREE.OctahedronGeometry(0.025, 1),
+        std(color || '#d8f3ff', { roughness: 0.05, metalness: 0.1, emissive: color || '#8fd8f5', emissiveIntensity: 0.3 }),
+        x + s * 0.012,
+        y,
+        z,
       )
-    if (kind === 'hoop') add(new THREE.TorusGeometry(0.078, 0.017, 10, 28), metal, x + s * 0.004, y - 0.04, z, side)
-    if (kind === 'big') add(new THREE.TorusGeometry(0.13, 0.019, 10, 36), metal, x + s * 0.004, y - 0.095, z, side)
-    if (kind === 'star') {
-      const sh = new THREE.Shape()
-      for (let i = 0; i < 10; i++) {
-        const [a, r] = [(i / 10) * Math.PI * 2 + Math.PI / 2, i % 2 ? 0.045 : 0.1]
-        if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-        else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+    }
+    // 귓불에 딱 붙는 링. 옆에서 보면 동그래요
+    if (kind === 'huggie') add(new THREE.TorusGeometry(0.042, 0.0135, 10, 26), gold, s * (longHair ? 0.572 : 0.485), y - 0.035, z - 0.01, side)
+    if (kind === 'heart') add(plump(heart(), 0.012, 0.007), std(color || '#f2607a', { roughness: 0.25 }), x + s * 0.006, y, z, side)
+    if (kind === 'flower') {
+      const petal = std(color || '#fff8ee', { roughness: 0.5 })
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + side
+        add(new THREE.SphereGeometry(0.019, 12, 10).scale(0.55, 1, 1), petal, x, y + Math.sin(a) * 0.024, z + Math.cos(a) * 0.024)
       }
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }).translate(0, 0, -0.01)
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 6), metal, x + s * 0.012, y - 0.03, z)
-      add(geo, metal, x + s * 0.012, y - 0.15, z, side)
+      add(new THREE.SphereGeometry(0.014, 12, 10), std('#ffc83a'), x + s * 0.009, y, z)
     }
-    if (kind === 'drop') {
-      add(new THREE.SphereGeometry(0.024, 12, 10), metal, x + s * 0.016, y, z + 0.02)
-      add(new THREE.CylinderGeometry(0.007, 0.007, 0.08, 6), metal, x + s * 0.016, y - 0.045, z + 0.02)
-      add(
-        new THREE.SphereGeometry(0.058, 18, 14),
-        color ? metal : new THREE.MeshStandardMaterial({ color: '#fff6ec', roughness: 0.2, metalness: 0.15 }),
-        x + s * 0.016,
-        y - 0.135,
-        z + 0.02,
-      )
-    }
-    if (kind === 'pierce') {
+    if (kind === 'cuff') {
       if (longHair) {
-        for (const [r, py] of [
-          [0.045, 1.42],
-          [0.038, 1.32],
-        ])
-          add(new THREE.TorusGeometry(r, 0.014, 8, 22), metal, s * 0.585, py, z, side)
+        add(new THREE.TorusGeometry(0.036, 0.013, 8, 22), gold, x, y + 0.06, z, side)
         continue
       }
-      // 귓바퀴 가장자리를 앞뒤로 감싸는 링 두 개. 귀는 가로 0.085, 세로 0.16짜리 타원이에요
-      for (const [deg, r] of [
-        [56, 0.058],
-        [14, 0.058],
-      ]) {
-        const a = (deg * Math.PI) / 180
-        const m = add(new THREE.TorusGeometry(r, 0.0145, 10, 26), metal, s * (0.455 + Math.cos(a) * 0.043), 1.52 + Math.sin(a) * 0.112, -0.015)
-        // 링의 구멍이 가장자리를 따라 놓이게 세워요
-        const out = new THREE.Vector3(s * Math.cos(a) * 0.16, Math.sin(a) * 0.085, 0).normalize()
-        const along = new THREE.Vector3(-out.y, out.x, 0)
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), along)
-      }
+      // 귓바퀴 가장자리를 앞뒤로 감싸는 이어커프 하나. 귀는 가로 0.085, 세로 0.16짜리 타원이에요
+      const a = (30 * Math.PI) / 180
+      const m = add(new THREE.TorusGeometry(0.052, 0.0135, 10, 26), gold, s * (0.455 + Math.cos(a) * 0.043), 1.52 + Math.sin(a) * 0.112, -0.015)
+      const out = new THREE.Vector3(s * Math.cos(a) * 0.16, Math.sin(a) * 0.085, 0).normalize()
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-out.y, out.x, 0))
     }
   }
   return g

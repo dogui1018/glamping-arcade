@@ -33,7 +33,7 @@ import { QUESTS, refreshQuests } from '@/quest/quests'
 import { CATCH } from '@/game/fishing'
 import { dexCount, refreshFish, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
-import { askLater, choosePin, flushPin, loadPeople, needsPin, type Person } from '@/room/account'
+import { askLater, choosePin, flushPin, loadPeople, needsPin, notePin, type Person } from '@/room/account'
 import { NewPin } from './PinPad'
 import { ResumeList } from './ResumeList'
 import { PartyStage } from './PartyStage'
@@ -126,6 +126,8 @@ function PartyEditor({ code }: { code: string }) {
       .then((list) => {
         if (!live) return
         setPeople(list)
+        const me = list.find((p) => p.id === useSession.getState().rooms[code]?.memberId)
+        if (me) notePin(code, me.has_pin)
         if (list.length && !useSession.getState().rooms[code]) setPanel((p) => (p === 'none' ? 'resume' : p))
       })
       .catch((e) => console.warn('친구 목록을 못 불러왔어요', e))
@@ -135,6 +137,8 @@ function PartyEditor({ code }: { code: string }) {
   }, [code])
   const others = people.filter((p) => p.id !== myId)
   const enter = () => {
+    // 이 화면은 캠핑장에 가 있는 동안에도 그대로 남아 있어요. 닫지 않으면 돌아왔을 때 창이 또 떠요
+    setPanel('none')
     setProfile({ nickname: nickname.trim(), character: GENDER_ID[gender], look })
     router.push(`/r/${code}`)
   }
@@ -392,7 +396,18 @@ function PartyEditor({ code }: { code: string }) {
           </button>
         </section>
       </div>
-      {panel === 'resume' && <ResumeList code={code} people={others} first={!joined} onClose={() => setPanel('none')} onResumed={() => router.push(`/r/${code}`)} />}
+      {panel === 'resume' && (
+        <ResumeList
+          code={code}
+          people={others}
+          first={!joined}
+          onClose={() => setPanel('none')}
+          onResumed={() => {
+            setPanel('none')
+            router.push(`/r/${code}`)
+          }}
+        />
+      )}
       {panel === 'pin' && (
         <NewPin
           onDone={(pin) => {
@@ -510,7 +525,7 @@ function Picks<T extends string>({
 }
 
 /** 상의마다 따로 바꿀 수 있는 포인트 부분 */
-const TOP2: Partial<Record<Look['top'], string>> = { mina: '소매와 티셔츠', jun: '소매 끝', hiker: '줄무늬', elfa: '깃과 소매 끝', witch: '치마' }
+const TOP2: Partial<Record<Look['top'], string>> = { mina: '소매와 티셔츠', jun: '소매 띠와 밑단', hiker: '줄무늬', elfa: '깃과 소매 끝', witch: '치마' }
 
 /** 색 고르기: 원래 색과 견본. 고른 부위만 바뀌어요 */
 function Swatches({ label, value, onChange }: { label: string; value: ColorId; onChange: (v: ColorId) => void }) {

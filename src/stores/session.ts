@@ -85,3 +85,9 @@ export function useSessionHydrated() {
     () => false,
   )
 }
+
+// 같은 브라우저에서 탭을 두 개 열면 서로의 기록을 덮어써요. 다른 탭이 바꾸면 바로 다시 읽어요
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'glamping-arcade-session') void useSession.persist.rehydrate()
+  })

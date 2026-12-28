@@ -44,6 +44,8 @@ const GLASS_CELLS: Partial<Record<PersonId, { frame: Cell[]; lens?: Cell }>> = {
   },
   driver: { frame: [[6, 2]], lens: [2, 0] },
 }
+/** 짧은 패딩의 원래 색, 소매 띠, 손의 살색 (원본 색상표에서) */
+const [PUFFER, CUFF, SKIN] = ['#f2a043', '#8f62a1', '#f8c19e']
 /** 이 상의에 포인트 색을 따로 고를 수 있는지 */
 export const hasTop2 = (id: PersonId) => !!CELLS[id].top2
 
@@ -333,11 +335,13 @@ export class Person {
       [look.head, ['Head'], dye(at(look.head).hair, ink(c.hair))],
       [
         look.top,
-        ['Body', 'ArmLeft', 'ArmRight'],
+        look.top === 'jun' ? ['Body'] : ['Body', 'ArmLeft', 'ArmRight'],
         [...dye(at(look.top).top, ink(c.top)), ...dye(at(look.top).logo, ink(c.top), true), ...dye(at(look.top).top2, ink(c.top2)), ...dye(at(look.top).hip, hip)],
       ],
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
+    // 짧은 패딩은 팔도 누빔이에요. 등산 패딩의 소매를 빌려서 같은 색으로 물들여요
+    if (look.top === 'jun') want.push(['hiker', ['ArmLeft', 'ArmRight'], [...dye([2, 1], ink(c.top) || PUFFER), ...dye([0, 1], ink(c.top2) || CUFF), ...dye([7, 0], SKIN)]])
     const hatAt = want.length
     const prizeHat = look.hat === 'crown' || look.hat === 'ram' || look.hat === 'fish' ? look.hat : null
     if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram' && look.hat !== 'fish')
