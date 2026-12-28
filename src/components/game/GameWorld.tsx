@@ -4,8 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/characters/look'
 import { gameStore, useGameStore } from '@/game/store'
+import { fishing } from '@/game/fishing'
+import { scene3d } from '@/game/scene3d'
+import { packFish, packRoast } from '@/game/together'
 import { setSpeaker, shout } from '@/game/shout'
-import { holdSound, muteSound, nearFire, sfx, startSound, stopSound } from '@/game/sound'
+import { holdSound, muteSound, nearFire, setVolume, sfx, startSound, stopSound } from '@/game/sound'
 import { joinLive, type LiveProfile } from '@/room/live'
 import { syncNow, useRoom } from '@/room/room'
 import { useSession, type Profile } from '@/stores/session'
@@ -15,6 +18,7 @@ import { hear, inGame, leaveGame, party, setMe, setWire, useParty } from '@/part
 import { toast } from '@/components/ui'
 import { QUESTS, countGame, finishers, isGolden, refreshQuests, useQuest } from '@/quest/quests'
 import { refreshFish, useFish } from '@/quest/fish'
+import { refreshWishes, useWishes } from '@/quest/wishes'
 import { useProgress } from '@/quest/useProgress'
 import { MiniMap } from './MiniMap'
 
@@ -22,13 +26,14 @@ const EMOTES: [Emote, string, string][] = [
   ['Waving', '👋', '인사하기'],
   ['Cheering', '🎉', '환호하기'],
   ['Sit_Floor_Idle', '🔥', '앉기'],
+  ['Sparkler', '🎇', '손폭죽 들기'],
 ]
 
 const round = css({
   width: '40px',
-  height: '40px',
+  height: '38px',
   borderRadius: '12px',
-  fontSize: '19px',
+  fontSize: '18px',
   cursor: 'pointer',
   bg: 'rgba(28,24,58,0.8)',
   border: '1px solid rgba(255,255,255,0.3)',
@@ -124,8 +129,8 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     }))
   }, [members, told, myId])
   useEffect(() => {
-    if (world && friends) world.setFriends(friends)
-  }, [world, friends])
+    if (world && friends) world.setFriends(friends, myId ?? '')
+  }, [world, friends, myId])
 
   // 같은 방 친구들과 움직임을 주고받아요
   const roomId = useRoom((s) => (s.code === code ? s.status?.room_id : undefined))
@@ -146,9 +151,15 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           world.boom()
           sfx.boom()
         }
+        if (act === 'bell') {
+          world.ring()
+          sfx.bell(0.7)
+        }
+        if (act === 'fish' || act === 'roast') world.friendDoing(id, act, text)
         if (act === 'quest') {
           void refreshQuests(code)
           void refreshFish(code)
+          void refreshWishes(code)
         }
       },
       onMove: (id, m) => {
@@ -192,12 +203,27 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         sfx.boom()
         wire.current?.('boom')
       }
+      if (s.bellTick !== old.bellTick) {
+        world.ring()
+        sfx.bell()
+        wire.current?.('bell')
+      }
+      if (s.sparkTick !== old.sparkTick) world.emote('Sparkler')
       if (s.questTick !== old.questTick) wire.current?.('quest')
       if (s.openSpot && s.openSpot !== old.openSpot) sfx.open()
+    })
+    // 낚시와 마시멜로의 지금 상황을 옆 친구에게도 보여줘요
+    const offFish = fishing.subscribe((s, old) => {
+      if (gameStore.getState().openSpot === 'fish' && (s.step !== old.step || s.loot !== old.loot)) wire.current?.('fish', packFish(s))
+    })
+    const offRoast = scene3d.subscribe((s, old) => {
+      if (gameStore.getState().openSpot === 'fire' && s.roast !== old.roast) wire.current?.('roast', packRoast({ state: s.roast, heat: s.heat, speed: s.speed }))
     })
     return () => {
       setSpeaker(null)
       off()
+      offFish()
+      offRoast()
     }
   }, [world])
 
@@ -271,11 +297,16 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
   const top = useFish((s) => s.top)
   useEffect(() => world?.setTrophy(top), [world, top])
 
+  const wishes = useWishes((s) => s.list)
+  useEffect(() => world?.setWishes(wishes), [world, wishes])
+
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)
   const close = useGameStore((s) => !!s.openSpot && s.openSpot !== 'admin') // 어딘가에 다가가 있으면 이동 버튼은 숨겨요
   const watching = useGameStore((s) => s.openSpot === 'movie')
+  const volume = useSession((s) => s.volume)
   useEffect(() => muteSound(!soundOn), [soundOn])
+  useEffect(() => setVolume(volume), [volume])
   useEffect(() => {
     const hold = () => holdSound(watching || document.hidden)
     hold()
@@ -319,7 +350,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       {world && !close && <MiniMap world={world} />}
       {chat && <ChatBox onClose={() => setChat(false)} />}
       <div
-        className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '6px' })}
+        className={css({ position: 'absolute', top: '56px', zIndex: 30, display: 'flex', flexDirection: 'column', gap: '4px' })}
         style={{ right: 'calc(12px + env(safe-area-inset-right))', display: close ? 'none' : undefined }}
       >
         {EMOTES.map(([id, icon, label]) => (

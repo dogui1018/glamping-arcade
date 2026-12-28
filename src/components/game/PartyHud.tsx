@@ -5,7 +5,7 @@ import { css } from 'styled-system/css'
 import { PixelButton, frameStyle } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { sfx } from '@/game/sound'
-import { addBot, dropBot, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
+import { addBot, dropPlayer, inGame, isHost, join, leaveGame, openGame, pickGame, send, start, targets, useParty, type PartyState } from '@/party/engine'
 import { COUNT_TIME, GAMES, PEEK_TIME, PENALTIES, RACE_GOAL, SPIN_TIME, eul, gameInfo, type GameId } from '@/party/games'
 import { spendPass, useFish } from '@/quest/fish'
 import { BIG, PlaceHud } from './PlaceHud'
@@ -120,7 +120,7 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
     )
   return (
     <PlaceHud
-      status={enough ? `${s.players.length}명이 모였어요!` : '친구들을 기다리는 중… 혼자면 로봇을 넣어 보세요'}
+      status={enough ? `${s.players.length}명이 모였어요!${host ? ' 이름 옆 ✕로 뺄 수 있어요' : ''}` : '친구들을 기다리는 중… 혼자면 로봇을 넣어 보세요'}
       onBack={onBack}
       onPress={host && enough ? start : undefined}
       body={
@@ -140,6 +140,36 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
             {g.icon} {g.name}
           </strong>
           <p className={css({ fontSize: '14px', lineHeight: 1.5 })}>{g.how}</p>
+          <ul aria-label="참가한 사람" className={css({ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px', listStyle: 'none' })}>
+            {s.players.map((p) => (
+              <li
+                key={p.id}
+                className={css({
+                  display: 'flex',
+                  alignItems: 'center',
+                  height: '34px',
+                  borderRadius: '17px',
+                  paddingLeft: '12px',
+                  bg: 'rgba(143,116,216,0.45)',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                })}
+                style={{ paddingRight: host && p.id !== s.host ? 0 : 12 }}
+              >
+                {p.name}
+                {host && p.id !== s.host && (
+                  <button
+                    type="button"
+                    aria-label={`${p.name} 빼기`}
+                    onClick={() => dropPlayer(p.id)}
+                    className={css({ width: '36px', height: '34px', cursor: 'pointer', color: '#FFB8B0', fontSize: '15px' })}
+                  >
+                    ✕
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       }
     >
@@ -149,8 +179,8 @@ function Lobby({ s, host, onBack }: { s: PartyState; host: boolean; onBack: () =
             <PixelButton variant="secondary" className={small} onClick={() => setPicking(true)}>
               게임 바꾸기
             </PixelButton>
-            <PixelButton variant="secondary" className={small} onClick={bots < 3 ? addBot : dropBot}>
-              {bots < 3 ? '로봇 넣기' : '로봇 빼기'}
+            <PixelButton variant="secondary" className={small} disabled={bots >= 3} onClick={addBot}>
+              로봇 넣기
             </PixelButton>
           </div>
           <PixelButton className={BIG} disabled={!enough} onClick={start}>

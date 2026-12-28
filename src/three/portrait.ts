@@ -3,10 +3,11 @@ import type { Look } from '@/characters/look'
 import { Person } from './people'
 
 /** 꾸미기 화면용 작은 증명사진. 렌더러 하나로 차례차례 찍어서 그림 주소로 돌려줘요. */
-export type Crop = 'head' | 'face' | 'top' | 'bottom' | 'back'
+export type Crop = 'head' | 'face' | 'ear' | 'top' | 'bottom' | 'back'
 const VIEW: Record<Crop, { y: number; h: number; turn: number }> = {
   head: { y: 1.72, h: 1.75, turn: 0.35 },
   face: { y: 1.55, h: 1.15, turn: 0.15 },
+  ear: { y: 1.5, h: 1.0, turn: 0.75 },
   top: { y: 0.92, h: 1.35, turn: 0.35 },
   bottom: { y: 0.38, h: 0.95, turn: 0.45 },
   back: { y: 0.95, h: 1.5, turn: 2.6 },

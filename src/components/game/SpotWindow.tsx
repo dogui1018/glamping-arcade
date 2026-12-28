@@ -12,6 +12,7 @@ import { useSealedCount } from '@/room/useSealedCount'
 import { AdminPanel } from './AdminPanel'
 import { AlbumScreen } from './AlbumScreen'
 import { RoastHud } from './Activities'
+import { BellHud } from './BellHud'
 import { FishingHud } from './FishingHud'
 import { MovieWindow } from './MovieWindow'
 import { PartyHud } from './PartyHud'
@@ -28,6 +29,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (open === 'album') return <AlbumScreen code={code} />
   if (open === 'movie') return <MovieWindow code={code} />
   if (open === 'fish') return <FishingHud code={code} />
+  if (open === 'bell') return <BellHud code={code} />
   if (open === 'fire') return <RoastHud />
   if (open === 'sheep') return <SheepHud code={code} seed={myId} />
   if (open === 'photo') return <PhotoHud />

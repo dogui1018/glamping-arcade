@@ -179,18 +179,6 @@ export function signpost(list: { text: string; side: -1 | 1; color: string }[]) 
   return g
 }
 
-/** 불꽃 발사대: 나무 상자에 꽂힌 폭죽 세 개 */
-export function launcher() {
-  const g = new THREE.Group()
-  g.add(mesh([put(new RoundedBoxGeometry(1.5, 0.45, 0.8, 2, 0.06), 0, 0.23, 0)], '#8a5b40'))
-  ;['#d9373c', '#f3c04e', '#2f62b8'].forEach((c, i) => {
-    const x = (i - 1) * 0.45
-    g.add(mesh([put(new THREE.CylinderGeometry(0.14, 0.14, 0.75, 14), x, 0.75, 0, [0, 0, -(i - 1) * 0.12])], c))
-    g.add(mesh([put(new THREE.ConeGeometry(0.19, 0.28, 14), x + (i - 1) * 0.06, 1.25, 0, [0, 0, -(i - 1) * 0.12])], '#fff3dc'))
-  })
-  return g
-}
-
 /** 선착장의 오늘의 월척 간판. set으로 잡은 사람과 물고기를 바꿔요 */
 export function trophyBoard(model: (kind: Kind, cm: number) => THREE.Object3D) {
   const root = new THREE.Group()

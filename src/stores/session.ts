@@ -21,6 +21,9 @@ type SessionState = {
   profile: Profile | null
   setProfile: (p: Profile) => void
   soundOn: boolean
+  /** 배경음과 효과음 크기 (0~1) */
+  volume: { music: number; sfx: number }
+  setVolume: (v: Partial<SessionState['volume']>) => void
   setRoom: (code: string, session: RoomSession) => void
   leaveRoom: (code: string) => void
   toggleSound: () => void
@@ -33,6 +36,9 @@ export const useSession = create<SessionState>()(
       profile: null,
       setProfile: (profile) => set({ profile }),
       soundOn: true,
+      volume: { music: 0.7, sfx: 0.8 },
+      // 크기를 올리면 꺼 둔 소리도 다시 켜요
+      setVolume: (v) => set((s) => ({ volume: { ...s.volume, ...v }, soundOn: true })),
       setRoom: (code, session) => set((s) => ({ rooms: { ...s.rooms, [code]: session } })),
       leaveRoom: (code) =>
         set((s) => {

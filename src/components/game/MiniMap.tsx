@@ -5,7 +5,7 @@ import { css } from 'styled-system/css'
 import { SPOTS } from '@/game/spots'
 import type { World } from '@/three/world'
 
-const ICON: Record<(typeof SPOTS)[number]['id'], string> = { info: '🎆', photo: '📷', tent: '🚐', arcade: '📺', gate: '⚓', fire: '🔥', sheep: '🐏', fish: '🎣', boom: '🧨' }
+const ICON: Record<(typeof SPOTS)[number]['id'], string> = { info: '🎆', photo: '📷', tent: '🚐', arcade: '📺', gate: '⚓', fire: '🔥', sheep: '🐏', fish: '🎣', bell: '🔔' }
 const S = 104
 // 캠프 좌표 → 지도 좌표
 const X = (x: number) => ((x + 18) / 46) * S * 1.32

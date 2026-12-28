@@ -14,6 +14,7 @@ export const CLOSEUP: Partial<Record<SpotId, { x: number; z: number; face: numbe
   tent: { x: -0.4, z: -5.9, face: 0.5, eye: [1, 2.7, 2.1], look: [0.6, 2, -9] },
   info: { x: 2.9, z: 13.2, face: 0.1, eye: [0.3, 2.3, 21.6], look: [0.3, 3.4, 6] },
   photo: { x: -8.1, z: -1.7, face: 0.3, eye: [-8.3, 2.1, 3.2], look: [-6.1, 1.6, -2.6] },
+  bell: { x: 6.2, z: 14.35, face: 2.05, eye: [2.6, 2.7, 20.6], look: [6.9, 2.1, 11.5] },
   gate: { x: 22.6, z: 6, face: 0.5, eye: [24.6, 2.4, 12.4], look: [24, 2.3, 2] },
 }
 
