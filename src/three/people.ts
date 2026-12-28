@@ -5,7 +5,8 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
 import { makeEarrings } from './earrings'
 import { Face, soften, softHead, type Mood } from './face'
-import { DEFAULT_TOP, knitColors, makeGear, makeSkirt, makeSpread, robePaint, weave } from './outfits'
+import { makeKnit } from './knit'
+import { DEFAULT_TOP, jeogori, knitColors, makeGear, makeSkirt, makeSpread, robePaint } from './outfits'
 import { makeRobe } from './robe'
 import { makeCamera, makeCrown, makeFishHat, makeRamHat } from './prizes'
 
@@ -54,6 +55,13 @@ const GLASS_CELLS: Partial<Record<PersonId, { frame: Cell[]; lens?: Cell }>> = {
 const [PUFFER, CUFF, SKIN] = ['#f2a043', '#8f62a1', '#f8c19e']
 /** 직접 만든 옷이 어느 캐릭터의 옷본을 쓰는지 */
 const topBase = (id: TopId): PersonId => (id === 'hanbok' ? 'witch' : id === 'knit' || id === 'durumagi' ? 'driver' : id)
+/** 코트 옷본에서 코트인 칸들. 빼면 손과 바지 허리만 남아요 */
+const COAT: Cell[] = [
+  [1, 1],
+  [5, 3],
+  [6, 3],
+  [7, 3],
+]
 const bottomBase = (id: BottomId): PersonId => (id === 'ugg' || id === 'slipper' ? 'driver' : id)
 /** 옷본에서 어떤 칸의 조각을 빼요 (원래 신발이나 치마). 원본은 그대로 둬요 */
 const cut = new Map<string, THREE.BufferGeometry>()
@@ -73,15 +81,17 @@ const isMadeHat = (h: Look['hat']) => h === 'beanie' || h === 'trapper' || h ===
 /** 모자를 쓸 때는 머리카락을 안으로 눌러서 모자를 뚫고 나오지 않게 해요 */
 const pressed = new Map<string, THREE.BufferGeometry>()
 function underHat(id: PersonId, src: THREE.BufferGeometry, hat: Look['hat']) {
-  // 갓은 머리 위에 얹혀요. 머리는 그대로 두고, 갓에 가려지는 정수리만 납작하게 해요
-  const flat = hat === 'gat'
-  const key = `${src.uuid}_${flat}`
+  // 갓과 왕관은 머리 위에 얹혀요. 머리는 그대로 두고, 가려지는 정수리만 납작하게 해요
+  const flat = hat === 'gat' || hat === 'crown'
+  const bangs = id === 'mina' || (id === 'elfb' && (hat === 'elfa' || hat === 'witch'))
+  const key = `${src.uuid}_${flat && hat}_${bangs}`
   let geo = pressed.get(key)
   if (geo) return geo
   geo = src.clone()
   const pos = geo.attributes.position
   if (flat) {
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 2.03) pos.setY(i, 2.03)
+    const top = hat === 'crown' ? 2.1 : 2.03
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > top) pos.setY(i, top)
     pressed.set(key, geo)
     return geo
   }
@@ -92,9 +102,19 @@ function underHat(id: PersonId, src: THREE.BufferGeometry, hat: Look['hat']) {
   for (let i = 0; i < pos.count; i++) sizes.set(find(i), (sizes.get(find(i)) ?? 0) + 1)
   const head = [...sizes].sort((a, b) => b[1] - a[1])[0][0]
   for (let i = 0; i < pos.count; i++) {
-    if (Math.floor(uv.getX(i) * 8) !== cx || Math.floor(uv.getY(i) * 4) !== cy) continue
+    const hair = Math.floor(uv.getX(i) * 8) === cx && Math.floor(uv.getY(i) * 4) === cy
+    const skin = uv.getX(i) < 1 / 8 && uv.getY(i) < 1 / 4
+    if (!hair && !(skin && (bangs || id === 'elfb'))) continue
     const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     if (y < 1.72 || find(i) !== head) continue // 눈썹은 따로 떨어진 조각이라 건드리지 않아요
+    if (bangs || !hair) {
+      // 앞머리가 이마를 덮는 머리는 앞머리를 그대로 두고, 모자에 가려지는 위쪽만 이마와 함께 눌러요.
+      // 이마는 조금 더 눌러서 머리카락을 뚫고 나오지 않게 해요
+      const t = THREE.MathUtils.smoothstep(y, 1.8, 1.98)
+      const k = 1 - (hair ? 0.17 : 0.2) * t
+      pos.setXYZ(i, x * k, Math.min(y - 0.35 * Math.max(0, y - 1.84), hair ? 2.06 : 2.0), z * k)
+      continue
+    }
     const k = 1 - 0.17 * Math.min(1, (y - 1.72) / 0.12)
     pos.setXYZ(i, x * k, Math.min(1.72 + (y - 1.72) * 0.72, 2.06), z * k)
   }
@@ -387,28 +407,11 @@ const MOODS: Partial<Record<ClipName | FilmClip, Mood>> = {
   Lie_Idle: 'asleep',
 }
 
-/** 직접 만든 상의의 천 색과 무늬 */
-function clothOf(top: 'knit' | 'hanbok', part: 'body' | 'arm', a: string, b: string, hip: string) {
-  const [da, db] = DEFAULT_TOP[top]
-  const { cells, hipCell } =
-    top === 'hanbok'
-      ? {
-          cells: [
-            [1, 2],
-            [0, 2],
-          ] as const,
-          hipCell: null,
-        }
-      : {
-          cells: [
-            [1, 1],
-            [5, 3],
-          ] as const,
-          hipCell: [7, 1] as const,
-        }
-  const ink = top === 'knit' ? knitColors(a, b) : { a: a || da, b: b || db, c: '' }
-  return { weave: ({ knit: 'snow', hanbok: 'jeogori' } as const)[top], part, ...ink, cells, hip: hipCell ? { cell: hipCell, hex: hip } : undefined }
-}
+/** 저고리 옷본에서 천인 칸 */
+const JEOGORI = [
+  [1, 2],
+  [0, 2],
+] as const
 
 export class Person {
   readonly root = new THREE.Group()
@@ -513,19 +516,24 @@ export class Person {
           const two = HAS_CAP.includes(id)
           const isCap = i === hatAt && look.hat === id
           // 원래 짝인 캡이면 머리를 누르지 않아도 딱 맞아요
-          const fits = look.hat === 'none' || look.hat === 'crown' || look.hat === look.head
+          const fits = look.hat === 'none' || (look.hat === 'crown' && look.head !== 'elfb') || look.hat === look.head
           if (two) geo = split(geo, isCap ? 'cap' : fits ? 'hair' : 'bare')
           if (!isCap && !fits) geo = underHat(id, geo, look.hat)
         }
         // 두 번째는 상의, 세 번째는 하의예요
         if (i === 2 && look.bottom !== bottom) geo = without(geo, [at('driver').shoes, [4, 2]])
         if (i === 1 && part === 'Body' && madeTop === 'hanbok') geo = without(geo, [at('witch').top2!, at('witch').bottom])
-        // 두루마기는 몸판과 소매를 새로 만들어서, 옷본에서는 손만 써요
-        if (i === 1 && madeTop === 'durumagi' && part !== 'Body') geo = without(geo, [at('driver').top!])
+        // 두루마기와 니트는 몸통과 소매를 새로 만들어서, 옷본에서는 손과 바지 허리만 써요
+        if (i === 1 && (madeTop === 'durumagi' || madeTop === 'knit')) geo = without(geo, COAT)
         const m = new THREE.SkinnedMesh(
           geo,
-          i === 1 && madeTop && madeTop !== 'durumagi'
-            ? weave(src.material as THREE.Material, clothOf(madeTop, part === 'Body' ? 'body' : 'arm', ink(c.top), ink(c.top2), hip))
+          i === 1 && madeTop === 'hanbok'
+            ? jeogori(src.material as THREE.Material, {
+                part: part === 'Body' ? 'body' : 'arm',
+                a: ink(c.top) || DEFAULT_TOP.hanbok[0],
+                b: ink(c.top2) || DEFAULT_TOP.hanbok[1],
+                cells: JEOGORI,
+              })
             : (src.material as THREE.MeshStandardMaterial).map
               ? paint(src.material as THREE.Material, paints)
               : tint(src.material as THREE.Material, ink(c.lens)),
@@ -551,15 +559,16 @@ export class Person {
           this.extras.push(o)
         }
         if (soft) {
-          this.face = new Face(id, soft.face, { lash: LASH.includes(id), nose: soft.nose })
+          this.face = new Face(id, soft.face, { lash: LASH.includes(id), nose: soft.nose, dark: look.glasses === 'driver' })
           this.face.feel(MOODS[this.name ?? 'Idle_A'] ?? 'calm')
           hang('head', this.face.root)
         }
         if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) hang('chest', makeBag(look.bag, ink(c.bag)))
         if (part === 'Body' && (look.bag === 'guitar' || look.bag === 'bear')) hang('chest', makeGear(look.bag, ink(c.bag)))
         if (part === 'Body' && look.neck === 'scarf') hang('chest', makeGear('scarf', ink(c.neck)))
+        const find = (name: string) => ({ bone: bones.get(name)!, inverse: src.skeleton.boneInverses[src.skeleton.bones.findIndex((b) => b.name === name)] })
+        if (part === 'Body' && madeTop === 'knit') this.rig.add(...makeKnit(knitColors(ink(c.top), ink(c.top2)), find))
         if (part === 'Body' && (madeTop === 'hanbok' || madeTop === 'durumagi')) {
-          const find = (name: string) => ({ bone: bones.get(name)!, inverse: src.skeleton.boneInverses[src.skeleton.bones.findIndex((b) => b.name === name)] })
           const color = madeTop === 'hanbok' ? ink(c.top2) || DEFAULT_TOP.hanbok[1] : ink(c.top) || DEFAULT_TOP.durumagi[0]
           let stand: THREE.Object3D[]
           if (madeTop === 'hanbok') {

@@ -1,3 +1,4 @@
+import { SPOTS, type SpotId } from '@/game/spots'
 import * as THREE from 'three'
 import { TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -409,16 +410,21 @@ export async function buildCamp(scene: THREE.Scene, { phone = false } = {}) {
     const l = place(silkLantern(), x * 1.06, 9.32, { y: 3.35, scale: 1.25 })
     ticks.push((t) => (l.rotation.z = Math.sin(t * 1.3 + x) * 0.07))
   }
+  // 갈래마다 실제 장소가 있는 쪽을 가리켜요
+  const SIGN: [number, number] = [3.2, 3.3]
+  const where = (id: SpotId): [number, number] => {
+    const { x, z } = SPOTS.find((s) => s.id === id)!
+    return [x, z]
+  }
   const sign = place(
-    signpost([
-      { text: '텐트 포토존', side: -1, color: '#c9782a' },
-      { text: '레트로 TV', side: 1, color: '#3f7fc4' },
-      { text: '호숫가 선착장', side: 1, color: '#2f9a8c' },
-      { text: '새해 광장', side: -1, color: '#c94148' },
+    signpost(SIGN, [
+      { text: '텐트 포토존', to: where('photo'), color: '#c9782a' },
+      { text: '레트로 TV', to: where('arcade'), color: '#3f7fc4' },
+      { text: '호숫가 선착장', to: where('gate'), color: '#2f9a8c' },
+      { text: '새해 광장', to: where('info'), color: '#c94148' },
     ]),
-    3.2,
-    3.3,
-    { rot: -0.6, block: 0.25 },
+    ...SIGN,
+    { block: 0.25 },
   )
   LAMPS.forEach(([x, z], i) => {
     glow('#ffc46b', 2.8, 0.75, { x, y: 3.45, z })

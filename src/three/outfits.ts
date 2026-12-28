@@ -2,10 +2,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { soften } from './face'
-import { silk } from './robe'
 
 /**
- * 직접 만든 옷과 소품: 비니, 군밤 모자, 갓, 2027 안경, 눈꽃 니트, 한복 두 벌, 목도리, 통기타, 곰 인형 가방, 털 부츠, 토끼 슬리퍼.
+ * 직접 만든 옷과 소품: 비니, 군밤 모자, 갓, 2027 안경, 한복 두 벌, 목도리, 통기타, 곰 인형 가방, 털 부츠, 토끼 슬리퍼.
  * 차렷 자세 좌표로 만들어서(앞이 +z) 뼈에 매달아요. 조각은 색깔별로 하나로 합쳐서 여러 명이 입어도 가벼워요.
  */
 type V3 = [number, number, number]
@@ -482,10 +481,10 @@ const COLORS: Record<Gear, (a: string, b: string) => Record<string, string>> = {
 const GLOSS: Partial<Record<Gear, number>> = { gat: 0.5, year: 0.3, guitar: 0.4 }
 
 const mats = new Map<string, THREE.MeshStandardMaterial>()
-const mat = (color: string, roughness: number, map: THREE.Texture | null = null) => {
-  const key = `${color}_${roughness}_${map ? 1 : 0}`
+const mat = (color: string, roughness: number) => {
+  const key = `${color}_${roughness}`
   let m = mats.get(key)
-  if (!m) mats.set(key, (m = new THREE.MeshStandardMaterial({ color, roughness, map, side: THREE.DoubleSide })))
+  if (!m) mats.set(key, (m = new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide })))
   return m
 }
 const built = new Map<string, [string, Geo][]>()
@@ -513,8 +512,8 @@ export function makeGear(kind: Gear, a = '', b = '', side: 1 | -1 = 1) {
 export function robePaint(a: string, b: string) {
   const main = a || DEFAULT_TOP.durumagi[0]
   const second = b || (bright(main) > 0.85 ? '#46578c' : darker(main, 0.5))
-  const colors: Record<string, string> = { main, second, white: '#ffffff', line: darker(main, 0.32), under: darker(main, 0.45) }
-  return (role: string) => mat(colors[role], role === 'main' ? 0.7 : 0.85, role === 'main' ? silk() : null)
+  const colors: Record<string, string> = { main, second, white: '#ffffff', under: darker(main, 0.45) }
+  return (role: string) => mat(colors[role], role === 'main' ? 0.7 : 0.85)
 }
 
 /** 한복 치마. 허리와 두 다리뼈를 함께 따라가서 걷거나 앉아도 다리가 뚫고 나오지 않아요 */
@@ -638,30 +637,19 @@ export function makeSpread(kind: 'hanbok' | 'durumagi', color: string) {
     }
     if (kind === 'hanbok') geo = smooth(g)
     else {
-      const uv = g.attributes.uv
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16, uv.getY(i) * 4)
       g.computeVertexNormals()
       geo = g
     }
     skirts.set(key, geo)
   }
-  const m = new THREE.Mesh(geo, kind === 'hanbok' ? mat(color, 0.8) : mat(color, 0.7, silk()))
+  const m = new THREE.Mesh(geo, mat(color, kind === 'hanbok' ? 0.8 : 0.7))
   m.castShadow = m.receiveShadow = true
   m.visible = false
   return m
 }
 
-/** 천에 무늬를 그려요. 차렷 자세의 자리를 기준으로 그려서 움직여도 무늬가 옷에 붙어 있어요 */
-type Weave = 'snow' | 'jeogori'
-type Cloth = {
-  weave: Weave
-  part: 'body' | 'arm'
-  a: string
-  b: string
-  c: string
-  cells: readonly (readonly [number, number])[]
-  hip?: { cell: readonly [number, number]; hex: string }
-}
+/** 저고리의 천 색: 바탕(a)과 소매 끝동(b). 차렷 자세의 자리를 기준으로 칠해서 움직여도 옷에 붙어 있어요 */
+type Cloth = { part: 'body' | 'arm'; a: string; b: string; cells: readonly (readonly [number, number])[] }
 export const DEFAULT_TOP = { knit: ['#b8323a', '#fff6e8', '#2f6b4f'], hanbok: ['#fff3d6', '#d63f5a', ''], durumagi: ['#4a68a8', '', ''] } as const
 /** 바탕과 무늬가 비슷한 밝기면 무늬가 안 보여요. 무늬 색을 따로 고르지 않았을 때만 잘 보이는 색으로 바꿔요 */
 export function knitColors(a: string, b: string) {
@@ -671,51 +659,29 @@ export function knitColors(a: string, b: string) {
   return { a: base, b: band, c: a || b ? darker(base, 0.45) : dc }
 }
 const woven = new Map<string, THREE.Material>()
-export function weave(src: THREE.Material, o: Cloth) {
+export function jeogori(src: THREE.Material, o: Cloth) {
   const key = `${src.uuid}_${JSON.stringify(o)}`
   let m = woven.get(key)
   if (m) return m
   m = src.clone()
   const arm = o.part === 'arm'
-  const q = arm ? 'vec2(atan(vRest.y - 1.11, vRest.z) * .13, abs(vRest.x))' : 'vec2(atan(vRest.x, vRest.z) * .34, vRest.y)'
-  const y0 = arm ? '.52' : '.93'
-  const draw = {
-    jeogori: arm ? 'vec3 k = q.y > .63 ? B : A;' : 'vec3 k = A;',
-    snow: `vec3 k = A; float d = abs(q.y - ${y0}); float w = fract(q.x / .135) - .5;
-      if (d < .15) k = d > .125 ? C : B;
-      if (d < .1) { float s = (q.y - ${y0}) / .135; if (abs(w) + abs(s) < .42 && (abs(abs(w) - abs(s)) < .07 || min(abs(w), abs(s)) < .05)) k = A; }
-      float z = abs(fract(q.x / .07) - .5) * .05;
-      if (abs(q.y - ${y0} - .2 + z) < .014 || abs(q.y - ${y0} + .2 - z) < .014) k = B;`,
-  }[o.weave]
   const cells = o.cells.map(([x, y]) => `(cell.x == ${x}. && cell.y == ${y}.)`).join(' || ')
-  const hip = o.hip?.hex
-    ? `else if (cell.x == ${o.hip.cell[0]}. && cell.y == ${o.hip.cell[1]}.) { float g = fract(at.y); diffuseColor.rgb = mix(mix(H, vec3(1.), .1), H * .5, g); }`
-    : ''
   m.onBeforeCompile = (sh) => {
-    for (const [n, hex] of [
-      ['A', o.a],
-      ['B', o.b],
-      ['C', o.c],
-      ['H', o.hip?.hex ?? ''],
-    ])
-      sh.uniforms[n] = { value: new THREE.Color(hex || '#ffffff') }
+    sh.uniforms.A = { value: new THREE.Color(o.a) }
+    sh.uniforms.B = { value: new THREE.Color(o.b) }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec3 A, B, C, H;').replace(
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec3 A, B;').replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-        vec2 at = vMapUv * vec2(8., 4.); vec2 cell = floor(at);
-        if (${cells}) { vec2 q = ${q}; ${draw} diffuseColor.rgb = k * ${arm ? '1.' : 'mix(.78, 1., smoothstep(.45, .95, vRest.y))'}; } ${hip}`,
+        vec2 cell = floor(vMapUv * vec2(8., 4.));
+        if (${cells}) diffuseColor.rgb = ${arm ? '(abs(vRest.x) > .63 ? B : A)' : 'A * mix(.78, 1., smoothstep(.45, .95, vRest.y))'};`,
     )
-  }
-  const cloth = m.onBeforeCompile
-  m.onBeforeCompile = (sh, r) => {
-    cloth(sh, r)
     soften(sh)
   }
   // 색만 다르면 셰이더는 같은 걸 써요
-  m.customProgramCacheKey = () => `weave_${o.weave}_${o.part}_${cells}_${hip ? 1 : 0}`
+  m.customProgramCacheKey = () => `jeogori_${o.part}_${cells}`
   woven.set(key, m)
   return m
 }
