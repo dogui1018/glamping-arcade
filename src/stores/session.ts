@@ -10,6 +10,8 @@ type RoomSession = {
   nickname: string
   deviceToken: string
   isAdmin: boolean
+  /** 이어서 하기 번호를 정했는지 */
+  pinSet?: boolean
 }
 
 /** 입장 화면(H-03, 파티 커스터마이징)에서 고른 내 캐릭터. 방이 바뀌어도 그대로 써요.
@@ -24,6 +26,10 @@ type SessionState = {
   /** 배경음과 효과음 크기 (0~1) */
   volume: { music: number; sfx: number }
   setVolume: (v: Partial<SessionState['volume']>) => void
+  /** 서버에 아직 못 보낸 이어서 하기 번호 (방마다) */
+  pinWait: Record<string, string>
+  keepPin: (code: string, pin: string) => void
+  dropPin: (code: string) => void
   setRoom: (code: string, session: RoomSession) => void
   leaveRoom: (code: string) => void
   toggleSound: () => void
@@ -39,6 +45,14 @@ export const useSession = create<SessionState>()(
       volume: { music: 0.7, sfx: 0.8 },
       // 크기를 올리면 꺼 둔 소리도 다시 켜요
       setVolume: (v) => set((s) => ({ volume: { ...s.volume, ...v }, soundOn: true })),
+      pinWait: {},
+      keepPin: (code, pin) => set((s) => ({ pinWait: { ...s.pinWait, [code]: pin } })),
+      dropPin: (code) =>
+        set((s) => {
+          const rest = { ...s.pinWait }
+          delete rest[code]
+          return { pinWait: rest }
+        }),
       setRoom: (code, session) => set((s) => ({ rooms: { ...s.rooms, [code]: session } })),
       leaveRoom: (code) =>
         set((s) => {

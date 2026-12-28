@@ -33,6 +33,9 @@ import { QUESTS, refreshQuests } from '@/quest/quests'
 import { CATCH } from '@/game/fishing'
 import { dexCount, refreshFish, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
+import { askLater, choosePin, flushPin, loadPeople, needsPin, type Person } from '@/room/account'
+import { NewPin } from './PinPad'
+import { ResumeList } from './ResumeList'
 import { PartyStage } from './PartyStage'
 import { Portrait } from './Portrait'
 
@@ -113,13 +116,36 @@ function PartyEditor({ code }: { code: string }) {
   const update = (patch: Partial<Look>) => setLooks((l) => ({ ...l, [gender]: { ...l[gender], ...patch } }))
   const color = (slot: Slot, label: string) => <Swatches label={label} value={look.colors[slot]} onChange={(v) => update({ colors: { ...look.colors, [slot]: v } })} />
 
+  // 이 방에 온 적 있는 친구들. 처음 온 휴대폰이면 먼저 물어봐요
+  const [people, setPeople] = useState<Person[]>([])
+  const [panel, setPanel] = useState<'none' | 'resume' | 'pin' | 'change'>('none')
+  const myId = useSession((s) => s.rooms[code]?.memberId)
+  useEffect(() => {
+    let live = true
+    loadPeople(code)
+      .then((list) => {
+        if (!live) return
+        setPeople(list)
+        if (list.length && !useSession.getState().rooms[code]) setPanel((p) => (p === 'none' ? 'resume' : p))
+      })
+      .catch((e) => console.warn('친구 목록을 못 불러왔어요', e))
+    return () => {
+      live = false
+    }
+  }, [code])
+  const others = people.filter((p) => p.id !== myId)
+  const enter = () => {
+    setProfile({ nickname: nickname.trim(), character: GENDER_ID[gender], look })
+    router.push(`/r/${code}`)
+  }
+
   const confirm = () => {
     if (!nickname.trim()) {
       toast('이름을 적어주세요!', 'danger')
       return
     }
-    setProfile({ nickname: nickname.trim(), character: GENDER_ID[gender], look })
-    router.push(`/r/${code}`)
+    if (needsPin(code)) return setPanel('pin')
+    enter()
   }
 
   return (
@@ -146,6 +172,16 @@ function PartyEditor({ code }: { code: string }) {
           ROOM {code}
         </span>
         <span className={css({ flex: 1 })} />
+        {others.length > 0 && (
+          <button type="button" onClick={() => setPanel('resume')} className={smallBtn} style={{ background: C.high, color: C.text, border: `1px solid ${C.outline}` }}>
+            이어서 하기
+          </button>
+        )}
+        {joined && (
+          <button type="button" onClick={() => setPanel('change')} className={smallBtn} style={{ background: C.high, color: C.text, border: `1px solid ${C.outline}` }}>
+            내 번호
+          </button>
+        )}
         <button type="button" onClick={() => update(randomLook(gender))} className={smallBtn} style={{ background: C.primary, color: C.onPrimary, border: `1px solid #D1BCFF` }}>
           ✦ 랜덤
         </button>
@@ -356,6 +392,32 @@ function PartyEditor({ code }: { code: string }) {
           </button>
         </section>
       </div>
+      {panel === 'resume' && <ResumeList code={code} people={others} first={!joined} onClose={() => setPanel('none')} onResumed={() => router.push(`/r/${code}`)} />}
+      {panel === 'pin' && (
+        <NewPin
+          onDone={(pin) => {
+            choosePin(code, pin)
+            enter()
+          }}
+          onLater={() => {
+            askLater(code)
+            enter()
+          }}
+        />
+      )}
+      {panel === 'change' && (
+        <NewPin
+          change
+          onDone={(pin) => {
+            choosePin(code, pin)
+            // 여기서는 방에 연결되어 있지 않아서 바로 보내 봐요. 안 되면 캠핑장에서 다시 보내요
+            void flushPin(code)
+            toast('내 번호를 정했어요', 'success')
+            setPanel('none')
+          }}
+          onLater={() => setPanel('none')}
+        />
+      )}
       <RotateOverlay />
     </main>
   )
