@@ -4,6 +4,7 @@ import { PALETTE, type BottomId, type ColorId, type Look, type PersonId, type To
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
 import { makeEarrings } from './earrings'
+import { Face, soften, softHead, type Mood } from './face'
 import { DEFAULT_TOP, knitColors, makeGear, makeSkirt, makeSpread, robePaint, weave } from './outfits'
 import { makeRobe } from './robe'
 import { makeCamera, makeCrown, makeFishHat, makeRamHat } from './prizes'
@@ -139,6 +140,11 @@ function paint(src: THREE.Material, list: Paint[]) {
           break;
         }`,
     )
+  }
+  const cells = m.onBeforeCompile
+  m.onBeforeCompile = (sh, r) => {
+    cells(sh, r)
+    soften(sh)
   }
   // 색이 달라도 셰이더는 하나라서, 친구가 들어올 때 새로 준비하느라 멈추지 않아요
   m.customProgramCacheKey = () => 'paint'
@@ -353,6 +359,34 @@ async function loadClips(film: boolean) {
   return Object.fromEntries(packs.flatMap((p) => p.animations).map((a) => [a.name, a])) as Record<ClipName | FilmClip, THREE.AnimationClip>
 }
 
+/** 얼굴을 부드럽게 다듬은 머리. 머리 모양마다 한 번만 만들어요 */
+const softs = new Map<string, ReturnType<typeof softHead>>()
+function softened(id: PersonId, src: THREE.BufferGeometry) {
+  let s = softs.get(src.uuid)
+  if (!s) softs.set(src.uuid, (s = softHead(src, islands(src), { beard: id === 'hiker' })))
+  return s
+}
+/** 속눈썹이 있는 머리 */
+const LASH: PersonId[] = ['mina', 'elfa', 'witch']
+/** 볼이 통통해진 만큼 안경을 앞으로 */
+const forward = new Map<string, THREE.BufferGeometry>()
+function pushed(src: THREE.BufferGeometry) {
+  let geo = forward.get(src.uuid)
+  if (!geo) forward.set(src.uuid, (geo = src.clone().translate(0, 0, 0.018)))
+  return geo
+}
+/** 동작에 어울리는 표정 */
+const MOODS: Partial<Record<ClipName | FilmClip, Mood>> = {
+  Cheering: 'happy',
+  Waving: 'happy',
+  Fishing_Catch: 'happy',
+  Skeletons_Taunt: 'happy',
+  Fishing_Bite: 'wow',
+  Hit_A: 'wow',
+  Death_A: 'asleep',
+  Lie_Idle: 'asleep',
+}
+
 /** 직접 만든 상의의 천 색과 무늬 */
 function clothOf(top: 'knit' | 'hanbok', part: 'body' | 'arm', a: string, b: string, hip: string) {
   const [da, db] = DEFAULT_TOP[top]
@@ -382,8 +416,12 @@ export class Person {
   private current?: THREE.AnimationAction
   private name?: ClipName | FilmClip
   private turn = 0
+  private face?: Face
   /** 뼈에 매달아 둔 직접 만든 물건: 가방, 보상 모자, 목걸이 */
   private extras: THREE.Object3D[] = []
+  private roll = 0
+  private pitch = 0
+  private bounce = 9
   /** 한복 치마: 서 있을 때 모양과 앉았을 때 퍼진 모양 */
   private skirt?: { stand: THREE.Object3D[]; sit: THREE.Object3D; hips: THREE.Bone; chest: THREE.Bone }
 
@@ -392,6 +430,7 @@ export class Person {
     private clips: Record<ClipName | FilmClip, THREE.AnimationClip>,
   ) {
     this.root.add(rig)
+    this.root.rotation.order = 'YXZ' // 어느 쪽을 보든 몸 기준으로 기울어요
     this.mixer = new THREE.AnimationMixer(rig)
   }
 
@@ -457,6 +496,7 @@ export class Person {
           while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent
           const m = src.clone()
           if (part === 'Sunglasses') m.material = paint(src.material as THREE.Material, paints)
+          m.position.z += 0.018
           m.castShadow = true
           bones.get(bone?.name ?? 'head')?.add(m)
           return
@@ -465,6 +505,9 @@ export class Person {
         if (part === 'Body' && id === 'driver') plainCoat(src.geometry)
         if (part === 'Body') keepBelt(id, src.geometry)
         let geo = src.geometry
+        const soft = part === 'Head' && i === 0 ? softened(id, geo) : null
+        if (soft) geo = soft.geo
+        if (part.startsWith('Glasses')) geo = pushed(geo)
         if (i === earAt) geo = humanEars(geo)
         else if (part === 'Head') {
           const two = HAS_CAP.includes(id)
@@ -506,6 +549,11 @@ export class Person {
           o.applyMatrix4(src.skeleton.boneInverses[k])
           bones.get(name)!.add(o)
           this.extras.push(o)
+        }
+        if (soft) {
+          this.face = new Face(id, soft.face, { lash: LASH.includes(id), nose: soft.nose })
+          this.face.feel(MOODS[this.name ?? 'Idle_A'] ?? 'calm')
+          hang('head', this.face.root)
         }
         if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) hang('chest', makeBag(look.bag, ink(c.bag)))
         if (part === 'Body' && (look.bag === 'guitar' || look.bag === 'bear')) hang('chest', makeGear(look.bag, ink(c.bag)))
@@ -553,6 +601,7 @@ export class Person {
     const a = this.mixer.clipAction(this.clips[name]).reset().play()
     a.time = this.clips[name].duration * at
     this.mixer.update(0)
+    this.face?.feel(MOODS[name] ?? 'calm')
     this.drape()
     this.current = undefined
     this.name = undefined
@@ -561,6 +610,7 @@ export class Person {
   play(name: ClipName | FilmClip, { fade = 0.18, once = false, speed = 1 } = {}) {
     if (this.current) this.current.timeScale = speed
     if (this.name === name) return
+    this.face?.feel(MOODS[name] ?? 'calm')
     const next = this.mixer.clipAction(this.clips[name])
     next.reset()
     next.timeScale = speed
@@ -572,8 +622,35 @@ export class Person {
     this.name = name
   }
 
+  /** 이동 속도(초당 거리)에 맞는 걸음. 발이 땅에서 미끄러지지 않게 동작 빠르기를 맞춰요 */
+  walk(speed: number) {
+    const c = THREE.MathUtils.clamp
+    if (speed < 1.7) this.play('Walking_A', { speed: c(speed / 1.0, 0.7, 1.6) })
+    else this.play('Running_A', { speed: c(speed / 3.6, 0.62, 1.42) })
+  }
+  /** 방향을 틀면 안쪽으로, 달리면 앞으로 살짝 기울어요. turn은 초당 도는 각도 */
+  lean(dt: number, turn: number, speed: number) {
+    const k = 1 - Math.exp(-9 * dt)
+    const going = Math.min(1, speed / 5)
+    this.roll += (THREE.MathUtils.clamp(-turn * 0.045, -0.2, 0.2) * going - this.roll) * k
+    this.pitch += (going * 0.07 - this.pitch) * k
+    this.root.rotation.z = this.roll
+    this.root.rotation.x = this.pitch
+  }
+  /** 뛰었다가 땅에 닿을 때 */
+  land() {
+    this.bounce = 0
+  }
+
   update(dt: number) {
     this.mixer.update(dt)
+    if (this.bounce < 0.45) {
+      this.bounce += dt
+      const v = Math.max(0, 1 - this.bounce / 0.45)
+      const squash = Math.sin(this.bounce * 22) * 0.13 * v
+      this.rig.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6)
+    } else if (this.rig.scale.y !== 1) this.rig.scale.setScalar(1)
+    this.face?.tick(dt)
     this.drape()
   }
 
