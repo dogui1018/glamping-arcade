@@ -23,6 +23,8 @@ type GameState = {
   /** 제야의 종을 칠 때, 손폭죽을 들 때마다 1씩 */
   bellTick: number
   sparkTick: number
+  /** 풍등을 날릴 때마다 1씩 */
+  lampTick: number
   /** 덕담을 쓰거나 게임을 끝낼 때 1씩. 친구들 진행을 새로 받게 해요 */
   questTick: number
   nearSpot: SpotId | null
@@ -53,6 +55,7 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   boomTick: 0,
   bellTick: 0,
   sparkTick: 0,
+  lampTick: 0,
   questTick: 0,
   nearSpot: null,
   openSpot: null,

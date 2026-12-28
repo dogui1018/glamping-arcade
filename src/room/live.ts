@@ -20,7 +20,7 @@ export type Motion = {
   e?: string
 }
 /** 한 번 일어나고 끝나는 일: 점프, 말풍선, 폭죽 */
-export type Act = 'jump' | 'say' | 'boom' | 'quest' | 'bell' | 'fish' | 'roast'
+export type Act = 'jump' | 'say' | 'boom' | 'quest' | 'bell' | 'fish' | 'roast' | 'lamp'
 export type LiveProfile = { nickname: string; character: string; look: unknown }
 type Handlers = {
   mine: () => Motion
@@ -46,7 +46,7 @@ const KEEP_STILL = 12_000
 const LOST = 30_000
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle', 'Roasting', 'Sparkler', 'Bell']
+const EMOTES = ['Waving', 'Cheering', 'Sit_Floor_Idle', 'Fishing_Idle', 'Roasting', 'Sparkler', 'Bell', 'Count', 'Lamp']
 
 /** 남이 보낸 값이라 숫자가 맞는지 보고 써요 */
 function parse(raw: unknown): (Motion & { id: string }) | null {
@@ -106,7 +106,7 @@ export function joinLive(roomId: string, myId: string, { mine, profile, onMove, 
       .on('broadcast', { event: 'here' }, ({ payload }) => hear(payload))
       .on('broadcast', { event: 'act' }, ({ payload }) => {
         const a = payload as { id?: unknown; k?: unknown; v?: unknown }
-        if (typeof a?.id !== 'string' || a.id === myId || !['jump', 'say', 'boom', 'quest', 'bell', 'fish', 'roast'].includes(a.k as string)) return
+        if (typeof a?.id !== 'string' || a.id === myId || !['jump', 'say', 'boom', 'quest', 'bell', 'fish', 'roast', 'lamp'].includes(a.k as string)) return
         onAct(a.id, a.k as Act, typeof a.v === 'string' ? a.v.slice(0, 40) : '')
       })
       .on('broadcast', { event: 'game' }, ({ payload }) => onGame(payload))

@@ -4,7 +4,7 @@
  */
 export type PersonId = 'mina' | 'jun' | 'hiker' | 'driver' | 'elfa' | 'elfb' | 'witch'
 /** 색을 바꿀 수 있는 부위. top2는 소매나 치마 같은 포인트 */
-export const SLOTS = ['hair', 'hat', 'top', 'top2', 'bottom', 'shoes', 'bag', 'frame', 'lens', 'ear'] as const
+export const SLOTS = ['hair', 'hat', 'hat2', 'top', 'top2', 'bottom', 'shoes', 'bag', 'frame', 'lens', 'ear'] as const
 export type Slot = (typeof SLOTS)[number]
 export const PALETTE = {
   black: { label: '검정', hex: '#34343f' },

@@ -369,8 +369,8 @@ export async function buildCamp(scene: THREE.Scene) {
   const statue = place(sheepStatue(), -5.6, 12.6, { rot: 0.42, scale: 1.12, block: 1.7 })
   const lambs = [
     place(sheep('#f2806e', { adult: false }), -8.2, 15, { rot: 0.9, scale: 0.5, block: 0.4 }),
-    place(sheep('#fff1df', { adult: false }), 11.4, 8.8, { rot: -0.4, scale: 0.55, block: 0.45 }),
-    place(sheep('#cf3436'), 9.9, 9.7, { rot: -0.1, scale: 0.72, block: 0.6 }),
+    place(sheep('#fff1df', { adult: false }), -8.6, 13.4, { rot: 0.75, scale: 0.55, block: 0.45 }),
+    place(sheep('#cf3436'), -8.5, 11.4, { rot: 0.9, scale: 0.72, block: 0.6 }),
   ]
   ticks.push((t) => lambs.forEach((l, i) => (l.position.y = Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 6 * 0.28)))
   // 제야의 종과 소원 줄. 당목이 광장 쪽을 봐요
@@ -389,9 +389,9 @@ export async function buildCamp(scene: THREE.Scene) {
   // 복순이의 복주머니 세 개. 퀘스트를 채울수록 커져요
   const pouches = (
     [
-      ['#d9373c', -7.5, 14.6],
-      ['#2f62b8', -6.5, 15.2],
-      ['#f0a92e', -5.4, 15.5],
+      ['#d9373c', 7.2, 10.1],
+      ['#2f62b8', 8.5, 9.8],
+      ['#f0a92e', 9.8, 9.9],
     ] as const
   ).map(([c, x, z]) => place(luckyPouch(c), x, z, { rot: 0.35 }))
   for (const x of [-3.7, 3.7]) {
@@ -508,7 +508,7 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, trophy, bell, wishes, night: () => now.night }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, trophy, bell, wishes, glowMap, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh

@@ -12,10 +12,10 @@ export const CLOSEUP: Partial<Record<SpotId, { x: number; z: number; face: numbe
   sheep: { x: -3.4, z: 14.6, face: -2.35, eye: [-1.7, 2.7, 19.4], look: [-3.5, 2, 13] },
   arcade: { x: 6.3, z: -2.9, face: 2.75, eye: [8.3, 2.5, 1.6], look: [8.3, 1.55, -5.6] },
   tent: { x: -0.4, z: -5.9, face: 0.5, eye: [1, 2.7, 2.1], look: [0.6, 2, -9] },
-  info: { x: 2.9, z: 13.2, face: 0.1, eye: [0.3, 2.3, 21.6], look: [0.3, 3.4, 6] },
+  info: { x: 0.3, z: 12.6, face: 0, eye: [0.3, 2.6, 19.6], look: [0.3, 0.75, 10.4] },
   photo: { x: -8.1, z: -1.7, face: 0.3, eye: [-8.3, 2.1, 3.2], look: [-6.1, 1.6, -2.6] },
   bell: { x: 5.6, z: 13.5, face: 1.2, eye: [8.6, 2.6, 20.4], look: [6.7, 1.95, 13.4] },
-  gate: { x: 22.6, z: 6, face: 0.5, eye: [24.6, 2.4, 12.4], look: [24, 2.3, 2] },
+  gate: { x: 22.2, z: 6.3, face: Math.PI, eye: [21.6, 2.3, -4.2], look: [21.6, 3.1, 6] },
 }
 
 const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o })

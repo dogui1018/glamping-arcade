@@ -6,7 +6,7 @@ import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/c
 import { gameStore, useGameStore } from '@/game/store'
 import { fishing } from '@/game/fishing'
 import { scene3d } from '@/game/scene3d'
-import { packFish, packRoast } from '@/game/together'
+import { packFish, packLamp, packRoast } from '@/game/together'
 import { setSpeaker, shout } from '@/game/shout'
 import { holdSound, muteSound, nearFire, setVolume, sfx, startSound, stopSound } from '@/game/sound'
 import { joinLive, type LiveProfile } from '@/room/live'
@@ -155,7 +155,7 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
           world.ring()
           sfx.bell(0.7)
         }
-        if (act === 'fish' || act === 'roast') world.friendDoing(id, act, text)
+        if (act === 'fish' || act === 'roast' || act === 'lamp') world.friendDoing(id, act, text)
         if (act === 'quest') {
           void refreshQuests(code)
           void refreshFish(code)
@@ -207,6 +207,13 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
         world.ring()
         sfx.bell()
         wire.current?.('bell')
+      }
+      if (s.lampTick !== old.lampTick) {
+        const { color, text } = scene3d.getState().lamp
+        const lamp = { color, text: text.trim() || '2027' }
+        world.flyLamp(lamp)
+        sfx.lamp()
+        wire.current?.('lamp', packLamp(lamp))
       }
       if (s.sparkTick !== old.sparkTick) world.emote('Sparkler')
       if (s.questTick !== old.questTick) wire.current?.('quest')

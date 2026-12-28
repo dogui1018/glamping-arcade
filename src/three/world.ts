@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import type { Wish } from './bell'
-import { heatAt, readFish, readRoast, type FishNews, type RoastNews } from '@/game/together'
+import { heatAt, readFish, readLamp, readRoast, type FishNews, type Lamp, type RoastNews } from '@/game/together'
+import { SkyLanterns } from './lanterns'
 import { Sparkler } from './sparkler'
 import { gameStore, type WindowId } from '@/game/store'
 import { SPOTS, type SpotId } from '@/game/spots'
@@ -40,12 +41,27 @@ const SPARK_TIME = 9
 /** 꾸미러 갔다 와도 있던 자리에서 이어가요 */
 let lastSpot: [number, number] | null = null
 /** 폭죽을 든 동안의 몸짓 */
-const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' ? 'Idle_A' : (e as ClipName))
+const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' || e === 'Count' ? 'Idle_A' : e === 'Lamp' ? 'Cheering' : (e as ClipName))
 
 /** 낚시와 마시멜로 자리. 먼저 온 친구를 피해 옆자리에 서요 */
 type Seat = [x: number, z: number]
-const FISH_SEATS: Seat[] = [18.2, 20.3, 22.4, 16.1, 24.2].map((x) => [x, 5.25])
+// 선착장 끝은 풍등 자리라서 낚시는 안쪽부터
+const FISH_SEATS: Seat[] = [18.2, 16.1, 20.3, 22.4, 24.2].map((x) => [x, 5.25])
 // 종 뒤쪽에 비스듬히 줄지어 서서, 카메라 앞을 막지 않아요
+const LAMP_SEATS: Seat[] = [
+  [22.2, 6.3],
+  [20.1, 6.3],
+  [24.1, 6.3],
+  [18, 6.3],
+]
+// 카운트다운은 광장에 나란히 서서 같이 봐요
+const COUNT_SEATS: Seat[] = [
+  [0.3, 12.6],
+  [2.1, 12.8],
+  [-1.5, 12.8],
+  [3.8, 13.3],
+  [-3.2, 13.3],
+]
 const BELL_SEATS: Seat[] = [
   [5.6, 13.5],
   [4.7, 14.35],
@@ -74,7 +90,9 @@ export type World = {
   /** 머리 위 말풍선. id가 없으면 나 */
   say: (text: string, id?: string) => void
   /** 옆 친구의 낚시나 마시멜로 상황 */
-  friendDoing: (id: string, act: 'fish' | 'roast', text: string) => void
+  friendDoing: (id: string, act: 'fish' | 'roast' | 'lamp', text: string) => void
+  /** 들고 있던 풍등 날리기 */
+  flyLamp: (l: Lamp) => void
   /** 제야의 종 치기 */
   ring: () => void
   setWishes: (list: Wish[]) => void
@@ -131,6 +149,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     spark?: Sparkler
     fish?: FishNews
     roast?: RoastNews & { at: number }
+    /** 풍등을 날린 때. 잠깐 뒤에 새 풍등을 들어요 */
+    flew?: number
     air?: number
     hop?: number
     key: string
@@ -160,6 +180,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     bubbles.delete(key)
   }
 
+  const lamps = new SkyLanterns(scene, camp.glowMap)
+  const PLAIN: Lamp = { color: 0, text: '2027' }
   let stars = new Set<string>()
   const tagFor = (f: Buddy, on: boolean) => {
     const id = [...friends].find(([, x]) => x === f)?.[0] ?? ''
@@ -451,7 +473,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let place: SpotId | null = null
   let since = 0
   /** 구경하는 친구가 카메라와 나 사이에 있거나 내 자리에 겹쳐 있으면 내 화면에서만 잠깐 숨겨요 */
-  const mates: Partial<Record<SpotId, string>> = { fish: 'Fishing_Idle', fire: 'Roasting', bell: 'Bell' }
+  const mates: Partial<Record<SpotId, string>> = { fish: 'Fishing_Idle', fire: 'Roasting', bell: 'Bell', info: 'Count', gate: 'Lamp' }
+  /** 혼자만의 자리. 다른 친구는 보이지 않아요 */
+  const alone: SpotId[] = ['photo', 'tent']
   const hideInFront = () => {
     const { wishing } = scene3d.getState()
     const [ex, ez] = [eye2.x, eye2.z]
@@ -466,10 +490,12 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       const off = Math.hypot(at.x - ex - dx * v, at.z - ez - dz * v)
       const wide = 1.3 + 1.7 * (1 - v) // 카메라에 가까울수록 크게 보여서 더 넓게
       // 소원을 적을 때는 소원 줄이 보이게 모두 비켜요
-      f.person.root.visible = !wishing && (same || off > wide)
+      f.person.root.visible = !wishing && !alone.includes(place!) && (same || off > wide)
     })
     me.root.visible = !wishing
   }
+  /** 내가 풍등을 날린 뒤 지난 시간 */
+  let flown = 99
   /** 내가 종을 친 뒤 지난 시간 */
   let struck = 99
   const closeUp = (dt: number, open: WindowId | null) => {
@@ -504,6 +530,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }
     since += dt
     struck += dt
+    flown += dt
     zoom += ((place ? 1 : 0) - zoom) * (1 - Math.exp(-4 * dt))
     if (!place) return
     let face = Math.PI
@@ -542,9 +569,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         const done = roast === 'done'
         me.play(done && heat >= 0.55 && heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
         // 혼자면 내 쪽을, 같이 있으면 가운데를 봐요
-        const alone = !doing('Roasting').length
-        if (alone || done) {
-          const k = alone ? 0.5 : 0.3
+        const solo = !doing('Roasting').length
+        if (solo || done) {
+          const k = solo ? 0.5 : 0.3
           toEye.set(sx * k, 2.6, done ? 5.2 : 6.2)
           toAim.set(sx * k, 1.35, -1.8)
         }
@@ -560,7 +587,20 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         }
         me.play(struck < 0.75 ? 'Interact' : struck < 3.4 ? 'Cheering' : 'Idle_A')
       } else if (place === 'photo') me.play(sealing ? 'Cheering' : since < 3 ? 'Waving' : 'Idle_A')
-      else me.play((place === 'info' || place === 'gate') && since < 3 ? 'Waving' : 'Idle_A')
+      else if (place === 'info') {
+        ;[sx, sz] = keepSeat('Count', COUNT_SEATS)
+        me.play(since < 3 ? 'Waving' : 'Idle_A')
+      } else if (place === 'gate') {
+        ;[sx, sz] = keepSeat('Lamp', LAMP_SEATS)
+        const xs = [sx, ...doing('Lamp').map(([, l]) => l.m.x)]
+        const mid = (Math.min(...xs) + Math.max(...xs)) / 2
+        // 날리면 풍등을 따라 하늘을 올려다봤다가 돌아와요
+        const up = flown < 6 ? Math.sin((flown / 6) * Math.PI) * 5 : 0
+        // 왼쪽 아래는 글 적는 창이라 사람들이 오른쪽에 오게 해요
+        toEye.set(mid + 1.1, 2.3, -5)
+        toAim.set(mid + 1.1, 2.6 + up, 6)
+        me.play(flown < 2.4 || flown > 6 ? 'Cheering' : 'Waving', { speed: flown < 2.4 ? 1 : 0.6 })
+      } else me.play('Idle_A')
     }
     if (cut) {
       // 새 자리와 카메라로 한 번에
@@ -669,6 +709,14 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     holySheep.position.y = 0.82 + joy * 0.42
     holySheep.scale.set(1.55 + joy * 0.08, 1.55 - joy * 0.12, 1.55 + joy * 0.08)
     moveFriends(dt)
+    // 풍등: 선착장에 선 사람은 머리 위에 들고 있어요
+    const mine = scene3d.getState().lamp
+    lamps.hold('me', place === 'gate' && flown > 2 ? pos : null, { ...mine, text: mine.text.trim() || '2027' }, t)
+    friends.forEach((f, id) => {
+      const on = live.get(id)?.m.e === 'Lamp' && f.person?.root.visible && t - (f.flew ?? -9) > 2
+      lamps.hold(id, on ? f.person!.root.position : null, PLAIN, t)
+    })
+    lamps.update(dt, t, camp.night())
     camp.ticks.forEach((f) => f(t, dt))
     myTag.visible = halo.visible = !place
     myTag.position.set(pos.x, pos.y + 2.95, pos.z)
@@ -808,7 +856,19 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       vx,
       vz,
       h: Math.atan2(Math.sin(heading), Math.cos(heading)),
-      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : place === 'bell' ? 'Bell' : sparkLeft > 0 ? 'Sparkler' : (emoting ?? undefined),
+      e: angling
+        ? 'Fishing_Idle'
+        : place === 'fire'
+          ? 'Roasting'
+          : place === 'bell'
+            ? 'Bell'
+            : place === 'info'
+              ? 'Count'
+              : place === 'gate'
+                ? 'Lamp'
+                : sparkLeft > 0
+                  ? 'Sparkler'
+                  : (emoting ?? undefined),
     }),
     emote: (c) => {
       emoting = c
@@ -819,8 +879,17 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       const f = friends.get(id)
       if (!f) return
       if (act === 'fish') f.fish = readFish(text) ?? f.fish
+      const lamp = act === 'lamp' ? readLamp(text) : null
+      if (lamp && f.person) {
+        lamps.launch(id, f.person.root.position, lamp)
+        f.flew = t
+      }
       const r = act === 'roast' ? readRoast(text) : null
       if (r) f.roast = { ...r, at: performance.now() }
+    },
+    flyLamp: (l) => {
+      lamps.launch('me', pos, l)
+      flown = 0
     },
     ring: () => {
       camp.bell.ring()

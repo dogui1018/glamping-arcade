@@ -30,35 +30,37 @@ export function makeEarrings(kind: Kind, color: string, longHair: boolean) {
   }
   const side = Math.PI / 2
   for (const s of [-1, 1]) {
-    // 귓불의 바깥 면
-    const x = s * (longHair ? 0.575 : 0.505)
+    // 링은 귓불 옆에
     const y = longHair ? 1.38 : 1.425
     const z = longHair ? 0.05 : 0.012
-    if (kind === 'ball') add(new THREE.SphereGeometry(0.028, 16, 12), gold, x, y, z)
+    // 나머지는 귓불 앞면에 붙어서 정면에서 보여요. 긴 단발은 옆머리 위에
+    const [fx, fy, fz] = longHair ? [s * 0.5, 1.36, 0.255] : [s * 0.487, 1.425, 0.05]
+    if (kind === 'ball') add(new THREE.SphereGeometry(0.03, 16, 12), gold, fx, fy, fz)
     if (kind === 'gem') {
-      add(new THREE.CylinderGeometry(0.031, 0.026, 0.016, 18).rotateZ(side), std('#f0bd4a', { metalness: 0.45 }), x, y, z)
+      add(new THREE.CylinderGeometry(0.034, 0.029, 0.016, 18).rotateX(side), std('#f0bd4a', { metalness: 0.45 }), fx, fy, fz)
       add(
-        new THREE.OctahedronGeometry(0.025, 1),
+        new THREE.OctahedronGeometry(0.027, 1),
         std(color || '#d8f3ff', { roughness: 0.05, metalness: 0.1, emissive: color || '#8fd8f5', emissiveIntensity: 0.3 }),
-        x + s * 0.012,
-        y,
-        z,
+        fx,
+        fy,
+        fz + 0.012,
       )
     }
     // 귓불에 딱 붙는 링. 옆에서 보면 동그래요
     if (kind === 'huggie') add(new THREE.TorusGeometry(0.042, 0.0135, 10, 26), gold, s * (longHair ? 0.572 : 0.485), y - 0.035, z - 0.01, side)
-    if (kind === 'heart') add(plump(heart(), 0.012, 0.007), std(color || '#f2607a', { roughness: 0.25 }), x + s * 0.006, y, z, side)
+    if (kind === 'heart') add(plump(heart(), 0.012, 0.007), std(color || '#f2607a', { roughness: 0.25 }), fx, fy, fz + 0.006)
     if (kind === 'flower') {
       const petal = std(color || '#fff8ee', { roughness: 0.5 })
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + side
-        add(new THREE.SphereGeometry(0.019, 12, 10).scale(0.55, 1, 1), petal, x, y + Math.sin(a) * 0.024, z + Math.cos(a) * 0.024)
+        add(new THREE.SphereGeometry(0.019, 12, 10).scale(1, 1, 0.55), petal, fx + Math.cos(a) * 0.026, fy + Math.sin(a) * 0.026, fz)
       }
-      add(new THREE.SphereGeometry(0.014, 12, 10), std('#ffc83a'), x + s * 0.009, y, z)
+      add(new THREE.SphereGeometry(0.014, 12, 10), std('#ffc83a'), fx, fy, fz + 0.01)
     }
-    if (kind === 'cuff') {
+    // 이어커프는 한쪽 귀에만
+    if (kind === 'cuff' && s > 0) {
       if (longHair) {
-        add(new THREE.TorusGeometry(0.036, 0.013, 8, 22), gold, x, y + 0.06, z, side)
+        add(new THREE.TorusGeometry(0.036, 0.013, 8, 22), gold, s * 0.575, y + 0.06, z, side)
         continue
       }
       // 귓바퀴 가장자리를 앞뒤로 감싸는 이어커프 하나. 귀는 가로 0.085, 세로 0.16짜리 타원이에요

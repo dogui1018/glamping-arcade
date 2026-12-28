@@ -14,6 +14,7 @@ import { AlbumScreen } from './AlbumScreen'
 import { RoastHud } from './Activities'
 import { BellHud } from './BellHud'
 import { FishingHud } from './FishingHud'
+import { LampHud } from './LampHud'
 import { MovieWindow } from './MovieWindow'
 import { PartyHud } from './PartyHud'
 import { PhotoHud } from './PhotoHud'
@@ -35,7 +36,7 @@ export function SpotWindow({ code }: { code: string }) {
   if (open === 'photo') return <PhotoHud />
   if (open === 'tent') return <CaravanScene />
   if (open === 'info') return <PlazaScene />
-  if (open === 'gate') return <GateScene />
+  if (open === 'gate') return <LampHud />
   if (open === 'arcade') return <PartyHud code={code} />
   if (open !== 'admin') return null
   return (
@@ -148,34 +149,10 @@ function CaravanScene() {
   )
 }
 
-/** S-01 새해 광장: 엔딩까지 남은 시간, 봉인 개수 */
+/** S-01 새해 광장: 엔딩까지 남은 시간과 봉인 개수. 시간이 되면 여기서 영화와 앨범이 열려요 */
 function PlazaScene() {
   const n = useSealedCount()
   const members = useRoom((s) => s.status?.members)
-  return (
-    <PlaceHud
-      status="모두의 추억이 열릴 때까지 함께 기다려요!"
-      body={
-        <div
-          style={frameStyle('bubble')}
-          className={cx(
-            bottom,
-            css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1', paddingInline: '6', paddingBlock: '3', borderRadius: '20px !important' }),
-          )}
-        >
-          <CountdownTimer target={ENDING_AT} label="엔딩까지" />
-          <SealedCounter count={n} />
-          <span className={css({ textStyle: 'caption', color: 'fg.muted' })}>
-            {members ? `함께하는 친구: ${members.map((m) => m.nickname).join(', ')}` : '친구 목록을 불러오는 중…'}
-          </span>
-        </div>
-      }
-    />
-  )
-}
-
-/** S-05 선착장: 엔딩 전에는 남은 시간, 엔딩 뒤에는 영화와 앨범 */
-function GateScene() {
   const endingOpen = useGameStore((s) => s.endingOpen)
   if (endingOpen)
     return (
@@ -188,10 +165,19 @@ function GateScene() {
     )
   return (
     <PlaceHud
-      status="엔딩 시각이 되면 이 선착장에서 모두의 추억이 열려요"
+      status="시간이 되면 이 광장에서 모두의 추억이 열려요!"
       body={
-        <div style={frameStyle('bubble')} className={cx(bottom, css({ paddingInline: '6', paddingBlock: '3' }))}>
-          <CountdownTimer target={ENDING_AT} label="열리기까지" />
+        <div
+          style={frameStyle('bubble')}
+          className={cx(bottom, css({ display: 'flex', alignItems: 'center', gap: '18px', paddingInline: '22px', paddingBlock: '10px', borderRadius: '20px !important' }))}
+        >
+          <CountdownTimer target={ENDING_AT} label="엔딩까지" />
+          <div className={css({ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' })}>
+            <SealedCounter count={n} />
+            <span className={css({ textStyle: 'caption', color: 'fg.muted', maxWidth: '34vw' })}>
+              {members ? `함께하는 친구: ${[...new Set(members.map((m) => m.nickname))].join(', ')}` : '친구 목록을 불러오는 중…'}
+            </span>
+          </div>
         </div>
       }
     />
