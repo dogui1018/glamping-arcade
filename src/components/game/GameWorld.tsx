@@ -328,6 +328,22 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
     return () => clearInterval(id)
   }, [world])
 
+  // 카메라를 돌릴 수 있다는 걸 처음 한 번만 알려줘요
+  const free = useGameStore((s) => !s.openSpot && !s.stageClear)
+  useEffect(() => {
+    if (!world || !free) return
+    const id = setTimeout(() => {
+      try {
+        if (localStorage.getItem('glamping-look-hint')) return
+        localStorage.setItem('glamping-look-hint', '1')
+      } catch {
+        return
+      }
+      toast('화면 오른쪽을 밀면 둘러볼 수 있어요. 톡톡 두 번 누르면 돌아와요', 'info')
+    }, 6000)
+    return () => clearTimeout(id)
+  }, [world, free])
+
   const [chat, setChat] = useState(false)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

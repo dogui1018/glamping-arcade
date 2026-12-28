@@ -428,7 +428,7 @@ export async function buildCamp(scene: THREE.Scene) {
   screen(scene, ticks)
   const fades = [banner(scene, mesh), { mats: bell.mats, z: 13, x: 8.7, half: 3 }]
   stringLights(scene, mesh, glow, blockers)
-  const fire = campfire(scene, glow)
+  const fire = campfire(scene, glow, glowMap)
   ticks.push((t) => fire(t, 0.35 + 0.65 * now.night))
 
   // ---------- 숲 ----------
@@ -694,7 +694,7 @@ function stringLights(scene: THREE.Scene, mesh: MeshFn, glow: GlowFn, blockers: 
 }
 
 /** 일렁이는 불꽃, 불빛, 불티 */
-function campfire(scene: THREE.Scene, glow: GlowFn) {
+function campfire(scene: THREE.Scene, glow: GlowFn, dot: THREE.Texture) {
   const flames = [
     ['#ff6a2a', 0.62, 1.7],
     ['#ffa63a', 0.44, 1.35],
@@ -734,7 +734,7 @@ function campfire(scene: THREE.Scene, glow: GlowFn) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3))
   const embers = new THREE.Points(
     geo,
-    new THREE.PointsMaterial({ color: '#ffb85a', size: 0.085, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.PointsMaterial({ map: dot, color: '#ffb85a', size: 0.17, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
   )
   embers.frustumCulled = false
   scene.add(embers)

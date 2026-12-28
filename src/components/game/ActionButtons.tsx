@@ -54,7 +54,7 @@ export function ActionButtons() {
           '@media (hover: hover) and (pointer: fine)': { display: 'block' },
         })}
       >
-        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · Esc 닫기
+        방향키·WASD 이동 · Space 점프 · F 상호작용 · T 말하기 · Esc 닫기 · 마우스로 끌어 둘러보기
       </p>
       <div
         className={css({ position: 'absolute', bottom: '4', zIndex: 30, display: 'flex', alignItems: 'end', gap: '3' })}

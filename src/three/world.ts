@@ -16,6 +16,7 @@ import { CLOSEUP, Scroll, Skewer } from './places'
 import { ALL_WORDS, readBrag } from '@/game/brag'
 import { bragCard, chatBubble, readyFonts } from './bubble'
 import { label } from './label'
+import { LookAround } from './lookAround'
 import { Person, type ClipName } from './people'
 
 const SPEED = 5.2
@@ -358,6 +359,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   window.addEventListener('keydown', down)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
+  const around = new LookAround(renderer.domElement, () => !!stage || gameStore.getState().stageClear)
 
   // 내 낚싯대. 낚시터에서만 보여요
   const rod = new Angler(scene, me)
@@ -489,6 +491,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       if (from && !emoting) me.play('Idle_A')
       // 카메라가 사람들을 뚫고 날아가지 않게, 화면을 살짝 깜빡이고 바로 옮겨요
       cut = true
+      around.reset(!!next)
       zoom = next ? 1 : 0
       renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })
       if (!next) {
@@ -695,13 +698,23 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       camera.position.lerp(eye2, zoom)
       aim2.lerp(aim3, zoom)
     }
+    around.apply(dt, camera.position, aim2, pos, power > 0.15)
     camera.lookAt(aim2)
     camera.updateMatrixWorld()
     // 카메라가 다가가도 친구 이름표가 커지지 않게 해요
     friends.forEach(({ tag }) => tag?.scale.set(tag.userData.w, tag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(tag.position) / 13)))
+    // 둘러보다가 카메라 바로 앞에 온 글씨판과 표지판은 숨겨요
+    for (const m of marks)
+      for (const l of [m.near, m.far]) {
+        const d = camera.position.distanceTo(l.position)
+        l.scale.set(l.userData.w, l.userData.h, 1).multiplyScalar(Math.min(1, d / 11))
+        if (d < 5) l.visible = false
+      }
+    if (!place) myTag.scale.set(myTag.userData.w, myTag.userData.h, 1).multiplyScalar(Math.min(1, camera.position.distanceTo(myTag.position) / 11))
+    camp.sign.visible = place !== 'fire' && (!!place || camera.position.distanceTo(camp.sign.position) > 7)
     scroll.update(dt, t, camera)
     for (const f of camp.fades) {
-      const hide = !place && pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
+      const hide = !place && around.turned < 0.6 && pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
       f.mats.forEach((m) => {
         m.opacity += ((hide ? 0.12 : 1) - m.opacity) * Math.min(1, dt * 8)
         m.depthWrite = m.opacity > 0.9 // 흐려졌을 때 뒤의 불꽃과 모닥불까지 지우지 않게
@@ -837,6 +850,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
+      around.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()
