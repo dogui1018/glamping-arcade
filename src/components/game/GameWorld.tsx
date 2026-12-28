@@ -272,20 +272,12 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
       stage = new m.PartyStage((id) => looks.current(id))
       world.setStage(stage)
       const el = box.current!
-      // 밀어서 둘러볼 때는 누른 것으로 치지 않아요
-      let from = { x: 0, y: 0 }
-      const press = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY })
       const tap = (e: PointerEvent) => {
-        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 14) return
         const r = el.getBoundingClientRect()
         stage?.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
       }
-      el.addEventListener('pointerdown', press)
-      el.addEventListener('pointerup', tap)
-      off = () => {
-        el.removeEventListener('pointerdown', press)
-        el.removeEventListener('pointerup', tap)
-      }
+      el.addEventListener('pointerdown', tap)
+      off = () => el.removeEventListener('pointerdown', tap)
     })
     return () => {
       live = false

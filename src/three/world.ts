@@ -381,7 +381,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   window.addEventListener('keydown', down)
   window.addEventListener('keyup', up)
   window.addEventListener('blur', blur)
-  const around = new LookAround(renderer.domElement, () => gameStore.getState().stageClear)
+  const around = new LookAround(renderer.domElement, () => !!stage || gameStore.getState().stageClear)
 
   // 내 낚싯대. 낚시터에서만 보여요
   const rod = new Angler(scene, me)
@@ -446,8 +446,6 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       stage.camera.aspect = camera.aspect
       stage.camera.updateProjectionMatrix()
       stage.update(dt)
-      around.apply(dt, stage.camera.position, stage.look, pos, false)
-      stage.camera.lookAt(stage.look)
       return renderer.render(stage.scene, stage.camera)
     }
     tick(dt)
@@ -917,7 +915,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     },
     setTrophy: camp.trophy.set,
     setStage: (s) => {
-      if (!!stage !== !!s) around.reset(s ? 'stage' : place ? 'place' : 'walk')
+      if (!!stage !== !!s) around.reset(s || place ? 'place' : 'walk')
       stage = s
     },
     boom: () => camp.launch(5.2, 15.4),

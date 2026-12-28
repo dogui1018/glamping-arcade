@@ -286,10 +286,9 @@ export class Angler {
     this.shade.renderOrder = 2
     this.rim = new THREE.Mesh(this.shade.geometry, new THREE.MeshBasicMaterial({ color: '#a8e6ff', transparent: true, opacity: 0, depthWrite: false }))
     this.rim.renderOrder = 1
-    this.rim.scale.set(1.16, 1, 1.45)
+    this.rim.scale.set(1.08, 1, 1.18)
     this.rim.position.y = -0.004
     this.shade.add(this.rim)
-    this.shade.scale.setScalar(1.75)
     this.water.add(this.bob, this.line, this.drops, this.shade)
     scene.add(this.water)
   }
