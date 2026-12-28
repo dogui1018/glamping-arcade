@@ -27,6 +27,38 @@ export function ViewportHeal() {
       document.removeEventListener('click', done, true)
     }
   }, [])
+  // 돌리거나 전체 화면을 켠 뒤 확대된 채로 굳으면 원래 배율로 (갤럭시). 두 손가락 확대는 처음부터 막아요
+  useEffect(() => {
+    const reset = () => {
+      const vv = window.visualViewport
+      const meta = document.querySelector<HTMLMetaElement>('meta[name=viewport]')
+      if (!vv || !meta || typing() || Math.abs(vv.scale - 1) < 0.02) return
+      const keep = meta.content
+      // 같은 값을 다시 적으면 무시해서, 살짝 다른 값을 거쳐 돌아와요
+      meta.content = keep.replace(/(initial|minimum|maximum)-scale=1\b/g, '$1-scale=1.01')
+      requestAnimationFrame(() => requestAnimationFrame(() => (meta.content = keep)))
+    }
+    let timers: number[] = []
+    const soon = () => {
+      timers.forEach(clearTimeout)
+      timers = [200, 700, 1500].map((ms) => window.setTimeout(reset, ms))
+    }
+    const pinch = (e: TouchEvent) => {
+      if (e.touches.length > 1 && e.cancelable) e.preventDefault()
+    }
+    soon()
+    addEventListener('resize', soon)
+    addEventListener('orientationchange', soon)
+    document.addEventListener('fullscreenchange', soon)
+    document.addEventListener('touchmove', pinch, { passive: false })
+    return () => {
+      timers.forEach(clearTimeout)
+      removeEventListener('resize', soon)
+      removeEventListener('orientationchange', soon)
+      document.removeEventListener('fullscreenchange', soon)
+      document.removeEventListener('touchmove', pinch)
+    }
+  }, [])
   useEffect(() => {
     if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return
     const tall = { wide: 0, long: 0 }

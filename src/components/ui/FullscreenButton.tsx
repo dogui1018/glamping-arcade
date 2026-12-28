@@ -11,11 +11,15 @@ const watch = (cb: () => void) => {
   return () => document.removeEventListener('fullscreenchange', cb)
 }
 /** 홈 화면 아이콘으로 열었는지. 이때는 이미 주소창 없이 꽉 차 있어요 */
-const asApp = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+const asApp = () =>
+  matchMedia('(display-mode: standalone)').matches ||
+  (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement) ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
 const now = (): Mode => {
+  if (document.fullscreenElement) return 'full'
   if (asApp()) return 'none'
   if (!document.documentElement.requestFullscreen) return /iPhone|iPod/.test(navigator.userAgent) ? 'guide' : 'none'
-  return document.fullscreenElement ? 'full' : 'window'
+  return 'window'
 }
 
 const toggle = async () => {

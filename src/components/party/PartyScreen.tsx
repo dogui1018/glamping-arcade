@@ -157,6 +157,8 @@ function PartyEditor({ code }: { code: string }) {
       data-screen="H-03"
       className={css({
         height: '100dvh',
+        width: '100%',
+        overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         gap: '2',
