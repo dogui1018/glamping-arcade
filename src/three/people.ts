@@ -144,7 +144,7 @@ function paint(src: THREE.Material, list: Paint[]) {
   const cells = m.onBeforeCompile
   m.onBeforeCompile = (sh, r) => {
     cells(sh, r)
-    sh.fragmentShader = soften(sh.fragmentShader)
+    soften(sh)
   }
   // 색이 달라도 셰이더는 하나라서, 친구가 들어올 때 새로 준비하느라 멈추지 않아요
   m.customProgramCacheKey = () => 'paint'

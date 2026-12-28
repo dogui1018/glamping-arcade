@@ -712,7 +712,7 @@ export function weave(src: THREE.Material, o: Cloth) {
   const cloth = m.onBeforeCompile
   m.onBeforeCompile = (sh, r) => {
     cloth(sh, r)
-    sh.fragmentShader = soften(sh.fragmentShader)
+    soften(sh)
   }
   // 색만 다르면 셰이더는 같은 걸 써요
   m.customProgramCacheKey = () => `weave_${o.weave}_${o.part}_${cells}_${hip ? 1 : 0}`

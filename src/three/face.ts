@@ -92,13 +92,17 @@ export function softHead(src: THREE.BufferGeometry, find: Find, { nose = 0.62, b
     const [x, y] = [pos.getX(i), pos.getY(i)]
     // 턱 끝에서는 원래 얼굴과 부드럽게 이어요
     pos.setZ(i, THREE.MathUtils.lerp(pos.getZ(i), face(x, y) - (y > 1.47 ? 0.022 : 0.004), THREE.MathUtils.smoothstep(y, 1.26, 1.335)))
-    v.set(-(face(x + 0.01, y) - face(x - 0.01, y)) / 0.02, -(face(x, y + 0.01) - face(x, y - 0.01)) / 0.02, 1).normalize()
+    // 빛을 받는 방향은 둘레 볼의 방향을 이어요 (얼굴뼈가 모두 같아서 한 식으로 충분해요)
+    v.set(2.6 * x, -0.2 - 0.42 * THREE.MathUtils.smoothstep(1.42 - y, 0, 0.15), 1)
+    v.z = Math.sqrt(Math.max(0.12, 1 - v.x * v.x - v.y * v.y))
+    v.normalize()
     normal.setXYZ(i, v.x, v.y, v.z)
   }
-  for (const i of mouth) {
-    const y = pos.getY(i)
-    const near = skin.reduce((a, b) => (Math.abs(pos.getY(b) - y) < Math.abs(pos.getY(a) - y) ? b : a), skin[0])
-    if (near !== undefined) uv.setXY(i, uv.getX(near), uv.getY(near))
+  // 입가의 색도 둘레 피부의 명암을 따라 자연스럽게
+  if (mouth.length) {
+    const tone = fit(skin.map((i) => [pos.getX(i), pos.getY(i), uv.getY(i)]))
+    const u = skin.map((i) => uv.getX(i)).sort((a, b) => a - b)[skin.length >> 1]
+    for (const i of mouth) uv.setXY(i, u, THREE.MathUtils.clamp(tone(pos.getX(i), pos.getY(i)), 0.004, 0.246))
   }
   const ix = geo.index!
   const keep: number[] = []
@@ -111,24 +115,7 @@ const basic = (color: string) => new THREE.MeshBasicMaterial({ color })
 const INK = basic('#2a1c22')
 const LIP = basic('#8a433b')
 const TONGUE = basic('#ff8f8a')
-const NOSE = new THREE.MeshStandardMaterial({ color: '#f7c3a4', roughness: 0.8 })
-let blushMat: THREE.MeshBasicMaterial | null = null
-const blush = () => {
-  if (blushMat) return blushMat
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const a = g.createRadialGradient(32, 32, 2, 32, 32, 32)
-  a.addColorStop(0, 'rgba(255,104,100,0.4)')
-  a.addColorStop(0.6, 'rgba(255,112,104,0.19)')
-  a.addColorStop(1, 'rgba(255,120,110,0)')
-  g.fillStyle = a
-  g.fillRect(0, 0, 64, 64)
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
-  blushMat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })
-  return blushMat
-}
+const NOSE = new THREE.MeshStandardMaterial({ color: '#f6cbb4', roughness: 0.8 })
 type P3 = [number, number, number]
 const ball = (x: number, y: number, z: number, p: P3 = [0, 0, 0]) => new THREE.SphereGeometry(1, 18, 12).scale(x, y, z).translate(...p)
 /** 양 끝이 둥근 선 */
@@ -140,7 +127,7 @@ const line = (pts: P3[], r: number) => [
 const at = (g: THREE.BufferGeometry, p: P3, r: P3) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...p))
 const join = (list: THREE.BufferGeometry[]) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)))
 
-type Parts = Record<'open' | 'shut' | 'arc' | 'cheek' | 'smile' | 'laugh' | 'tongue' | 'oh' | 'nose', THREE.BufferGeometry | null>
+type Parts = Record<'open' | 'shut' | 'arc' | 'smile' | 'laugh' | 'tongue' | 'oh' | 'nose', THREE.BufferGeometry | null>
 function build(face: Surface | undefined, lash: boolean, nose: boolean): Parts {
   /** 두 눈에 같은 모양을. s는 왼쪽 -1, 오른쪽 1 */
   const eyes = (shape: (s: number) => THREE.BufferGeometry[]) => join([-1, 1].flatMap((s) => shape(s).map((g) => at(g, [s * 0.192, 1.595, 0.412], [0, s * 0.36, 0]))))
@@ -171,12 +158,10 @@ function build(face: Surface | undefined, lash: boolean, nose: boolean): Parts {
           ),
         ]
       : []
-  const cheek = join([-1, 1].map((s) => at(new THREE.PlaneGeometry(0.2, 0.14), [s * 0.3, 1.45, 0.394], [0.12, s * 0.72, 0])))
   const parts: Parts = {
     open: eyes((s) => [ball(0.05, 0.068, 0.034, [0, 0, 0.006]), ...lashes(s, 0)]),
     shut: eyes((s) => [...line(curve(-0.7), 0.0125), ...lashes(s, -0.05)]),
     arc: eyes(() => line(curve(1), 0.0145)),
-    cheek,
     smile: null,
     laugh: null,
     tongue: null,
@@ -218,7 +203,7 @@ export class Face {
   constructor(key: string, face: Surface | undefined, { lash = false, nose = false } = {}) {
     let geo = built.get(key)
     if (!geo) built.set(key, (geo = build(face, lash, nose)))
-    const skin: Partial<Record<keyof Parts, THREE.Material>> = { cheek: blush(), smile: LIP, laugh: LIP, oh: LIP, tongue: TONGUE, nose: NOSE }
+    const skin: Partial<Record<keyof Parts, THREE.Material>> = { smile: LIP, laugh: LIP, oh: LIP, tongue: TONGUE, nose: NOSE }
     for (const [name, g] of Object.entries(geo) as [keyof Parts, THREE.BufferGeometry | null][]) {
       if (!g) continue
       const m = (this.part[name] = new THREE.Mesh(g, skin[name] ?? INK))
@@ -252,11 +237,22 @@ export class Face {
   }
 }
 
-/** 캐릭터 재질에 더하는 셰이더: 피부는 맑게, 가장자리에는 부드러운 빛 */
-export const SKIN_GLSL = `{ vec2 sk = vMapUv * vec2(8., 4.); if (sk.x >= 0. && sk.x < 1. && sk.y >= 0. && sk.y < 1.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .76, .63), .5); }`
-export const EDGE_GLSL = `{ float edge = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.6); totalEmissiveRadiance += (diffuseColor.rgb * .55 + .06) * edge * .4; }`
-export const soften = (shader: string, skin = true) =>
-  (skin ? shader.replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_GLSL}`) : shader).replace(
-    '#include <emissivemap_fragment>',
-    `#include <emissivemap_fragment>\n${EDGE_GLSL}`,
-  )
+/** 캐릭터 재질에 더하는 셰이더: 피부는 맑게, 볼은 발그레하게, 가장자리에는 부드러운 빛. vSpot은 차렷 자세의 자리예요 */
+const SKIN_GLSL = `{ vec2 sk = vMapUv * vec2(8., 4.);
+  if (sk.x >= 0. && sk.x < 1. && sk.y >= 0. && sk.y < 1.) {
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .76, .63), .5);
+    // 얼굴은 원본 색상표의 얼룩 없이, 이마에서 턱으로 은은하게
+    if (vSpot.y > 1.21) diffuseColor.rgb = mix(vec3(.87, .55, .42), vec3(.97, .665, .505), smoothstep(1.2, 1.75, vSpot.y));
+    float ck = length(vec2((abs(vSpot.x) - .295) / .11, (vSpot.y - 1.452) / .074));
+    if (vSpot.z > .05) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .3, .28), .62 * smoothstep(1., .05, ck));
+  } }`
+const EDGE_GLSL = `{ float edge = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.6); totalEmissiveRadiance += (diffuseColor.rgb * .55 + .06) * edge * .4; }`
+export function soften(sh: { vertexShader: string; fragmentShader: string }) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;')
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
+    .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_GLSL}`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${EDGE_GLSL}`)
+}
