@@ -1,24 +1,19 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { IconButton, SealedCounter, frameStyle } from '@/components/ui'
+import { FullscreenButton, IconButton, SealedCounter, frameStyle } from '@/components/ui'
 import { sfx } from '@/game/sound'
 import { useSession } from '@/stores/session'
 import { useRoom } from '@/room/room'
 
-const canFullscreen = () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen
-
-/** 위쪽 정보 줄: 방 이름, 봉인 개수, 전체 화면 */
-export function HudBar({ roomName, sealed, waiting }: { roomName: string; sealed: number; waiting: number }) {
-  const fullscreenOk = useSyncExternalStore(
-    () => () => {},
-    canFullscreen,
-    () => false,
-  )
+/** 위쪽 정보 줄: 방 이름, 봉인 개수, 꾸미기, 소리, 전체 화면 */
+export function HudBar({ code, sealed, waiting }: { code: string; sealed: number; waiting: number }) {
   const soundOn = useSession((s) => s.soundOn)
   const link = useRoom((s) => s.link)
   const notice = link === 'offline' ? (waiting ? `연결 끊김 · ${waiting}장 대기` : '연결 끊김') : waiting && link !== 'local' ? `${waiting}장 올리는 중` : null
+  const router = useRouter()
   const [tuning, setTuning] = useState(false)
 
   return (
@@ -30,7 +25,7 @@ export function HudBar({ roomName, sealed, waiting }: { roomName: string; sealed
         style={frameStyle('bubble')}
         className={css({ fontFamily: 'title', fontSize: '13px', color: 'cream', paddingInline: '3', minHeight: '32px', display: 'inline-flex', alignItems: 'center' })}
       >
-        {roomName}
+        ROOM {code}
       </span>
       <SealedCounter count={sealed} />
       {notice && (
@@ -43,33 +38,28 @@ export function HudBar({ roomName, sealed, waiting }: { roomName: string; sealed
         </span>
       )}
       <span className={css({ flex: 1 })} />
+      <button
+        type="button"
+        onClick={() => router.push(`/r/${code}/join`)}
+        style={frameStyle('purple')}
+        className={css({
+          pointerEvents: 'auto',
+          flexShrink: 0,
+          fontFamily: 'title',
+          fontSize: '13px',
+          color: 'cream',
+          textShadow: '0 1px 2px rgba(40,20,60,0.6)',
+          paddingInline: '3',
+          height: '38px',
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+        })}
+      >
+        꾸미기
+      </button>
       <IconButton icon={soundOn ? 'sound_on' : 'sound_off'} label="소리 조절" size={38} className={css({ pointerEvents: 'auto' })} onClick={() => setTuning((v) => !v)} />
       {tuning && <SoundPanel onClose={() => setTuning(false)} />}
-      {fullscreenOk && (
-        <button
-          type="button"
-          style={frameStyle('purple')}
-          className={css({
-            pointerEvents: 'auto',
-            fontFamily: 'title',
-            fontSize: '13px',
-            color: 'cream',
-            textShadow: '0 1px 2px rgba(40,20,60,0.6)',
-            paddingInline: '3',
-            height: '38px',
-            cursor: 'pointer',
-          })}
-          onClick={async () => {
-            try {
-              await document.documentElement.requestFullscreen()
-              // 안드로이드 크롬만 지원. 안 되면 조용히 넘어가요.
-              await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape')
-            } catch {}
-          }}
-        >
-          전체 화면
-        </button>
-      )}
+      <FullscreenButton />
     </div>
   )
 }

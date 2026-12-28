@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { PixelButton } from '@/components/ui'
+import { FullscreenButton, PixelButton } from '@/components/ui'
 
 /** 헷갈리는 글자(0/O, 1/I)는 뺐어요 */
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -17,6 +17,7 @@ export function HomeScreen() {
     <main
       data-screen="H-01"
       className={css({
+        position: 'relative',
         minHeight: '100dvh',
         display: 'flex',
         flexDirection: 'column',
@@ -28,6 +29,7 @@ export function HomeScreen() {
       })}
       style={{ background: 'linear-gradient(180deg, rgba(18,13,48,0.35), rgba(18,13,48,0.75)), url(/game3d/scenes/newyear.jpg) center / cover' }}
     >
+      <FullscreenButton style={{ position: 'absolute', top: 12, right: 'calc(12px + env(safe-area-inset-right))' }} />
       <div className={css({ textShadow: '0 3px 14px rgba(10,6,34,0.8)' })}>
         <p className={css({ fontFamily: 'title', fontSize: '16px', color: 'spark' })}>2027 새해</p>
         <h1 className={css({ fontFamily: 'title', fontSize: 'clamp(40px, 11dvh, 76px)', lineHeight: '1.1', color: 'white' })}>글램핑 오락실</h1>

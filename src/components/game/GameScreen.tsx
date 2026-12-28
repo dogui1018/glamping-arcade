@@ -83,7 +83,7 @@ function GameView({ code, profile }: { code: string; profile: NonNullable<Return
       onContextMenu={(e) => e.preventDefault()}
     >
       <GameWorld code={code} me={profile} />
-      {!close && <HudBar roomName={`ROOM ${code}`} sealed={sealed} waiting={waiting} />}
+      {!close && <HudBar code={code} sealed={sealed} waiting={waiting} />}
       {!close && <Joystick />}
       <ActionButtons />
 

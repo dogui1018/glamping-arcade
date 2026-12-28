@@ -34,6 +34,10 @@ const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
 export type Friend = { id: string; nickname: string; look: Look }
 
 export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle' | 'Sparkler'
+/** 손폭죽 하나가 타는 시간 (초) */
+const SPARK_TIME = 9
+/** 꾸미러 갔다 와도 있던 자리에서 이어가요 */
+let lastSpot: [number, number] | null = null
 /** 폭죽을 든 동안의 몸짓 */
 const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' ? 'Idle_A' : (e as ClipName))
 
@@ -109,7 +113,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   const [camp, me] = await Promise.all([buildCamp(scene), Person.create(look)])
 
   scene.add(me.root)
-  me.root.position.set(0.6, 0, 5.4)
+  if (lastSpot && camp.canStand(...lastSpot)) me.root.position.set(lastSpot[0], camp.heightAt(...lastSpot), lastSpot[1])
+  else me.root.position.set(0.6, 0, 5.4)
   let myTag = label(name, { bg: '#ffc55c', fg: '#3a2208' })
   scene.add(myTag)
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: '#ffc55c', transparent: true, opacity: 0.9, depthWrite: false }))
@@ -283,7 +288,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
           f.rod.set(f.fish?.step ?? 'wait', { wait: 6, kind: f.fish?.kind, cm: f.fish?.cm })
           f.rod.open(f.fish?.loot ?? null)
         } else if (m.e === 'Roasting' && !walking) f.stick ??= new Skewer(scene, p)
-        else if (m.e === 'Sparkler' && !walking) f.spark ??= new Sparkler(scene, p)
+        else if (m.e === 'Sparkler') f.spark ??= new Sparkler(scene, p)
         else putAway(f)
         f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
       }
@@ -372,6 +377,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let dead = false
   let emoting: Emote | null = null
   let mySpark: Sparkler | null = null
+  /** 손폭죽이 남은 시간 (초). 들고 걸어 다닐 수 있어요 */
+  let sparkLeft = 0
   let seat: Seat | null = null
   let pace = 1
   let vx = 0
@@ -381,7 +388,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let up0 = 0
   let heading = Math.PI
   me.root.rotation.y = heading
-  const look3 = new THREE.Vector3(0, 1.4, 3)
+  const look3 = new THREE.Vector3(me.root.position.x, 1.9, me.root.position.z - 1.2)
   const eye = new THREE.Vector3()
   let last = performance.now()
   let t = 0
@@ -445,7 +452,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       place = next
       since = 0
       seat = null
-      if (next) emoting = null
+      if (next) {
+        emoting = null
+        sparkLeft = 0
+      }
       angling = next === 'fish'
       rod.show(angling)
       skewer.show(next === 'fire')
@@ -575,7 +585,16 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     me.update(dt)
     if (angling) rod.update(dt, t)
     if (place === 'fire') skewer.update(dt, t)
-    if (emoting === 'Sparkler') (mySpark ??= new Sparkler(scene, me)).update(dt, t)
+    sparkLeft = Math.max(0, sparkLeft - dt)
+    if (sparkLeft > 0) {
+      // 서 있을 때는 얼굴이 보이게 화면 쪽으로 돌아서요
+      if (emoting === 'Sparkler') heading += Math.atan2(Math.sin(-heading), Math.cos(-heading)) * (1 - Math.exp(-6 * dt))
+      else if (!emoting && !vx && !vz && air <= 0) {
+        emoting = 'Sparkler'
+        me.play(clipOf('Sparkler'))
+      }
+    } else if (emoting === 'Sparkler') emoting = null
+    if (sparkLeft > 0) (mySpark ??= new Sparkler(scene, me)).update(dt, t)
     else if (mySpark) {
       mySpark.dispose()
       mySpark = null
@@ -648,7 +667,10 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     scroll.update(dt, t, camera)
     for (const f of camp.fades) {
       const hide = pos.z < f.z && pos.z > f.z - 9 && Math.abs(pos.x - f.x) < f.half
-      f.mats.forEach((m) => (m.opacity += ((hide ? 0.12 : 1) - m.opacity) * Math.min(1, dt * 8)))
+      f.mats.forEach((m) => {
+        m.opacity += ((hide ? 0.12 : 1) - m.opacity) * Math.min(1, dt * 8)
+        m.depthWrite = m.opacity > 0.9 // 흐려졌을 때 뒤의 불꽃과 모닥불까지 지우지 않게
+      })
     }
     camp.sun.position.set(look3.x + 12, 26, look3.z - 6)
     camp.sun.target.position.set(look3.x, 0, look3.z)
@@ -728,10 +750,11 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       vx,
       vz,
       h: Math.atan2(Math.sin(heading), Math.cos(heading)),
-      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : place === 'bell' ? 'Bell' : (emoting ?? undefined),
+      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : place === 'bell' ? 'Bell' : sparkLeft > 0 ? 'Sparkler' : (emoting ?? undefined),
     }),
     emote: (c) => {
       emoting = c
+      sparkLeft = c === 'Sparkler' ? SPARK_TIME : 0
       me.play(clipOf(c))
     },
     friendDoing: (id, act, text) => {
@@ -773,6 +796,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     }),
     dispose: () => {
       dead = true
+      lastSpot = [pos.x, pos.z]
       renderer.setAnimationLoop(null)
       size.disconnect()
       window.removeEventListener('keydown', down)
