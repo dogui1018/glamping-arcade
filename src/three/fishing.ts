@@ -445,7 +445,7 @@ export class Angler {
       this.got.position.lerpVectors(this.from, this.prize, ease(v))
       this.got.position.y += Math.sin(v * Math.PI) * 1.2
       const calm = Math.exp(-Math.max(0, age - 0.6) * 0.7)
-      this.got.rotation.set(0, v < 1 ? v * 9 : 0.3 + Math.sin(t * 1.3) * 0.5, Math.sin(t * 15) * 0.32 * calm + Math.sin(t * 2) * 0.05)
+      this.got.rotation.set(0, Math.PI + (v < 1 ? (v - 1) * 9 : -0.3 + Math.sin(t * 1.3) * 0.5), Math.sin(t * 15) * 0.32 * calm + Math.sin(t * 2) * 0.05)
       end = this.got.position
       if (this.loot && this.lid) {
         const o = Math.min(1, (this.age - this.lootAt) / 0.7)
@@ -456,7 +456,7 @@ export class Angler {
         // 솟아오른 물건이 위쪽 안내 글씨에 가리지 않게 상자를 조금 내려요
         const low = Math.min(this.got.position.y, at.y + 1.8)
         this.got.position.y += (low - this.got.position.y) * ease(o)
-        this.got.rotation.set(0, 0.25 + Math.sin(t * 1.1) * 0.12, 0)
+        this.got.rotation.set(0, Math.PI - 0.25 + Math.sin(t * 1.1) * 0.12, 0)
       }
     }
     // 낚싯줄: 기다릴 때는 느슨하게, 당길 때는 팽팽하게

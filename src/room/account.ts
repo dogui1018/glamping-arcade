@@ -56,10 +56,40 @@ export async function flushPin(code: string) {
   s.setRoom(code, { ...s.rooms[code], pinSet: true })
 }
 
-/** 번호를 물어봐야 하는지. 나중에 하겠다고 하면 이번에는 다시 묻지 않아요 */
-const later = new Set<string>()
-export const askLater = (code: string) => void later.add(code)
+/** 번호가 있는지는 서버가 알려준 것을 믿어요 */
+export function notePin(code: string, has: boolean) {
+  const s = useSession.getState()
+  const me = s.rooms[code]
+  if (me && me.pinSet !== has) s.setRoom(code, { ...me, pinSet: has })
+}
+/** 이 기기가 아직 모르면 서버에 물어봐요 */
+export async function checkPin(code: string) {
+  const { rooms, pinWait } = useSession.getState()
+  const me = rooms[code]
+  if (!me || me.pinSet || pinWait[code]) return
+  try {
+    const row = (await loadPeople(code)).find((p) => p.id === me.memberId)
+    if (row) notePin(code, row.has_pin)
+  } catch (e) {
+    console.warn('[account] 번호가 있는지 못 물어봤어요', e)
+  }
+}
+
+/** 번호를 물어봐야 하는지. 나중에 하겠다고 하면 하루 동안 다시 묻지 않아요 */
+const laterKey = (code: string) => `glamping-pin-later-${code}`
+const isLater = (code: string) => {
+  try {
+    return Date.now() - Number(localStorage.getItem(laterKey(code)) ?? 0) < 86_400_000
+  } catch {
+    return false
+  }
+}
+export const askLater = (code: string) => {
+  try {
+    localStorage.setItem(laterKey(code), String(Date.now()))
+  } catch {}
+}
 export const needsPin = (code: string) => {
   const s = useSession.getState()
-  return !later.has(code) && !s.rooms[code]?.pinSet && !s.pinWait[code]
+  return !isLater(code) && !s.rooms[code]?.pinSet && !s.pinWait[code]
 }

@@ -32,7 +32,7 @@ export type Look = {
   bottom: PersonId
   bag: 'none' | 'cat' | 'sheep' | 'hiker'
   neck: 'none' | 'camera'
-  ear: 'none' | 'stud' | 'hoop' | 'big' | 'star' | 'drop' | 'pierce'
+  ear: 'none' | 'ball' | 'gem' | 'huggie' | 'heart' | 'flower' | 'cuff'
   /** 부위별 색. 빈 글자면 원래 색이에요. 피부, 얼굴, 단추 같은 작은 장식은 바뀌지 않아요 */
   colors: Record<Slot, ColorId>
   /** 2부터는 머리와 캡이 나뉘어 있어요 */
@@ -67,7 +67,7 @@ export const GLASSES: Option<Look['glasses']>[] = [
   { id: 'driver', label: '선글라스' },
 ]
 export const TOPS: Option<PersonId>[] = [
-  { id: 'jun', label: '패딩 조끼' },
+  { id: 'jun', label: '짧은 패딩' },
   { id: 'mina', label: '크롭 조끼' },
   { id: 'hiker', label: '등산 패딩' },
   { id: 'driver', label: '코트' },
@@ -95,13 +95,15 @@ export const NECKS: Option<Look['neck']>[] = [
 
 export const EARS: Option<Look['ear']>[] = [
   { id: 'none', label: '없음' },
-  { id: 'stud', label: '작은 보석' },
-  { id: 'hoop', label: '작은 링' },
-  { id: 'big', label: '큰 링' },
-  { id: 'star', label: '별 귀걸이' },
-  { id: 'drop', label: '진주 귀걸이' },
-  { id: 'pierce', label: '귀 위 피어싱' },
+  { id: 'ball', label: '작은 볼' },
+  { id: 'gem', label: '큐빅' },
+  { id: 'huggie', label: '원터치 링' },
+  { id: 'heart', label: '하트' },
+  { id: 'flower', label: '꽃' },
+  { id: 'cuff', label: '이어커프' },
 ]
+/** 예전 귀걸이를 고른 친구는 가장 비슷한 새 귀걸이로 */
+const OLD_EARS: Record<string, Look['ear']> = { stud: 'gem', hoop: 'huggie', big: 'huggie', star: 'flower', drop: 'ball', pierce: 'cuff' }
 
 const NO_COLORS = Object.fromEntries(SLOTS.map((k) => [k, ''])) as Record<Slot, ColorId>
 const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', neck: 'none', ear: 'none', colors: NO_COLORS, v: 2 } as const
@@ -169,7 +171,7 @@ export function normalizeLook(id: PartyId, raw: unknown): Look {
     top: one(TOPS, r.top, d.top),
     bottom: one(BOTTOMS, r.bottom, d.bottom),
     neck: one(NECKS, r.neck, 'none'),
-    ear: one(EARS, r.ear, 'none'),
+    ear: one(EARS, OLD_EARS[String(r.ear)] ?? r.ear, 'none'),
     bag: one(BAGS, old[String(r.bag)] ?? r.bag, 'none'),
     colors: Object.fromEntries(SLOTS.map((k) => [k, typeof c[k] === 'string' && (c[k] as string) in PALETTE ? c[k] : ''])) as Record<Slot, ColorId>,
   }

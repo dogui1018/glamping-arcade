@@ -7,7 +7,7 @@ import { useSession, type Profile } from '@/stores/session'
 import { markUploaded, memoryStore } from '@/memories/local'
 import { refreshFish } from '@/quest/fish'
 import { refreshWishes } from '@/quest/wishes'
-import { flushPin, newToken } from './account'
+import { checkPin, flushPin, newToken } from './account'
 import { refreshQuests } from '@/quest/quests'
 
 /**
@@ -55,6 +55,7 @@ async function syncOnce(code: string, profile: Profile) {
   })
   if (join.error) throw join.error
   await flushPin(code)
+  await checkPin(code)
   const roomId = (join.data as { room_id: string }).room_id
 
   const refresh = async () => {

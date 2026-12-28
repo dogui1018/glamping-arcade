@@ -8,13 +8,13 @@ import type { Person } from './people'
 /** 스팟을 열면 창 대신 그 자리로 다가가요: 캐릭터가 설 곳, 보는 쪽, 카메라 자리와 보는 곳 */
 type V3 = [number, number, number]
 export const CLOSEUP: Partial<Record<SpotId, { x: number; z: number; face: number; eye: V3; look: V3 }>> = {
-  fire: { x: 2.5, z: 0.35, face: -Math.PI / 2, eye: [0.5, 2, 6.2], look: [0.9, 1.35, 0] },
+  fire: { x: 1.4, z: -2.2, face: 0, eye: [0, 2.5, 5.9], look: [0, 1.3, -1.6] },
   sheep: { x: -3.4, z: 14.6, face: -2.35, eye: [-1.7, 2.7, 19.4], look: [-3.5, 2, 13] },
   arcade: { x: 6.3, z: -2.9, face: 2.75, eye: [8.3, 2.5, 1.6], look: [8.3, 1.55, -5.6] },
   tent: { x: -0.4, z: -5.9, face: 0.5, eye: [1, 2.7, 2.1], look: [0.6, 2, -9] },
   info: { x: 2.9, z: 13.2, face: 0.1, eye: [0.3, 2.3, 21.6], look: [0.3, 3.4, 6] },
   photo: { x: -8.1, z: -1.7, face: 0.3, eye: [-8.3, 2.1, 3.2], look: [-6.1, 1.6, -2.6] },
-  bell: { x: 6.2, z: 14.35, face: 2.05, eye: [2.6, 2.7, 20.6], look: [6.9, 2.1, 11.5] },
+  bell: { x: 5.6, z: 13.5, face: 1.2, eye: [8.6, 2.6, 20.4], look: [6.7, 1.95, 13.4] },
   gate: { x: 22.6, z: 6, face: 0.5, eye: [24.6, 2.4, 12.4], look: [24, 2.3, 2] },
 }
 
