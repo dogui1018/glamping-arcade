@@ -8,14 +8,22 @@ import { defaultLook, isPartyId, normalizeLook, type Look } from '@/characters/l
 import { gameStore, useGameStore } from '@/game/store'
 import { sfx } from '@/game/sound'
 import { FULL, QUESTS, SHEEP, allDone, useQuest, type QuestId } from '@/quest/quests'
+import { CATCH } from '@/game/fishing'
+import { dexCount, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
 import { eul } from '@/party/games'
 import { useRoom } from '@/room/room'
 import { useSession } from '@/stores/session'
 import { Pouch, sawIntro } from './SheepHud'
 
-/** 보상을 입혀요. 다른 옷은 그대로 둬요 */
-const WEAR: Record<QuestId, Partial<Look>> = { photo: { neck: 'camera' }, game: { hat: 'crown' }, bless: { hat: 'ram' } }
+/** 선물 창에 보여줄 것과, 바로 입힐 것. 다른 옷은 그대로 둬요 */
+type PrizeId = QuestId | 'fish'
+const WEAR: Record<PrizeId, Partial<Look>> = { photo: { neck: 'camera' }, game: { hat: 'crown' }, bless: { hat: 'ram' }, fish: { hat: 'fish' } }
+const prizeOf = (id: PrizeId) => {
+  if (id === 'fish') return { reward: '물고기 모자', say: '낚시 도감 아홉 칸을 모두 채웠어요. 이제 호수의 주인이에요!' }
+  const q = QUESTS.find((x) => x.id === id)!
+  return { reward: q.reward, say: `${SHEEP}: ${q.done}` }
+}
 
 /** 왼쪽 지도 아래의 작은 진행 표시. 누르면 복순이에게 가요. 채웠을 때 알림과 선물 창도 여기서 띄워요 */
 export function QuestTracker({ code }: { code: string }) {
@@ -25,7 +33,8 @@ export function QuestTracker({ code }: { code: string }) {
   const myId = useSession((s) => s.rooms[code]?.memberId)
   const ended = useRoom((s) => s.status?.open ?? false)
   const busy = useGameStore((s) => !!s.openSpot || s.stageClear)
-  const [prize, setPrize] = useState<QuestId | null>(null)
+  const fishAll = useFish((s) => s.code === code && dexCount(s.dex) === CATCH.length)
+  const [prize, setPrize] = useState<PrizeId | null>(null)
 
   // 처음 들어온 친구에게는 복순이가 먼저 말을 걸어요
   useEffect(() => {
@@ -45,12 +54,19 @@ export function QuestTracker({ code }: { code: string }) {
         localStorage.setItem(key, JSON.stringify([...told, id]))
       } catch {}
     }
+    if (fishAll && !told.includes('fish')) {
+      tell('fish')
+      sfx.win()
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPrize('fish')
+      return
+    }
     for (const q of QUESTS) {
       const { n, done } = progress[q.id]
       if (done && !told.includes(q.id)) {
         tell(q.id)
         sfx.win()
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+
         setPrize(q.id)
         return
       }
@@ -65,7 +81,7 @@ export function QuestTracker({ code }: { code: string }) {
       toast(`${SHEEP}: ${FULL}`, 'success')
       gameStore.setState((s) => ({ boomTick: s.boomTick + 1 }))
     }
-  }, [progress, ready, ended, busy, prize, code])
+  }, [progress, ready, ended, busy, prize, code, fishAll])
 
   // 누가 나에게 덕담을 쓰면 알려줘요. 내용은 엔딩 때 열려요
   const received = board.find((r) => r.id === myId)?.received
@@ -113,8 +129,8 @@ export function QuestTracker({ code }: { code: string }) {
 }
 
 /** 주머니를 채웠을 때 선물 창 */
-function Prize({ id, onClose }: { id: QuestId; onClose: () => void }) {
-  const q = QUESTS.find((x) => x.id === id)!
+function Prize({ id, onClose }: { id: PrizeId; onClose: () => void }) {
+  const q = prizeOf(id)
   const profile = useSession((s) => s.profile)
   const setProfile = useSession((s) => s.setProfile)
   useEffect(() => () => void import('@/three/portrait').then((p) => p.closeStudio()), [])
@@ -133,9 +149,7 @@ function Prize({ id, onClose }: { id: QuestId; onClose: () => void }) {
         </span>
         <div className={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
           <strong className={css({ fontFamily: 'title', fontSize: '20px', color: 'spark' })}>{eul(q.reward)} 받았어요!</strong>
-          <p className={css({ fontSize: '14px', lineHeight: 1.5 })}>
-            {SHEEP}: {q.done}
-          </p>
+          <p className={css({ fontSize: '14px', lineHeight: 1.5 })}>{q.say}</p>
           <div className={css({ display: 'flex', gap: '8px' })}>
             <PixelButton variant="secondary" onClick={onClose}>
               나중에

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PixelButton } from '@/components/ui'
 import { gameStore } from '@/game/store'
 import { scene3d, useScene3d } from '@/game/scene3d'
 import { sfx } from '@/game/sound'
 import { FORTUNES, LUCKY, packBrag, type Brag } from '@/game/brag'
+import { heatAt } from '@/game/together'
 import { shout } from '@/game/shout'
 import { BIG, PlaceHud } from './PlaceHud'
 
@@ -28,13 +29,11 @@ const stage = (v: number) => ROAST.find((s) => v < s.until) ?? ROAST[3]
 export function RoastHud() {
   const heat = useScene3d((s) => s.heat)
   const state = useScene3d((s) => s.roast)
-  const speed = useRef(1)
   useEffect(() => {
     if (state !== 'roasting') return
     const from = performance.now()
     const id = setInterval(() => {
-      // 처음엔 천천히, 나중엔 확 익어요
-      const v = Math.min(1, (((performance.now() - from) / 5200) * speed.current) ** 1.35)
+      const v = heatAt((performance.now() - from) / 1000, scene3d.getState().speed)
       scene3d.setState({ heat: v, ...(v >= 1 && { roast: 'done' as const }) })
       if (v >= 1) sfx.lose()
     }, 50)
@@ -48,8 +47,8 @@ export function RoastHud() {
       else sfx.pop()
       return
     }
-    speed.current = 0.8 + Math.random() * 0.6 // 불의 세기는 매번 달라요
-    scene3d.setState({ heat: 0, roast: 'roasting' })
+    // 불의 세기는 매번 달라요
+    scene3d.setState({ heat: 0, roast: 'roasting', speed: 0.8 + Math.random() * 0.6 })
   }
   return (
     <PlaceHud

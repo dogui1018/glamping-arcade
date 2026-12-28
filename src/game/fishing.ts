@@ -19,6 +19,16 @@ export const CATCH: { kind: Kind; name: string; weight: number; size?: [number, 
 export const CAST_TIME = 1.75
 export const REEL_TIME = 1.7
 
-type State = { step: FishStep; /** 입질까지 걸리는 시간 (초) */ wait: number; kind: Kind; cm: number }
-export const fishing = createStore<State>()(() => ({ step: 'ready', wait: 3, kind: 'crucian', cm: 20 }))
+/** 보물상자에서 나오는 것 */
+export type Loot = 'pass' | 'duck' | 'ramen' | 'teeth' | 'gold'
+export const LOOT: { id: Loot; name: string; say: string; weight: number }[] = [
+  { id: 'pass', name: '벌칙 면제권', say: '미니게임에서 지면 한 번 쓸 수 있어요!', weight: 45 },
+  { id: 'duck', name: '고무 오리', say: '꽥. 왜 호수 바닥에 있었을까요', weight: 18 },
+  { id: 'ramen', name: '컵라면', say: '유통기한은 확인하지 않기로 해요', weight: 15 },
+  { id: 'teeth', name: '누군가의 틀니', say: '지금도 찾고 계실 거예요', weight: 14 },
+  { id: 'gold', name: '금덩이', say: '오늘 저녁은 네가 쏘는 걸로!', weight: 8 },
+]
+
+type State = { /** 열어 본 상자에서 나온 것 */ loot: Loot | null; step: FishStep; /** 입질까지 걸리는 시간 (초) */ wait: number; kind: Kind; cm: number }
+export const fishing = createStore<State>()(() => ({ loot: null, step: 'ready', wait: 3, kind: 'crucian', cm: 20 }))
 export const useFishing = <T>(pick: (s: State) => T) => useStore(fishing, pick)

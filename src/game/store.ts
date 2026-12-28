@@ -18,8 +18,11 @@ type GameState = {
   stick: { x: number; y: number }
   /** 점프할 때마다 1씩 올라가요 (스팟 밖에서 A를 눌러도 점프) */
   actionTick: number
-  /** 폭죽을 쏠 때마다 1씩 올라가요 */
+  /** 퀘스트를 모두 끝낸 축하 폭죽. 터질 때마다 1씩 올라가요 */
   boomTick: number
+  /** 제야의 종을 칠 때, 손폭죽을 들 때마다 1씩 */
+  bellTick: number
+  sparkTick: number
   /** 덕담을 쓰거나 게임을 끝낼 때 1씩. 친구들 진행을 새로 받게 해요 */
   questTick: number
   nearSpot: SpotId | null
@@ -48,6 +51,8 @@ export const gameStore = createStore<GameState>()((set, get) => ({
   stick: { x: 0, y: 0 },
   actionTick: 0,
   boomTick: 0,
+  bellTick: 0,
+  sparkTick: 0,
   questTick: 0,
   nearSpot: null,
   openSpot: null,
@@ -60,7 +65,6 @@ export const gameStore = createStore<GameState>()((set, get) => ({
     if (hit) return set({ inputs: [], openSpot: 'admin' })
     const s = get()
     // 창이 닫혀 있고 스팟 근처면 창을 열어요.
-    if (!s.openSpot && s.nearSpot === 'boom') return set({ inputs, boomTick: s.boomTick + 1 })
     if (!s.openSpot && s.nearSpot) return set({ inputs, openSpot: s.nearSpot })
     set({ inputs })
     get().jump()

@@ -5,7 +5,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { loadGlb } from './people'
 import { hourNow, lightAt, type Light } from './daylight'
 import { MemoryChest } from './places'
-import { launcher, luckyPouch, sheep, sheepStatue, signpost, silkLantern } from './newyear'
+import { catchModel } from './fishing'
+import { BellHouse, WishRack } from './bell'
+import { luckyPouch, sheep, sheepStatue, signpost, silkLantern, trophyBoard } from './newyear'
 
 /** 캠프 장면: 땅, 호수, 숲, 텐트, 카라반, 모닥불, 새해 광장. 1 = 약 0.75m, 사람 키 2.3 */
 
@@ -367,12 +369,23 @@ export async function buildCamp(scene: THREE.Scene) {
   const statue = place(sheepStatue(), -5.6, 12.6, { rot: 0.42, scale: 1.12, block: 1.7 })
   const lambs = [
     place(sheep('#f2806e', { adult: false }), -8.2, 15, { rot: 0.9, scale: 0.5, block: 0.4 }),
-    place(sheep('#fff1df', { adult: false }), 6.9, 11.2, { rot: -0.7, scale: 0.55, block: 0.45 }),
-    place(sheep('#cf3436'), 8.1, 12.4, { rot: -0.9, scale: 0.72, block: 0.6 }),
+    place(sheep('#fff1df', { adult: false }), 11.6, 14.4, { rot: -0.9, scale: 0.55, block: 0.45 }),
+    place(sheep('#cf3436'), 12.2, 12.6, { rot: -1.1, scale: 0.72, block: 0.6 }),
   ]
   ticks.push((t) => lambs.forEach((l, i) => (l.position.y = Math.max(0, Math.sin(t * 3.4 + i * 2.1)) ** 6 * 0.28)))
-  place(launcher(), 5.2, 15.4, { rot: -0.2, block: 0.7 })
-  place(luckyPouch('#f08c36'), 7.4, 15, { rot: 7.4 })
+  // 제야의 종과 소원 줄. 당목이 광장 쪽을 봐요
+  const bell = new BellHouse()
+  place(bell.root, 8.7, 13, { rot: -1.05, block: 1.95 })
+  const wishes = new WishRack()
+  place(wishes.root, 4.9, 10.7, { rot: 0.12, block: 0.3 })
+  blockers.push({ x: 3.6, z: 10.85, r: 0.3 }, { x: 6.2, z: 10.55, r: 0.3 })
+  ticks.push(
+    (_, dt) => bell.update(dt),
+    (t) => wishes.update(t),
+  )
+  const trophy = trophyBoard(catchModel)
+  place(trophy.root, 15.9, 3.6, { rot: 0.12, y: -0.15 })
+  ticks.push((t) => (trophy.hook.rotation.y = Math.sin(t * 0.9) * 0.25))
   // 복순이의 복주머니 세 개. 퀘스트를 채울수록 커져요
   const pouches = (
     [
@@ -413,7 +426,7 @@ export async function buildCamp(scene: THREE.Scene) {
 
   caravan(mesh, blockers, glow, nightLight, scene)
   screen(scene, ticks)
-  const fades = [banner(scene, mesh)]
+  const fades = [banner(scene, mesh), { mats: bell.mats, z: 13, x: 8.7, half: 3 }]
   stringLights(scene, mesh, glow, blockers)
   const fire = campfire(scene, glow)
   ticks.push((t) => fire(t, 0.35 + 0.65 * now.night))
@@ -495,7 +508,7 @@ export async function buildCamp(scene: THREE.Scene) {
     return !blockers.some((b) => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + 0.35) ** 2)
   }
   const heightAt = (x: number, z: number) => (x > PIER.x0 - 0.35 && z > PIER.z0 - 0.2 && z < PIER.z1 + 0.2 ? 0.26 : 0)
-  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, night: () => now.night }
+  return { sun, ticks, canStand, heightAt, fades, launch: show.launch, statue, chest, sign, pouches, trophy, bell, wishes, night: () => now.night }
 }
 
 type MeshFn = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh

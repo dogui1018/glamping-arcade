@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
-import { CAST_TIME, REEL_TIME, type FishStep, type Kind } from '@/game/fishing'
+import { TITLE_FONT } from '@/config/fonts'
+import { CAST_TIME, REEL_TIME, type FishStep, type Kind, type Loot } from '@/game/fishing'
 import { sheep } from './newyear'
 import type { Person } from './people'
 
@@ -103,13 +104,19 @@ export function catchModel(kind: Kind, cm: number) {
   if (kind === 'chest') {
     const [w, y] = [std('#9a5a2e'), std('#ffcf4a', { metalness: 0.5, roughness: 0.3, emissive: '#a06a00', emissiveIntensity: 0.4 })]
     add(g, new THREE.BoxGeometry(0.66, 0.34, 0.44), w, 0, -0.52, 0)
-    add(g, new THREE.CylinderGeometry(0.22, 0.22, 0.66, 20, 1, false, 0, Math.PI), w, 0, -0.35, 0, [0, 0, Math.PI / 2])
+    // 뚜껑은 뒤쪽 경첩으로 열려요
+    const lid = new THREE.Group()
+    lid.name = 'lid'
+    lid.position.set(0, -0.35, -0.22)
+    w.side = THREE.DoubleSide
+    add(lid, new THREE.CylinderGeometry(0.22, 0.22, 0.66, 20, 1, false, 0, Math.PI), w, 0, 0, 0.22, [0, 0, Math.PI / 2])
+    add(lid, new THREE.TorusGeometry(0.07, 0.02, 8, 16), y, 0, 0.27, 0.22)
     for (const x of [-0.24, 0.24]) {
       add(g, new THREE.BoxGeometry(0.07, 0.36, 0.47), y, x, -0.52, 0)
-      add(g, new THREE.CylinderGeometry(0.235, 0.235, 0.07, 20, 1, false, 0, Math.PI), y, x, -0.35, 0, [0, 0, Math.PI / 2])
+      add(lid, new THREE.CylinderGeometry(0.235, 0.235, 0.07, 20, 1, false, 0, Math.PI), y, x, 0, 0.22, [0, 0, Math.PI / 2])
     }
     for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.13, 0.15, 0.05), y, 0, -0.4, s * 0.235)
-    add(g, new THREE.TorusGeometry(0.07, 0.02, 8, 16), y, 0, -0.08, 0)
+    g.add(lid)
     g.scale.setScalar(1.1)
   }
   if (kind === 'sheep') {
@@ -117,6 +124,76 @@ export function catchModel(kind: Kind, cm: number) {
     s.scale.setScalar(0.46)
     s.position.y = -0.92
     g.add(s)
+  }
+  return g
+}
+
+/** 보물상자에서 나온 것. 가운데가 원점이에요 */
+export function lootModel(kind: Loot) {
+  const g = new THREE.Group()
+  if (kind === 'pass') {
+    const c = document.createElement('canvas')
+    c.width = 360
+    c.height = 200
+    const x = c.getContext('2d')!
+    x.fillStyle = '#fff4d2'
+    x.fillRect(0, 0, 360, 200)
+    x.strokeStyle = '#d9434f'
+    x.lineWidth = 10
+    x.strokeRect(14, 14, 332, 172)
+    x.fillStyle = '#d9434f'
+    x.textAlign = 'center'
+    x.font = `72px ${TITLE_FONT}`
+    x.fillText('면제권', 180, 112)
+    x.font = `30px ${TITLE_FONT}`
+    x.fillText('벌칙 한 번 통과', 180, 160)
+    const map = new THREE.CanvasTexture(c)
+    map.colorSpace = THREE.SRGBColorSpace
+    add(g, new THREE.BoxGeometry(0.86, 0.48, 0.03), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }))
+    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.07, 0.07, 0.034, 16), std('#ffcf4a'), s * 0.43, 0, 0, [Math.PI / 2, 0, 0])
+  }
+  if (kind === 'duck') {
+    const y = std('#ffd23f', { roughness: 0.35 })
+    add(g, ball(), y, 0, -0.1, 0, [0, 0, 0], [0.36, 0.26, 0.3])
+    add(g, ball(), y, 0.17, 0.2, 0, [0, 0, 0], [0.21, 0.2, 0.2])
+    add(g, new THREE.ConeGeometry(0.13, 0.24, 14), y, -0.35, 0.03, 0, [0, 0, 0.9])
+    add(g, ball(), std('#ff8a3c', { roughness: 0.4 }), 0.39, 0.17, 0, [0, 0, 0], [0.11, 0.045, 0.11])
+    for (const s of [-1, 1]) {
+      add(g, ball(0.035), std('#1d1a2b', { roughness: 0.2 }), 0.29, 0.26, s * 0.13)
+      add(g, ball(), y, -0.06, -0.05, s * 0.27, [0, 0, 0.3], [0.19, 0.12, 0.06])
+    }
+  }
+  if (kind === 'ramen') {
+    const [cup, red] = [std('#fff6e4'), std('#e0463c')]
+    add(g, new THREE.CylinderGeometry(0.33, 0.24, 0.52, 28), cup)
+    add(g, new THREE.CylinderGeometry(0.315, 0.268, 0.26, 28, 1, true), red, 0, 0.0, 0, [0, 0, 0], [1.03, 1, 1.03])
+    add(g, new THREE.TorusGeometry(0.33, 0.025, 8, 32), cup, 0, 0.26, 0, [Math.PI / 2, 0, 0])
+    add(g, new THREE.CylinderGeometry(0.325, 0.325, 0.02, 28), std('#ffcf4a'), 0, 0.27, 0)
+    for (const x of [-0.05, 0.05]) add(g, new THREE.CylinderGeometry(0.018, 0.014, 0.9, 8), std('#a5703f'), x, 0.42, 0.05, [0.5, 0, -0.5])
+  }
+  if (kind === 'teeth') {
+    const [gum, white] = [std('#f0808a', { roughness: 0.4 }), std('#fffdf5', { roughness: 0.25 })]
+    for (const s of [-1, 1]) {
+      const jaw = new THREE.Group()
+      add(jaw, new THREE.TorusGeometry(0.28, 0.085, 12, 28, Math.PI), gum, 0, 0, 0, [Math.PI / 2, 0, 0], [1, 1, 1.1])
+      for (let i = 0; i < 9; i++) {
+        const a = ((i + 0.5) / 9) * Math.PI
+        add(jaw, ball(), white, Math.cos(a) * 0.28, -s * 0.1, Math.sin(a) * 0.28, [0, 0, 0], [0.05, 0.085, 0.05])
+      }
+      jaw.position.set(0, s * 0.17 + (s > 0 ? 0.02 : 0), -0.1)
+      jaw.rotation.x = -s * 0.2
+      g.add(jaw)
+    }
+  }
+  if (kind === 'gold') {
+    const y = std('#ffc22e', { metalness: 0.55, roughness: 0.28, emissive: '#a86400', emissiveIntensity: 0.35 })
+    const bar = new THREE.CylinderGeometry(0.17, 0.24, 0.22, 4, 1).rotateY(Math.PI / 4)
+    for (const [x, py] of [
+      [-0.27, -0.16],
+      [0.27, -0.16],
+      [0, 0.07],
+    ])
+      add(g, bar, y, x, py, 0, [0, 0, 0], [1.05, 1, 1.9])
   }
   return g
 }
@@ -144,6 +221,9 @@ export class Angler {
   private specks = Array.from({ length: 26 }, () => ({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3() }))
   private shade: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private got?: THREE.Group
+  private lid?: THREE.Object3D
+  private loot?: THREE.Group
+  private lootAt = 0
   private step: FishStep = 'ready'
   private age = 0
   private wait = 3
@@ -226,10 +306,19 @@ export class Angler {
     if (step === 'wait' && !this.wet) this.land()
     if (step === 'got') {
       this.got = catchModel(this.kind, this.cm)
+      this.lid = this.got.getObjectByName('lid')
       this.water.add(this.got)
       this.from.copy(this.bob.position)
       this.splash(26)
     }
+  }
+  /** 상자를 열어요. 뚜껑이 젖혀지고 물건이 솟아올라요 */
+  open(kind: Loot | null) {
+    if (!kind || this.loot || !this.got || !this.lid) return
+    this.loot = lootModel(kind)
+    this.lootAt = this.age
+    this.loot.position.y = -0.45
+    this.got.add(this.loot)
   }
   private land() {
     this.wet = true
@@ -244,7 +333,7 @@ export class Angler {
       o.geometry.dispose()
       ;(o.material as THREE.Material).dispose()
     })
-    this.got = undefined
+    this.got = this.lid = this.loot = undefined
   }
   private splash(n: number) {
     const p = this.bob.position
@@ -358,6 +447,17 @@ export class Angler {
       const calm = Math.exp(-Math.max(0, age - 0.6) * 0.7)
       this.got.rotation.set(0, v < 1 ? v * 9 : 0.3 + Math.sin(t * 1.3) * 0.5, Math.sin(t * 15) * 0.32 * calm + Math.sin(t * 2) * 0.05)
       end = this.got.position
+      if (this.loot && this.lid) {
+        const o = Math.min(1, (this.age - this.lootAt) / 0.7)
+        this.lid.rotation.x = -1.9 * ease(o)
+        this.loot.position.y = -0.45 + ease(o) * 0.62 + Math.sin(t * 2.4) * 0.03 * o
+        this.loot.scale.setScalar(0.2 + 0.85 * ease(o))
+        this.loot.position.z = 0.3 * ease(o)
+        // 솟아오른 물건이 위쪽 안내 글씨에 가리지 않게 상자를 조금 내려요
+        const low = Math.min(this.got.position.y, at.y + 1.8)
+        this.got.position.y += (low - this.got.position.y) * ease(o)
+        this.got.rotation.set(0, 0.25 + Math.sin(t * 1.1) * 0.12, 0)
+      }
     }
     // 낚싯줄: 기다릴 때는 느슨하게, 당길 때는 팽팽하게
     const sag = step === 'wait' || step === 'missed' ? 0.55 : step === 'cast' ? 0.3 : 0.03

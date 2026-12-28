@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { bragText, type Brag } from '@/game/brag'
-import { catchModel } from './fishing'
+import { catchModel, lootModel } from './fishing'
 import { sheep } from './newyear'
 
 /** 머리 위에 뜨는 말풍선과 자랑 카드. 아래 꼬리 끝이 머리를 가리켜요 */
@@ -79,7 +79,7 @@ export function chatBubble(text: string) {
 
 /** 3D 모형을 작은 그림으로 찍어요 (배경은 투명) */
 const SHOT = 256
-function snap(renderer: THREE.WebGLRenderer, o: THREE.Object3D, turn: number) {
+export function snap(renderer: THREE.WebGLRenderer, o: THREE.Object3D, turn: number) {
   const scene = new THREE.Scene()
   const hold = new THREE.Group()
   hold.add(o)
@@ -191,6 +191,19 @@ function backdrop(g: G, b: Brag) {
     for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, H - 8 + Math.sin(x / 34) * 8)
     g.lineTo(W + 20, H + 60)
     g.fill()
+  } else if (b.type === 'loot') {
+    // 보물상자 빛
+    fill(['#6a3fa0', '#8d4a8f', '#c9743f'])
+    g.globalAlpha = 0.22
+    g.fillStyle = '#ffe9a0'
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      g.beginPath()
+      g.moveTo(98, 94)
+      g.lineTo(98 + Math.cos(a) * 700, 94 + Math.sin(a) * 700)
+      g.lineTo(98 + Math.cos(a + 0.26) * 700, 94 + Math.sin(a + 0.26) * 700)
+      g.fill()
+    }
   } else if (b.type === 'roast') {
     fill(['#2c2150', '#6a2f56', '#e0703a'])
     g.fillStyle = '#ffe9b0'
@@ -258,10 +271,10 @@ export function bragCard(renderer: THREE.WebGLRenderer, b: Brag) {
   shape(g, 0, 0, W, H, 30)
   g.clip()
   backdrop(g, b)
-  const model = b.type === 'fish' ? catchModel(b.kind, b.cm) : b.type === 'roast' ? marshmallow(b.level) : sheep('#cf3436')
+  const model = b.type === 'fish' ? catchModel(b.kind, b.cm) : b.type === 'loot' ? lootModel(b.loot) : b.type === 'roast' ? marshmallow(b.level) : sheep('#cf3436')
   const swims = b.type === 'fish' && ['crucian', 'smelt', 'trout', 'carp'].includes(b.kind)
   if (swims) model.rotation.z = 1.25 // 매달린 물고기를 헤엄치는 모습으로 눕혀요
-  const pic = snap(renderer, model, b.type === 'luck' ? 0.45 : b.type === 'fish' ? (swims ? 0 : 0.4) : 0)
+  const pic = snap(renderer, model, b.type === 'luck' ? 0.45 : b.type === 'fish' || b.type === 'loot' ? (swims ? 0 : 0.4) : 0)
   g.shadowColor = 'rgba(20,10,40,0.4)'
   g.shadowBlur = 12
   g.shadowOffsetY = 5

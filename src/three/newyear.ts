@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { TITLE_FONT } from '@/config/fonts'
+import { CATCH, type Kind } from '@/game/fishing'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -178,14 +179,57 @@ export function signpost(list: { text: string; side: -1 | 1; color: string }[]) 
   return g
 }
 
-/** 불꽃 발사대: 나무 상자에 꽂힌 폭죽 세 개 */
-export function launcher() {
-  const g = new THREE.Group()
-  g.add(mesh([put(new RoundedBoxGeometry(1.5, 0.45, 0.8, 2, 0.06), 0, 0.23, 0)], '#8a5b40'))
-  ;['#d9373c', '#f3c04e', '#2f62b8'].forEach((c, i) => {
-    const x = (i - 1) * 0.45
-    g.add(mesh([put(new THREE.CylinderGeometry(0.14, 0.14, 0.75, 14), x, 0.75, 0, [0, 0, -(i - 1) * 0.12])], c))
-    g.add(mesh([put(new THREE.ConeGeometry(0.19, 0.28, 14), x + (i - 1) * 0.06, 1.25, 0, [0, 0, -(i - 1) * 0.12])], '#fff3dc'))
-  })
-  return g
+/** 선착장의 오늘의 월척 간판. set으로 잡은 사람과 물고기를 바꿔요 */
+export function trophyBoard(model: (kind: Kind, cm: number) => THREE.Object3D) {
+  const root = new THREE.Group()
+  root.add(
+    mesh(
+      [-1.25, 1.25].map((x) => put(new THREE.CylinderGeometry(0.1, 0.12, 3.5, 10), x, 1.3, -0.08)),
+      '#6b4432',
+    ),
+  )
+  root.add(mesh([put(new RoundedBoxGeometry(3, 1.75, 0.16, 3, 0.07), 0, 2.1, 0)], '#a56a3c'))
+  root.add(mesh([put(new RoundedBoxGeometry(2.72, 1.48, 0.06, 2, 0.04), 0, 2.1, 0.08)], '#f6e3bd'))
+  const c = document.createElement('canvas')
+  c.width = 680
+  c.height = 370
+  const map = new THREE.CanvasTexture(c)
+  map.colorSpace = THREE.SRGBColorSpace
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.47), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }))
+  face.position.set(0, 2.1, 0.12)
+  root.add(face)
+  const hook = new THREE.Group()
+  hook.position.set(0, 3.42, 0.12)
+  root.add(hook)
+  let shown = ''
+  const set = (top: { nickname: string; kind: Kind; cm: number } | null) => {
+    const key = JSON.stringify(top)
+    if (key === shown) return
+    shown = key
+    const g = c.getContext('2d')!
+    g.clearRect(0, 0, 680, 370)
+    g.textAlign = 'center'
+    g.fillStyle = '#b0403a'
+    g.font = `54px ${TITLE_FONT}`
+    g.fillText('오늘의 월척', 340, 82)
+    g.fillStyle = '#4a2f22'
+    const fit = (text: string, size: number, y: number) => {
+      do g.font = `${size}px ${TITLE_FONT}`
+      while (g.measureText(text).width > 620 && (size -= 2) > 20)
+      g.fillText(text, 340, y)
+    }
+    fit(top ? top.nickname : '아직 없어요', 96, 200)
+    fit(top ? `${CATCH.find((k) => k.kind === top.kind)?.name ?? ''} ${top.cm}cm` : '첫 번째 주인공이 되어 보세요', top ? 56 : 40, 296)
+    map.needsUpdate = true
+    hook.clear()
+    if (!top) return
+    const f = model(top.kind, top.cm)
+    f.rotation.z = Math.PI / 2 // 간판 위에 가로로 걸어요
+    const box = new THREE.Box3().setFromObject(f)
+    f.position.sub(box.getCenter(new THREE.Vector3()))
+    f.scale.multiplyScalar(1.2)
+    hook.add(f)
+  }
+  set(null)
+  return { root, set, hook }
 }

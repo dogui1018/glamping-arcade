@@ -8,6 +8,10 @@ import { hourNow, lightAt } from '@/three/daylight'
  */
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
+/** 배경음과 효과음(모닥불 포함)의 크기를 따로 조절해요 */
+let tune: GainNode | null = null
+let effects: GainNode | null = null
+let volume = { music: 0.7, sfx: 0.8 }
 let music: { name: 'day' | 'night'; gain: GainNode; src: AudioBufferSourceNode } | null = null
 let fire: GainNode | null = null
 let muted = false
@@ -28,7 +32,11 @@ function load(name: string) {
 }
 
 function level() {
-  if (ctx && master) master.gain.setTargetAtTime(muted || held ? 0 : 1, ctx.currentTime, 0.15)
+  if (!ctx || !master || !tune || !effects) return
+  master.gain.setTargetAtTime(muted || held ? 0 : 1, ctx.currentTime, 0.15)
+  // 귀에는 제곱으로 줄여야 고르게 작아지는 것처럼 들려요. 0.7이 예전 크기예요
+  tune.gain.setTargetAtTime((volume.music / 0.7) ** 2, ctx.currentTime, 0.08)
+  effects.gain.setTargetAtTime((volume.sfx / 0.8) ** 2, ctx.currentTime, 0.08)
 }
 
 /** 같은 조각을 되풀이해요. mp3 앞뒤에 붙는 짧은 빈틈은 잘라내요 */
@@ -47,14 +55,14 @@ async function loop(name: string, gain: GainNode) {
 
 let switching = false
 async function pickMusic() {
-  if (!ctx || !master || switching) return
+  if (!ctx || !tune || switching) return
   const name = lightAt(hourNow()).night > 0.5 ? 'night' : 'day'
   if (music?.name === name) return
   switching = true
   try {
     const gain = ctx.createGain()
     gain.gain.value = 0
-    gain.connect(master)
+    gain.connect(tune)
     const src = await loop(name, gain)
     gain.gain.setTargetAtTime(0.34, ctx.currentTime, 1.2)
     if (music) {
@@ -78,11 +86,15 @@ export function startSound() {
     master = ctx.createGain()
     master.gain.value = 0
     master.connect(ctx.destination)
+    tune = ctx.createGain()
+    tune.connect(master)
+    effects = ctx.createGain()
+    effects.connect(master)
     level()
     void pickMusic()
     fire = ctx.createGain()
     fire.gain.value = 0
-    fire.connect(master)
+    fire.connect(effects)
     loop('fire', fire).catch(() => {})
     timer = setInterval(() => void pickMusic(), 30_000)
   } catch (e) {
@@ -93,13 +105,18 @@ export function stopSound() {
   clearInterval(timer)
   music = null
   fire = null
-  master = null
+  master = tune = effects = null
   files.clear()
   void ctx?.close().catch(() => {})
   ctx = null
 }
 export function muteSound(on: boolean) {
   muted = on
+  level()
+}
+/** 0~1 */
+export function setVolume(v: typeof volume) {
+  volume = v
   level()
 }
 /** 영화를 보거나 화면을 끄면 잠깐 멈춰요 */
@@ -114,7 +131,7 @@ export function nearFire(distance: number) {
 
 type Note = [freq: number, at: number, len: number, type?: OscillatorType, to?: number]
 function tones(list: Note[], vol = 0.16) {
-  if (!ctx || !master) return
+  if (!ctx || !effects) return
   for (const [f, at, len, type = 'sine', to] of list) {
     const o = ctx.createOscillator()
     const g = ctx.createGain()
@@ -125,13 +142,13 @@ function tones(list: Note[], vol = 0.16) {
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(vol, t + 0.01)
     g.gain.exponentialRampToValueAtTime(0.001, t + len)
-    o.connect(g).connect(master)
+    o.connect(g).connect(effects)
     o.start(t)
     o.stop(t + len + 0.02)
   }
 }
 function noise(at: number, len: number, freq: number, vol: number, q = 0.8) {
-  if (!ctx || !master) return
+  if (!ctx || !effects) return
   const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate)
   const d = b.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2
@@ -143,7 +160,7 @@ function noise(at: number, len: number, freq: number, vol: number, q = 0.8) {
   f.Q.value = q
   const g = ctx.createGain()
   g.gain.value = vol
-  s.connect(f).connect(g).connect(master)
+  s.connect(f).connect(g).connect(effects)
   s.start(ctx.currentTime + at)
 }
 export const sfx = {
@@ -195,5 +212,19 @@ export const sfx = {
       ],
       0.06,
     ),
+  /** 제야의 종: 낮게 오래 울려요 */
+  bell: (vol = 1) => {
+    noise(0.55, 0.12, 260, 0.9 * vol)
+    // 살짝 어긋난 두 소리가 겹쳐서 웅웅 맥놀이가 생겨요
+    for (const [f, len, v] of [
+      [110, 6.5, 0.3],
+      [111.1, 6.5, 0.26],
+      [219, 4.6, 0.16],
+      [286, 3.4, 0.11],
+      [397, 2.2, 0.07],
+      [612, 1.1, 0.045],
+    ])
+      tones([[f, 0.55, len]], v * vol)
+  },
   boom: () => (tones([[500, 0, 0.5, 'sine', 1500]], 0.05), noise(0.55, 0.9, 160, 1.4, 0.5), noise(0.62, 0.8, 3200, 0.22), noise(0.95, 0.7, 180, 1, 0.5)),
 }

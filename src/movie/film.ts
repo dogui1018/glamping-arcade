@@ -24,6 +24,9 @@ export const FINALE = 14
 /** 마무리에서 음악이 터지는 순간 */
 const HIT = 4
 
+/** 사진 옆 친구가 하는 짧은 말. 손글씨 말풍선으로 나와요 */
+const CHEERS = ['찰칵!', '최고야!', '우리 멋진데?', '또 찍자!', '좋다~', '대박!', '웃겨 ㅋㅋㅋ', '한 장 더!']
+
 const CREAM = '#FFF3DC'
 const GOLD = '#FFD27A'
 
@@ -342,6 +345,7 @@ export class Film {
       input.cast.map((c) => c.name).join('') +
       '0123456789월일오전후:년에도 함께하자다음날아침며칠뒤사진장친구명·–' +
       '모두잠든밤z' +
+      CHEERS.join('') +
       (input.letters ?? []).flatMap((l) => [l.to, ...l.notes.flatMap((n) => [n.from, n.body])]).join('') +
       '복순이의마음주머니친구들이봉인해둔덕담열려요에게가새해복많이받아!' +
       SONG.lines.map((l) => l[2]).join('')
@@ -768,21 +772,37 @@ export class Film {
   private bubble(ctx: CanvasRenderingContext2D, x: number, y: number, i: number, u: number) {
     if (u <= 0 || this.quiet) return
     const e = pop(u / 0.3)
+    const word = CHEERS[(i * 3) % CHEERS.length]
     ctx.save()
-    ctx.translate(x, y + Math.sin(u * 4) * 4)
+    ctx.font = `38px ${HAND_FONT}`
+    const w = ctx.measureText(word).width / 2 + 24
+    const h = 32
+    // 화면 밖으로 나가지 않게
+    ctx.translate(clamp(x + w * 0.4, w + 16, W - w - 16), Math.max(h + 16, y + Math.sin(u * 4) * 4))
     ctx.scale(e, e)
-    ctx.fillStyle = '#FFFDF5'
+    // 몸통과 꼬리를 한 줄로 이어 그려요. 따로 그리면 겹친 곳에 구멍이 생겨요
+    const [r, t] = [26, -w * 0.4]
     ctx.beginPath()
-    ctx.arc(0, 0, 38, 0, 7)
-    ctx.moveTo(-12, 32)
-    ctx.lineTo(-20, 54)
-    ctx.lineTo(8, 34)
+    ctx.moveTo(-w + r, -h)
+    ctx.lineTo(w - r, -h)
+    ctx.quadraticCurveTo(w, -h, w, -h + r)
+    ctx.lineTo(w, h - r)
+    ctx.quadraticCurveTo(w, h, w - r, h)
+    ctx.lineTo(t + 14, h)
+    ctx.quadraticCurveTo(t - 2, h + 14, t - 16, h + 22)
+    ctx.quadraticCurveTo(t - 8, h + 10, t - 10, h)
+    ctx.lineTo(-w + r, h)
+    ctx.quadraticCurveTo(-w, h, -w, h - r)
+    ctx.lineTo(-w, -h + r)
+    ctx.quadraticCurveTo(-w, -h, -w + r, -h)
+    ctx.closePath()
+    ctx.shadowColor = 'rgba(10,6,30,0.45)'
+    ctx.shadowBlur = 12
+    ctx.shadowOffsetY = 4
+    ctx.fillStyle = '#FFFDF5'
     ctx.fill()
-    ctx.font = "40px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif"
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#000'
-    ctx.fillText(['😆', '❤️', '👍', '🔥', '🎉', '😂', '✨', '😋'][(i * 3) % 8], 0, 3)
+    ctx.shadowColor = 'transparent'
+    text(ctx, word, 0, 2, { font: `38px ${HAND_FONT}`, color: '#4A3358', shadow: false })
     ctx.restore()
   }
 

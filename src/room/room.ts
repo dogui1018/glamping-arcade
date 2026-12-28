@@ -5,6 +5,8 @@ import { useStore } from 'zustand'
 import { supabase } from '@/lib/supabase'
 import { useSession, type Profile } from '@/stores/session'
 import { markUploaded, memoryStore } from '@/memories/local'
+import { refreshFish } from '@/quest/fish'
+import { refreshWishes } from '@/quest/wishes'
 import { refreshQuests } from '@/quest/quests'
 
 /**
@@ -63,6 +65,8 @@ async function syncOnce(code: string, profile: Profile) {
       roomStore.setState({ status, link: 'online' })
       armEnding(status)
       void refreshQuests(code)
+      void refreshFish(code)
+      void refreshWishes(code)
     }
     return status
   }

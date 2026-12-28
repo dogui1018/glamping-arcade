@@ -8,6 +8,7 @@ import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
   BOTTOMS,
+  EARS,
   GENDER_ID,
   GLASSES,
   HATS,
@@ -29,6 +30,8 @@ import {
 import type { Crop } from '@/three/portrait'
 import { useSession, useSessionHydrated } from '@/stores/session'
 import { QUESTS, refreshQuests } from '@/quest/quests'
+import { CATCH } from '@/game/fishing'
+import { dexCount, refreshFish, useFish } from '@/quest/fish'
 import { useProgress } from '@/quest/useProgress'
 import { PartyStage } from './PartyStage'
 import { Portrait } from './Portrait'
@@ -61,11 +64,11 @@ const C = {
   muted: '#CBC4D2',
 }
 
-type Tab = 'head' | 'hat' | 'glasses' | 'top' | 'bottom' | 'bag'
+type Tab = 'head' | 'hat' | 'face' | 'top' | 'bottom' | 'bag'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'head', label: '머리' },
   { id: 'hat', label: '모자' },
-  { id: 'glasses', label: '안경' },
+  { id: 'face', label: '안경·귀걸이' },
   { id: 'top', label: '상의' },
   { id: 'bottom', label: '하의' },
   { id: 'bag', label: '가방·목걸이' },
@@ -88,16 +91,23 @@ function PartyEditor({ code }: { code: string }) {
   const myName = nickname.trim()
   // 퀘스트 선물은 주머니를 채워야 열려요
   const progress = useProgress(code)
-  useEffect(() => void refreshQuests(code), [code])
-  const locks: Record<string, string | undefined> = Object.fromEntries(
-    (
-      [
-        ['camera', 'photo'],
-        ['crown', 'game'],
-        ['ram', 'bless'],
-      ] as const
-    ).map(([item, id]) => [item, progress[id].done ? undefined : QUESTS.find((q) => q.id === id)!.todo]),
-  )
+  const dex = useFish((s) => dexCount(s.dex))
+  useEffect(() => {
+    void refreshQuests(code)
+    void refreshFish(code)
+  }, [code])
+  const locks: Record<string, string | undefined> = {
+    ...Object.fromEntries(
+      (
+        [
+          ['camera', 'photo'],
+          ['crown', 'game'],
+          ['ram', 'bless'],
+        ] as const
+      ).map(([item, id]) => [item, progress[id].done ? undefined : `퀘스트 선물이에요: ${QUESTS.find((q) => q.id === id)!.todo}`]),
+    ),
+    fish: dex === CATCH.length ? undefined : `낚시 도감을 다 채우면 받아요 (${dex}/${CATCH.length})`,
+  }
   const update = (patch: Partial<Look>) => setLooks((l) => ({ ...l, [gender]: { ...l[gender], ...patch } }))
   const color = (slot: Slot, label: string) => <Swatches label={label} value={look.colors[slot]} onChange={(v) => update({ colors: { ...look.colors, [slot]: v } })} />
 
@@ -224,7 +234,7 @@ function PartyEditor({ code }: { code: string }) {
           <div
             role="tablist"
             aria-label="꾸미기 항목"
-            className={css({ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '1', padding: '1', borderRadius: '14px' })}
+            className={css({ display: 'grid', gridTemplateColumns: '0.8fr 0.8fr 1.5fr 0.8fr 0.8fr 1.4fr', gap: '1', padding: '1', borderRadius: '14px' })}
             style={{ background: C.low, border: `1px solid ${C.outline}` }}
           >
             {TABS.map((t) => (
@@ -234,7 +244,15 @@ function PartyEditor({ code }: { code: string }) {
                 type="button"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={css({ paddingBlock: '6px', borderRadius: '10px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', transition: 'background 120ms ease-out' })}
+                className={css({
+                  paddingBlock: '6px',
+                  borderRadius: '10px',
+                  whiteSpace: 'nowrap',
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  transition: 'background 120ms ease-out',
+                })}
                 style={tab === t.id ? { background: C.accent, color: C.onAccent } : { color: C.muted }}
               >
                 {t.label}
@@ -267,8 +285,14 @@ function PartyEditor({ code }: { code: string }) {
                 {look.hat !== 'none' && color('hat', '모자 색')}
               </>
             )}
-            {tab === 'glasses' && (
-              <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
+            {tab === 'face' && (
+              <>
+                <Picks label="안경" options={GLASSES} value={look.glasses} onPick={(glasses) => update({ glasses })} look={(v) => ({ ...look, glasses: v })} crop="face" cols={4} />
+                {look.glasses !== 'none' && color('frame', look.glasses === 'driver' ? '선글라스 테 색' : '안경테 색')}
+                {look.glasses !== 'none' && color('lens', '렌즈 색')}
+                <Picks label="귀걸이" options={EARS} value={look.ear} onPick={(ear) => update({ ear })} look={(v) => ({ ...look, ear: v })} crop="ear" cols={4} />
+                {look.ear !== 'none' && color('ear', '귀걸이 색')}
+              </>
             )}
             {tab === 'top' && (
               <>
@@ -382,7 +406,7 @@ function Picks<T extends string>({
               key={o.id}
               type="button"
               aria-pressed={on}
-              onClick={() => (lock ? toast(`퀘스트 선물이에요: ${lock}`, 'info') : onPick(o.id))}
+              onClick={() => (lock ? toast(lock, 'info') : onPick(o.id))}
               className={css({
                 display: 'flex',
                 flexDirection: 'column',

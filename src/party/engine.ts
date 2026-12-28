@@ -36,7 +36,7 @@ export type PartyState = {
   why: string
   penalty: number | null
 }
-type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true }
+type Input = { join?: string; leave?: true; to?: string; tooth?: number; spin?: true; num?: number; ms?: number; taps?: number; wheel?: true; pass?: true }
 
 type Store = {
   state: PartyState | null
@@ -207,6 +207,12 @@ function handle(id: string, v: Input) {
     if (s.phase === 'play' && s.d.turn === id) botTurn()
     return
   }
+  if (v.pass && s.phase === 'over' && s.losers.includes(id)) {
+    // 벌칙 면제권: 나만 빠져요. 아무도 안 남으면 룰렛이 '이번엔 통과!'에 멈춰요
+    const losers = s.losers.filter((l) => l !== id)
+    const why = `${s.players.find((p) => p.id === id)!.name}님은 면제권을 썼어요!`
+    return losers.length ? commit({ losers, why }) : commit({ phase: 'wheel', penalty: PENALTIES.length - 1, why: '면제권 사용!' })
+  }
   if (v.wheel && (s.phase === 'over' || s.phase === 'wheel')) {
     if (s.phase === 'over') commit({ phase: 'wheel', penalty: Math.floor(Math.random() * PENALTIES.length) })
     return
@@ -284,7 +290,10 @@ export function hear(raw: unknown) {
     heardAt = Date.now()
     // 늦게 도착한 같은 소식이면 시계를 건드리지 않아요
     if (state?.gid === m.s.gid && state.n === m.s.n) return
-    return show(m.s)
+    const out = inGame(store) && !m.s.players.some((p) => p.id === store.me!.id)
+    show(m.s)
+    if (out) party.setState({ notice: '방장이 이번 게임에서 뺐어요. 다시 참가할 수 있어요' })
+    return
   }
   if (!state || m?.gid !== state.gid) return
   if (m.k === 'end') return party.setState({ state: null, notice: inGame(store) ? '방장이 게임을 끝냈어요' : '' })
@@ -330,12 +339,16 @@ export function join() {
 const BOTS = ['양순봇', '구름봇', '보리봇']
 export function addBot() {
   const s = now()
-  const n = s.players.filter((p) => p.bot).length
-  if (n < BOTS.length && s.players.length < MAX_PLAYERS) commit({ players: [...s.players, { id: `bot${n}`, name: BOTS[n], bot: true }] })
+  // 가운데 로봇을 빼고 다시 넣어도 번호가 겹치지 않게 빈 번호를 찾아요
+  const n = BOTS.findIndex((_, i) => !s.players.some((p) => p.id === `bot${i}`))
+  if (n >= 0 && s.players.length < MAX_PLAYERS) commit({ players: [...s.players, { id: `bot${n}`, name: BOTS[n], bot: true }] })
 }
-export function dropBot() {
-  const bots = now().players.filter((p) => p.bot)
-  if (bots.length) commit({ players: now().players.filter((p) => p !== bots.at(-1)) })
+/** 방장: 로봇이든 친구든 이번 게임에서 빼요 (모이는 중에만) */
+export function dropPlayer(id: string) {
+  const s = party.getState()
+  if (!isHost(s) || s.state!.phase !== 'lobby' || id === s.state!.host) return
+  secret.waiting = secret.waiting.filter((p) => p.id !== id)
+  commit({ players: s.state!.players.filter((p) => p.id !== id) })
 }
 const welcome = () => {
   const { players } = now()

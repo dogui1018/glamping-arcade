@@ -1,5 +1,5 @@
 /** 맵 스팟 (화면정의서 S-01~S-05). 좌표는 3D 캠프 바닥 (x: 오른쪽, z: 화면 앞쪽) */
-export type SpotId = 'info' | 'photo' | 'tent' | 'arcade' | 'gate' | 'fire' | 'sheep' | 'fish' | 'boom'
+export type SpotId = 'info' | 'photo' | 'tent' | 'arcade' | 'gate' | 'fire' | 'sheep' | 'fish' | 'bell'
 export type Spot = {
   id: SpotId
   screenId: string
@@ -19,5 +19,5 @@ export const SPOTS: Spot[] = [
   { id: 'fire', screenId: 'S-06', title: '모닥불', prompt: '마시멜로 굽기', x: 0, z: 2.7 },
   { id: 'sheep', screenId: 'S-07', title: '붉은 양 동상', prompt: '복순이와 이야기하기', x: -3.4, z: 14.6 },
   { id: 'fish', screenId: 'S-08', title: '낚시터', prompt: '낚시하기', x: 18.2, z: 6 },
-  { id: 'boom', screenId: 'S-09', title: '폭죽 발사대', prompt: '폭죽 쏘기', x: 4.7, z: 13.7 },
+  { id: 'bell', screenId: 'S-09', title: '제야의 종', prompt: '종 치고 소원 적기', x: 5.6, z: 13.9 },
 ]

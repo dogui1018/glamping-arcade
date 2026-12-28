@@ -1,5 +1,5 @@
 import { PENALTIES } from '@/party/games'
-import { CATCH, type Kind } from './fishing'
+import { CATCH, LOOT, type Kind, type Loot } from './fishing'
 
 /** 새해 운세 */
 export const FORTUNES: [string, string][] = [
@@ -19,11 +19,19 @@ export const FORTUNES: [string, string][] = [
 export const LUCKY = ['빨간 양말', '따뜻한 코코아', '마지막 고기 한 점', '카라반 창가 자리', '친구의 농담', '구운 마시멜로', '새 칫솔', '호숫가 산책', '단체 사진', '귤 한 봉지']
 
 /** 자랑 카드. 글 대신 짧은 부호로 보내고, 받는 쪽에서 그림이 있는 카드로 그려요 (src/three/bubble.ts) */
-export type Brag = { type: 'fish'; kind: Kind; cm: number } | { type: 'roast'; level: number } | { type: 'luck'; fortune: number; item: number }
+export type Brag = { type: 'fish'; kind: Kind; cm: number } | { type: 'roast'; level: number } | { type: 'luck'; fortune: number; item: number } | { type: 'loot'; loot: Loot }
 
 const MARK = '\u0001' // 채팅으로는 칠 수 없는 글자라서 보통 말과 섞이지 않아요
 export const packBrag = (b: Brag) =>
-  MARK + (b.type === 'fish' ? ['fish', CATCH.findIndex((c) => c.kind === b.kind), b.cm] : b.type === 'roast' ? ['roast', b.level, 0] : ['luck', b.fortune, b.item]).join(':')
+  MARK +
+  (b.type === 'fish'
+    ? ['fish', CATCH.findIndex((c) => c.kind === b.kind), b.cm]
+    : b.type === 'roast'
+      ? ['roast', b.level, 0]
+      : b.type === 'loot'
+        ? ['loot', LOOT.findIndex((l) => l.id === b.loot), 0]
+        : ['luck', b.fortune, b.item]
+  ).join(':')
 
 /** 남이 보낸 값이라 범위를 확인해요. 자랑이 아니면 null */
 export function readBrag(text: string): Brag | null {
@@ -34,6 +42,7 @@ export function readBrag(text: string): Brag | null {
   if (type === 'fish' && CATCH[a] && b < 200) return { type, kind: CATCH[a].kind, cm: b }
   if (type === 'roast' && a < 4) return { type, level: a }
   if (type === 'luck' && FORTUNES[a] && LUCKY[b]) return { type, fortune: a, item: b }
+  if (type === 'loot' && LOOT[a]) return { type, loot: LOOT[a].id }
   return null
 }
 
@@ -57,6 +66,7 @@ const ROAST_SAY = [
 export function bragText(b: Brag): { title: string; line: string } {
   if (b.type === 'fish') return { title: `${CATCH.find((c) => c.kind === b.kind)!.name}${b.cm ? ` ${b.cm}cm` : ''}`, line: FISH_SAY[b.kind] }
   if (b.type === 'roast') return { title: ROAST_SAY[b.level][0], line: ROAST_SAY[b.level][1] }
+  if (b.type === 'loot') return { title: LOOT.find((l) => l.id === b.loot)!.name, line: b.loot === 'pass' ? '나는 벌칙 안 받는다!' : '보물상자에서 나왔어요' }
   return { title: `새해 운세 ${FORTUNES[b.fortune][0]}`, line: `행운은 ${LUCKY[b.item]}` }
 }
 
@@ -68,5 +78,7 @@ export const ALL_WORDS = [
   ...FORTUNES.flat(),
   ...LUCKY,
   ...PENALTIES,
+  ...LOOT.map((l) => l.name),
+  '나는벌칙안받는다보물상자에서나왔어요오늘의월척',
   '새해 운세 행운은 물건 · 0123456789cm?!…',
 ].join('')

@@ -4,7 +4,7 @@
  */
 export type PersonId = 'mina' | 'jun' | 'hiker' | 'driver' | 'elfa' | 'elfb' | 'witch'
 /** 색을 바꿀 수 있는 부위. top2는 소매나 치마 같은 포인트 */
-export const SLOTS = ['hair', 'hat', 'top', 'top2', 'bottom', 'shoes', 'bag'] as const
+export const SLOTS = ['hair', 'hat', 'top', 'top2', 'bottom', 'shoes', 'bag', 'frame', 'lens', 'ear'] as const
 export type Slot = (typeof SLOTS)[number]
 export const PALETTE = {
   black: { label: '검정', hex: '#34343f' },
@@ -26,12 +26,13 @@ export const PALETTE = {
 export type ColorId = '' | keyof typeof PALETTE
 export type Look = {
   head: PersonId
-  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram'
+  hat: 'none' | 'hiker' | 'jun' | 'mina' | 'elfa' | 'witch' | 'crown' | 'ram' | 'fish'
   glasses: 'none' | 'mina' | 'witch' | 'driver'
   top: PersonId
   bottom: PersonId
   bag: 'none' | 'cat' | 'sheep' | 'hiker'
   neck: 'none' | 'camera'
+  ear: 'none' | 'stud' | 'hoop' | 'big' | 'star' | 'drop' | 'pierce'
   /** 부위별 색. 빈 글자면 원래 색이에요. 피부, 얼굴, 단추 같은 작은 장식은 바뀌지 않아요 */
   colors: Record<Slot, ColorId>
   /** 2부터는 머리와 캡이 나뉘어 있어요 */
@@ -57,6 +58,7 @@ export const HATS: Option<Look['hat']>[] = [
   { id: 'witch', label: '마녀 모자' },
   { id: 'crown', label: '왕관' },
   { id: 'ram', label: '붉은 양 모자' },
+  { id: 'fish', label: '물고기 모자' },
 ]
 export const GLASSES: Option<Look['glasses']>[] = [
   { id: 'none', label: '없음' },
@@ -91,8 +93,18 @@ export const NECKS: Option<Look['neck']>[] = [
   { id: 'camera', label: '카메라 목걸이' },
 ]
 
-const NO_COLORS: Record<Slot, ColorId> = { hair: '', hat: '', top: '', top2: '', bottom: '', shoes: '', bag: '' }
-const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', neck: 'none', colors: NO_COLORS, v: 2 } as const
+export const EARS: Option<Look['ear']>[] = [
+  { id: 'none', label: '없음' },
+  { id: 'stud', label: '작은 보석' },
+  { id: 'hoop', label: '작은 링' },
+  { id: 'big', label: '큰 링' },
+  { id: 'star', label: '별 귀걸이' },
+  { id: 'drop', label: '진주 귀걸이' },
+  { id: 'pierce', label: '귀 위 피어싱' },
+]
+
+const NO_COLORS = Object.fromEntries(SLOTS.map((k) => [k, ''])) as Record<Slot, ColorId>
+const PLAIN = { hat: 'none', glasses: 'none', bag: 'none', neck: 'none', ear: 'none', colors: NO_COLORS, v: 2 } as const
 
 /** 미리 만들어 둔 모습 (남2·여2). 처음 들어온 친구의 시작 모습과 로봇, 예시 영화에 써요 */
 const PARTY = {
@@ -129,8 +141,9 @@ export function randomLook(g: Gender): Look {
   return {
     v: 2,
     head: pick(HEADS.filter((h) => MALE_HEADS.includes(h.id) === (g === '남'))).id,
-    hat: pick(HATS.filter((h) => h.id !== 'crown' && h.id !== 'ram')).id, // 보상은 직접 얻어야 해요
+    hat: pick(HATS.filter((h) => !['crown', 'ram', 'fish'].includes(h.id))).id, // 보상은 직접 얻어야 해요
     neck: 'none',
+    ear: Math.random() < 0.6 ? 'none' : pick(EARS).id,
     glasses: Math.random() < 0.5 ? 'none' : pick(GLASSES).id,
     top: pick(TOPS).id,
     bottom: pick(BOTTOMS).id,
@@ -156,6 +169,7 @@ export function normalizeLook(id: PartyId, raw: unknown): Look {
     top: one(TOPS, r.top, d.top),
     bottom: one(BOTTOMS, r.bottom, d.bottom),
     neck: one(NECKS, r.neck, 'none'),
+    ear: one(EARS, r.ear, 'none'),
     bag: one(BAGS, old[String(r.bag)] ?? r.bag, 'none'),
     colors: Object.fromEntries(SLOTS.map((k) => [k, typeof c[k] === 'string' && (c[k] as string) in PALETTE ? c[k] : ''])) as Record<Slot, ColorId>,
   }

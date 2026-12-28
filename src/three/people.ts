@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { PALETTE, type ColorId, type Look, type PersonId } from '@/characters/look'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { makeBag } from './bags'
-import { makeCamera, makeCrown, makeRamHat } from './prizes'
+import { makeEarrings } from './earrings'
+import { makeCamera, makeCrown, makeFishHat, makeRamHat } from './prizes'
 
 /** KayKit(CC0) 캐릭터. 뼈대가 모두 같아서 머리·모자·옷·바지를 서로 바꿔 입힐 수 있어요. */
 export const PEOPLE = {
@@ -26,6 +27,22 @@ export const CELLS: Record<PersonId, { hair: Cell; hat?: Cell; top?: Cell; top2?
   elfa: { hair: [1, 0], hat: [0, 1], top: [0, 1], top2: [0, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
   elfb: { hair: [1, 2], bottom: [6, 2], shoes: [0, 1], pants: '#0a8a5a' },
   witch: { hair: [1, 0], hat: [1, 1], top: [1, 2], top2: [0, 1], bottom: [7, 0], shoes: [6, 0], pants: '#6b5d53' },
+}
+/** 안경 모델의 테와 (색칠된) 렌즈 칸. 투명한 유리는 따로 물들여요 */
+const GLASS_CELLS: Partial<Record<PersonId, { frame: Cell[]; lens?: Cell }>> = {
+  mina: {
+    frame: [
+      [5, 0],
+      [3, 0],
+    ],
+  },
+  witch: {
+    frame: [
+      [3, 0],
+      [3, 2],
+    ],
+  },
+  driver: { frame: [[6, 2]], lens: [2, 0] },
 }
 /** 이 상의에 포인트 색을 따로 고를 수 있는지 */
 export const hasTop2 = (id: PersonId) => !!CELLS[id].top2
@@ -99,6 +116,19 @@ function paint(src: THREE.Material, list: Paint[]) {
   painted.set(key, m)
   return m
 }
+const tinted = new Map<string, THREE.Material>()
+/** 투명한 안경알에 색을 넣어요 */
+function tint(src: THREE.Material, hex: string) {
+  if (!hex) return src
+  let m = tinted.get(hex)
+  if (!m) {
+    m = src.clone()
+    ;(m as THREE.MeshStandardMaterial).color.set(hex)
+    m.opacity = 0.5
+    tinted.set(hex, m)
+  }
+  return m
+}
 const ink = (id: ColorId) => (id ? PALETTE[id].hex : '')
 
 /** 서로 이어진 조각끼리 묶어요. 돌려주는 함수에 점 번호를 넣으면 그 점이 속한 조각 번호가 나와요 */
@@ -124,12 +154,47 @@ function islands(geo: THREE.BufferGeometry) {
   return find
 }
 
+/** 요정 귀를 가진 머리. 귀를 떼고 다른 캐릭터의 사람 귀를 달아요 */
+const ELF: PersonId[] = ['elfa', 'elfb']
+let earGeo: THREE.BufferGeometry | null = null
+/** 떨어진 조각 가운데 양옆 귀만 골라요 */
+const earOf = (geo: THREE.BufferGeometry) => {
+  const pos = geo.attributes.position
+  const find = islands(geo)
+  const near = new Map<number, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const r = find(i)
+    const y = pos.getY(i)
+    near.set(r, y < 1.34 || y > 1.7 || Math.abs(pos.getZ(i)) > 0.1 ? 0 : Math.min(near.get(r) ?? 9, Math.abs(pos.getX(i))))
+  }
+  return (i: number) => near.get(find(i))! > 0.3
+}
+const keepOnly = (geo: THREE.BufferGeometry, want: (i: number) => boolean) => {
+  const ix = geo.index!
+  const keep: number[] = []
+  for (let i = 0; i < ix.count; i += 3) if (want(ix.getX(i))) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2))
+  geo.setIndex(keep)
+}
+const humanEars = (head: THREE.BufferGeometry) => {
+  if (!earGeo) {
+    const ear = earOf(head)
+    earGeo = head.clone()
+    keepOnly(earGeo, ear)
+  }
+  return earGeo
+}
+
 /** 원본 모델에서 어색한 곳을 다듬어요 (한 번만) */
 function tidy(id: PersonId, geo: THREE.BufferGeometry) {
   if (geo.userData.tidy) return
   geo.userData.tidy = true
   const pos = geo.attributes.position
   const uv = geo.attributes.uv
+  // 모두 같은 사람 귀로. 한쪽에만 달려 있던 링도 떼요 (귀걸이는 따로 골라요)
+  if (ELF.includes(id) || id === 'mina') {
+    const ear = earOf(geo)
+    keepOnly(geo, (i) => !ear(i) || (id === 'mina' && Math.floor(uv.getX(i) * 8) === 0))
+  }
   if (id === 'driver') {
     // 턱과 옆머리의 어두운 피부색(수염 자국)을 보통 피부색으로
     for (let i = 0; i < uv.count; i++) if (uv.getX(i) < 0.125 && uv.getY(i) < 0.25) uv.setXY(i, 0.035, 0.05 + (2.2 - pos.getY(i)) * 0.11)
@@ -274,9 +339,16 @@ export class Person {
       [look.bottom, ['LegLeft', 'LegRight'], [...dye(at(look.bottom).bottom, ink(c.bottom)), ...dye(at(look.bottom).shoes, ink(c.shoes))]],
     ]
     const hatAt = want.length
-    const prizeHat = look.hat === 'crown' || look.hat === 'ram' ? look.hat : null
-    if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram') want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
-    if (look.glasses !== 'none') want.push([look.glasses, ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'], []])
+    const prizeHat = look.hat === 'crown' || look.hat === 'ram' || look.hat === 'fish' ? look.hat : null
+    if (look.hat !== 'none' && look.hat !== 'crown' && look.hat !== 'ram' && look.hat !== 'fish')
+      want.push([look.hat, HAS_CAP.includes(look.hat) ? ['Head'] : ['Hat'], dye(at(look.hat).hat, ink(c.hat))])
+    if (look.glasses !== 'none')
+      want.push([
+        look.glasses,
+        ['Glasses', 'Glasses_1', 'Glasses_2', 'Sunglasses'],
+        [...(GLASS_CELLS[look.glasses]?.frame ?? []).flatMap((f) => dye(f, ink(c.frame))), ...dye(GLASS_CELLS[look.glasses]?.lens, ink(c.lens))],
+      ])
+    const earAt = ELF.includes(look.head) ? want.push(['driver', ['Head'], []]) - 1 : -1
     if (look.bag === 'hiker') want.push(['hiker', ['Backpack'], dye(at('hiker').bag, ink(c.bag))])
     const turn = ++this.turn
     const sources = await Promise.all(want.map(([id]) => loadGlb(`chars/${id}`)))
@@ -301,13 +373,15 @@ export class Person {
           let bone: THREE.Object3D | null = src.parent
           while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent
           const m = src.clone()
+          if (part === 'Sunglasses') m.material = paint(src.material as THREE.Material, paints)
           m.castShadow = true
           bones.get(bone?.name ?? 'head')?.add(m)
           return
         }
         if (part === 'Head') tidy(id, src.geometry)
         let geo = src.geometry
-        if (part === 'Head') {
+        if (i === earAt) geo = humanEars(geo)
+        else if (part === 'Head') {
           const two = HAS_CAP.includes(id)
           const isCap = i === hatAt && look.hat === id
           // 원래 짝인 캡이면 머리를 누르지 않아도 딱 맞아요
@@ -315,7 +389,10 @@ export class Person {
           if (two) geo = split(geo, isCap ? 'cap' : fits ? 'hair' : 'bare')
           if (!isCap && !fits) geo = underHat(id, geo)
         }
-        const m = new THREE.SkinnedMesh(geo, (src.material as THREE.MeshStandardMaterial).map ? paint(src.material as THREE.Material, paints) : (src.material as THREE.Material))
+        const m = new THREE.SkinnedMesh(
+          geo,
+          (src.material as THREE.MeshStandardMaterial).map ? paint(src.material as THREE.Material, paints) : tint(src.material as THREE.Material, ink(c.lens)),
+        )
         m.name = src.name
         m.castShadow = true
         m.receiveShadow = true
@@ -337,7 +414,8 @@ export class Person {
         }
         if (part === 'Body' && (look.bag === 'cat' || look.bag === 'sheep')) hang('chest', makeBag(look.bag, ink(c.bag)))
         if (part === 'Body' && look.neck === 'camera') hang('chest', makeCamera())
-        if (part === 'Head' && prizeHat && id === look.head) hang('head', prizeHat === 'crown' ? makeCrown(ink(c.hat)) : makeRamHat(ink(c.hat)))
+        if (part === 'Head' && i === 0 && look.ear !== 'none') hang('head', makeEarrings(look.ear, ink(c.ear), look.head === 'witch'))
+        if (part === 'Head' && i === 0 && prizeHat && id === look.head) hang('head', { crown: makeCrown, ram: makeRamHat, fish: makeFishHat }[prizeHat](ink(c.hat)))
       })
     })
   }

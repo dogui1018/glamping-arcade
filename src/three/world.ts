@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { BODY_FONT, TITLE_FONT } from '@/config/fonts'
+import type { Wish } from './bell'
+import { heatAt, readFish, readRoast, type FishNews, type RoastNews } from '@/game/together'
+import { Sparkler } from './sparkler'
 import { gameStore, type WindowId } from '@/game/store'
 import { SPOTS, type SpotId } from '@/game/spots'
 import type { Look } from '@/characters/look'
 import type { Motion } from '@/room/live'
-import { fishing } from '@/game/fishing'
+import { fishing, type Kind } from '@/game/fishing'
 import { party } from '@/party/engine'
 import { scene3d } from '@/game/scene3d'
 import { buildCamp } from './camp'
@@ -30,12 +33,31 @@ const SEATS: { x: number; z: number; rot: number; clip: ClipName }[] = [
 ]
 export type Friend = { id: string; nickname: string; look: Look }
 
-export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle'
+export type Emote = 'Waving' | 'Cheering' | 'Sit_Floor_Idle' | 'Sparkler'
+/** 폭죽을 든 동안의 몸짓 */
+const clipOf = (e: string): ClipName => (e === 'Sparkler' ? 'Cheering' : e === 'Bell' ? 'Idle_A' : (e as ClipName))
+
+/** 낚시와 마시멜로 자리. 먼저 온 친구를 피해 옆자리에 서요 */
+type Seat = [x: number, z: number]
+const FISH_SEATS: Seat[] = [18.2, 20.3, 22.4, 16.3, 24.2].map((x) => [x, 5.25])
+const BELL_SEATS: Seat[] = [
+  [6.2, 14.35],
+  [4.7, 13.2],
+  [7.5, 15.6],
+  [6, 16],
+]
+const FIRE_SEATS: Seat[] = [
+  [2.5, 0.35],
+  [-2.5, 0.35],
+  [1.8, -1.95],
+  [-1.8, -1.95],
+  [0, -2.75],
+]
 export type Stage = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; update: (dt: number) => void }
 export type World = {
   dispose: () => void
   emote: (c: Emote) => void
-  setFriends: (list: Friend[]) => void
+  setFriends: (list: Friend[], myId: string) => void
   /** 지금 내 위치와 움직임 (친구들에게 보낼 것) */
   mine: () => Motion
   /** 친구가 움직였어요. 아직 모르는 친구면 false */
@@ -44,10 +66,17 @@ export type World = {
   jump: (id?: string) => void
   /** 머리 위 말풍선. id가 없으면 나 */
   say: (text: string, id?: string) => void
-  /** 폭죽 쏘기 */
+  /** 옆 친구의 낚시나 마시멜로 상황 */
+  friendDoing: (id: string, act: 'fish' | 'roast', text: string) => void
+  /** 제야의 종 치기 */
+  ring: () => void
+  setWishes: (list: Wish[]) => void
+  /** 축하 폭죽 */
   boom: () => void
   /** 퀘스트 진행: 내 복주머니(0~1), 모두 채운 친구들, 황금 양 */
   setQuests: (q: { pouches: number[]; stars: string[]; me?: string; golden: boolean }) => void
+  /** 선착장 간판에 걸 오늘의 월척 */
+  setTrophy: (top: { nickname: string; kind: Kind; cm: number } | null) => void
   /** 미니게임 무대. 있으면 캠프 대신 무대를 그려요 */
   setStage: (s: Stage | null) => void
   /** 미니맵에 그릴 위치들 */
@@ -91,6 +120,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   type Buddy = {
     rod?: Angler
     stick?: Skewer
+    spark?: Sparkler
+    fish?: FishNews
+    roast?: RoastNews & { at: number }
     air?: number
     hop?: number
     key: string
@@ -143,6 +175,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     f.rod = undefined
     f.stick?.dispose()
     f.stick = undefined
+    f.spark?.dispose()
+    f.spark = f.fish = f.roast = undefined
   }
   const sitDown = (f: Buddy) => {
     if (!f.person) return
@@ -155,7 +189,9 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     tagFor(f, false)
     f.tag!.position.set(s.x, f.person.root.position.y + (sit ? 2.1 : 2.95), s.z)
   }
-  const setFriends = (list: Friend[]) => {
+  let myId = ''
+  const setFriends = (list: Friend[], me: string) => {
+    myId = me
     const seats = list.slice(0, SEATS.length)
     for (const [id, f] of friends) {
       if (seats.some((m, i) => m.id === id && f.key === JSON.stringify([m, i]))) continue
@@ -236,22 +272,29 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
         p.root.rotation.y = f.heading
         if (f.air > 0) hop(p)
         else if (walking) p.play(speed > SPEED * 0.75 || gap > 1.2 ? 'Running_A' : 'Walking_A', { speed: speed > SPEED * 0.75 ? 0.95 : 1 })
-        else p.play(m.e === 'Roasting' ? 'Fishing_Idle' : ((m.e as ClipName | undefined) ?? 'Idle_A'))
+        else if (m.e === 'Roasting') p.play(f.roast?.state === 'done' && f.roast.heat >= 0.55 && f.roast.heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
+        else if (m.e !== 'Fishing_Idle') p.play(m.e ? clipOf(m.e) : 'Idle_A') // 낚시 동작은 낚싯대가 맡아요
         at.y += (camp.heightAt(at.x, at.z) - at.y) * Math.min(1, dt * 12)
         at.y += f.hop
         // 낚시하는 친구는 낚싯대를 들고 있어요
         if (m.e === 'Fishing_Idle' && !walking) {
           f.rod ??= new Angler(scene, p)
-          f.rod.aim(at.x, at.z, f.heading)
-          f.rod.set('wait', { wait: 60 })
+          f.rod.aim(at.x, at.z, Math.PI)
+          f.rod.set(f.fish?.step ?? 'wait', { wait: 6, kind: f.fish?.kind, cm: f.fish?.cm })
+          f.rod.open(f.fish?.loot ?? null)
         } else if (m.e === 'Roasting' && !walking) f.stick ??= new Skewer(scene, p)
+        else if (m.e === 'Sparkler' && !walking) f.spark ??= new Sparkler(scene, p)
         else putAway(f)
         f.tag?.position.set(at.x, at.y + (m.e === 'Sit_Floor_Idle' && !walking ? 2.2 : 2.95), at.z)
       }
       p.update(dt)
       if (f.tag) f.tag.visible = !place || live.has(id) // 다가간 장면에서는 쉬는 친구 이름표를 숨겨요
       f.rod?.update(dt, t)
-      f.stick?.update(dt, t, 0.35, 'roasting')
+      if (f.stick) {
+        const r = f.roast
+        f.stick.update(dt, t, !r ? 0.35 : r.state === 'roasting' ? heatAt((now - r.at) / 1000, r.speed) : r.state === 'ready' ? 0 : r.heat, r?.state ?? 'roasting')
+      }
+      f.spark?.update(dt, t)
     })
   }
   /** 나무나 물에 닿기 바로 전 자리 */
@@ -328,6 +371,8 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   let stage: Stage | null = null
   let dead = false
   let emoting: Emote | null = null
+  let mySpark: Sparkler | null = null
+  let seat: Seat | null = null
   let pace = 1
   let vx = 0
   let vz = 0
@@ -376,50 +421,98 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
   /** 스팟을 열면 그 자리로 다가가요. 낚시는 선착장 끝에 서서 호수를 봐요 */
   const aim3 = new THREE.Vector3()
   const [toEye, toAim] = [new THREE.Vector3(), new THREE.Vector3()]
+  /** 같은 일을 하고 있는 친구들 */
+  const doing = (e: string) => [...live].filter(([id, l]) => l.m.e === e && friends.has(id))
+  const pickSeat = (e: string, seats: Seat[]): Seat => {
+    const taken = doing(e)
+    const free = seats.filter(([x, z]) => !taken.some(([, l]) => Math.hypot(l.m.x - x, l.m.z - z) < 1.1))
+    return free[0] ?? seats[Math.floor(Math.random() * seats.length)]
+  }
+  /** 둘이 동시에 같은 자리를 골랐으면 한 명만 옮겨요 */
+  const keepSeat = (e: string, seats: Seat[]) => {
+    const clash = seat && doing(e).some(([id, l]) => id < myId && Math.hypot(l.m.x - seat![0], l.m.z - seat![1]) < 0.6)
+    if (!seat || (clash && since < 6)) seat = pickSeat(e, seats)
+    return seat
+  }
   let place: SpotId | null = null
   let since = 0
+  /** 내가 종을 친 뒤 지난 시간 */
+  let struck = 99
   const closeUp = (dt: number, open: WindowId | null) => {
     const next = open === 'fish' || (open && open in CLOSEUP) ? (open as SpotId) : null
     if (next !== place) {
       const from = place
       place = next
       since = 0
-      emoting = null
+      seat = null
+      if (next) emoting = null
       angling = next === 'fish'
       rod.show(angling)
       skewer.show(next === 'fire')
       camp.sign.visible = next !== 'fire' // 표지판이 모닥불을 가려요
       if (angling) fishing.setState({ step: 'ready' })
       if (next === 'fire') scene3d.setState({ heat: 0, roast: 'ready' })
-      if (from) me.play('Idle_A')
+      if (from && !emoting) me.play('Idle_A')
     }
     since += dt
+    struck += dt
     zoom += ((place ? 1 : 0) - zoom) * (1 - Math.exp(-4 * dt))
     if (!place) return
     let face = Math.PI
-    let [sx, sz] = [THREE.MathUtils.clamp(pos.x, 17, 19.6), 5.25]
+    let [sx, sz] = [pos.x, pos.z]
     if (place === 'fish') {
+      ;[sx, sz] = keepSeat('Fishing_Idle', FISH_SEATS)
+      // 같이 낚시하는 친구가 모두 보이게 카메라를 넓혀요
+      const xs = [sx, ...doing('Fishing_Idle').map(([, l]) => l.m.x)]
+      const [x0, x1] = [Math.min(...xs), Math.max(...xs)]
+      const [mid, wide] = [(x0 + x1) / 2, x1 - x0]
       const f = fishing.getState()
       const got = f.step === 'got'
       if (got) face = 0.45
       if (f.step === 'ready' || f.step === 'cast') rod.aim(pos.x, 5.25, Math.PI)
       rod.set(f.step, f)
-      toEye.set(...((got ? [pos.x + 0.4, 2.1, 11] : [pos.x + 4.4, 2.9, 9.6]) as [number, number, number]))
-      toAim.set(...((got ? [pos.x - 0.35, 1.55, 5.2] : [pos.x + 0.9, 1.25, 2.6]) as [number, number, number]))
+      rod.open(f.loot)
+      toEye.set(...((got ? [pos.x + 0.4, 2.1, 11] : [mid + 4.4 + wide * 0.25, 2.9 + wide * 0.16, 9.6 + wide * 0.85]) as [number, number, number]))
+      toAim.set(...((got ? [pos.x - 0.35, 1.55, 5.2] : [mid + 0.9, 1.25, 2.6]) as [number, number, number]))
     } else {
       const c = CLOSEUP[place]!
       ;[sx, sz, face] = [c.x, c.z, c.face]
       toEye.set(...c.eye)
       toAim.set(...c.look)
-      const { roast, heat, sealing } = scene3d.getState()
+      const { roast, heat, sealing, wishing } = scene3d.getState()
       if (place === 'fire') {
+        ;[sx, sz] = keepSeat('Roasting', FIRE_SEATS)
+        face = Math.atan2(-sx, -sz)
+        const party = doing('Roasting').length
+        if (party) {
+          // 모닥불에 둘러앉은 모두가 보이게
+          toEye.set(0.2, 2.7, 7.6)
+          toAim.set(0, 1.25, -0.6)
+        } else if (sx < 0) {
+          toEye.x = -0.5
+          toAim.x = -0.9
+        }
         const done = roast === 'done'
         me.play(done && heat >= 0.55 && heat < 0.8 ? 'Cheering' : 'Fishing_Idle')
         if (done) {
-          face = -0.2
-          toEye.set(1.3, 2.1, 5.4)
-          toAim.set(1.9, 1.6, 0.2)
+          face = sx > 0 ? -0.2 : 0.2
+          if (party) {
+            toEye.set(sx * 0.35, 2.4, 6.4)
+            toAim.set(sx * 0.45, 1.5, -0.6)
+          } else {
+            toEye.set(sx * 0.52, 2.1, 5.4)
+            toAim.set(sx * 0.76, 1.6, 0.2)
+          }
         }
+      } else if (place === 'bell') {
+        ;[sx, sz] = keepSeat('Bell', BELL_SEATS)
+        face = Math.atan2(8.7 - sx, 13 - sz)
+        // 소원을 적을 때는 소원 줄로 다가가요 (오른쪽은 글 쓰는 창이 가려요)
+        if (wishing) {
+          toEye.set(5.2, 2.05, 16)
+          toAim.set(6.55, 1.72, 10.7)
+        }
+        me.play(struck < 0.75 ? 'Interact' : struck < 3.4 ? 'Cheering' : 'Idle_A')
       } else if (place === 'photo') me.play(sealing ? 'Cheering' : since < 3 ? 'Waving' : 'Idle_A')
       else me.play((place === 'info' || place === 'gate') && since < 3 ? 'Waving' : 'Idle_A')
     }
@@ -482,6 +575,11 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     me.update(dt)
     if (angling) rod.update(dt, t)
     if (place === 'fire') skewer.update(dt, t)
+    if (emoting === 'Sparkler') (mySpark ??= new Sparkler(scene, me)).update(dt, t)
+    else if (mySpark) {
+      mySpark.dispose()
+      mySpark = null
+    }
     camp.chest.update(dt, t, Math.hypot(pos.x + 7.5, pos.z + 2) < 3.4)
     // 쓰다듬으면 붉은 양이 기분 좋게 통통 튀어요
     petted = scene3d.getState().fortune ? petted + dt : 0
@@ -630,12 +728,24 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       vx,
       vz,
       h: Math.atan2(Math.sin(heading), Math.cos(heading)),
-      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : (emoting ?? undefined),
+      e: angling ? 'Fishing_Idle' : place === 'fire' ? 'Roasting' : place === 'bell' ? 'Bell' : (emoting ?? undefined),
     }),
     emote: (c) => {
       emoting = c
-      me.play(c)
+      me.play(clipOf(c))
     },
+    friendDoing: (id, act, text) => {
+      const f = friends.get(id)
+      if (!f) return
+      if (act === 'fish') f.fish = readFish(text) ?? f.fish
+      const r = act === 'roast' ? readRoast(text) : null
+      if (r) f.roast = { ...r, at: performance.now() }
+    },
+    ring: () => {
+      camp.bell.ring()
+      if (place === 'bell') struck = 0
+    },
+    setWishes: (list) => camp.wishes.set(list),
     jump,
     say,
     setQuests: (q) => {
@@ -652,6 +762,7 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
       myTag.position.copy(at)
       scene.add(myTag)
     },
+    setTrophy: camp.trophy.set,
     setStage: (s) => {
       stage = s
     },
