@@ -21,8 +21,8 @@ export class LookAround {
   private tapped = { at: 0, x: 0, y: 0, moved: 0 }
   private off = new THREE.Vector3()
   private ball = new THREE.Spherical()
-  /** 캠핑장(walk)에서는 뒤까지, 다가간 장면(place)과 미니게임 무대(stage)에서는 옆까지 돌아가요 */
-  mode: 'walk' | 'place' | 'stage' = 'walk'
+  /** 캠핑장(walk)에서는 뒤까지, 다가간 장면(place)에서는 옆까지 돌아가요 */
+  mode: 'walk' | 'place' = 'walk'
   constructor(
     private el: HTMLElement,
     /** 카메라를 움직이면 안 되는 때 */

@@ -407,7 +407,7 @@ export async function buildCamp(scene: THREE.Scene) {
     ]),
     3.2,
     3.3,
-    { rot: -0.12, block: 0.25 },
+    { rot: -0.6, block: 0.25 },
   )
   LAMPS.forEach(([x, z], i) => {
     glow('#ffc46b', 2.8, 0.75, { x, y: 3.45, z })
