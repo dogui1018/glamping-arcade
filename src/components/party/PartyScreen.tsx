@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { asApp, FullscreenButton, IconButton, PixelButton, frameStyle, toast } from '@/components/ui'
+import { asApp, FullscreenButton, IconButton, PixelButton, frameStyle, toast, useRoomIcon } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
@@ -44,6 +44,7 @@ import { Portrait } from './Portrait'
  * 왼쪽 무대에 내 3D 캐릭터가 서 있어요. 남자/여자를 고르고, 오른쪽에서 머리·모자·옷·가방과 색을 바꿔요.
  */
 export function PartyScreen({ code }: { code: string }) {
+  useRoomIcon(code)
   const hydrated = useSessionHydrated()
   if (!hydrated) return null
   return <PartyEditor code={code} />
@@ -583,7 +584,7 @@ function Swatches({ label, value, onChange }: { label: string; value: ColorId; o
           aria-checked={!value}
           onClick={() => onChange('')}
           className={css({ height: '36px', paddingInline: '12px', borderRadius: '18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' })}
-          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: C.accent, color: C.onAccent, border: '2px solid #FFD9A0' }}
+          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: '#B23F18', color: C.onAccent, border: '2px solid #FFD9A0' }}
         >
           원래 색
         </button>
