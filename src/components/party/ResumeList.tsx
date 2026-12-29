@@ -23,6 +23,8 @@ export function ResumeList({
   onResumed: () => void
 }) {
   const [who, setWho] = useState<Person | null>(null)
+  /** 처음이라고 했을 때 한 번 더 물어봐요. 다른 브라우저로 다시 온 친구가 새 사람이 되는 일이 잦아요 */
+  const [sure, setSure] = useState(false)
   if (who)
     return (
       <PinPad
@@ -38,6 +40,32 @@ export function ResumeList({
         cancel="다른 이름 고르기"
         onCancel={() => setWho(null)}
       />
+    )
+  if (sure)
+    return (
+      <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(22,13,7,0.78)', padding: '10px' })}>
+        <section
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="new-friend"
+          aria-describedby="new-friend-note"
+          style={frameStyle('dialog')}
+          className={css({ width: 'min(460px, 94vw)', color: 'cream', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px' })}
+        >
+          <h2 id="new-friend" className={css({ fontFamily: 'title', fontSize: '20px', color: 'spark', fontWeight: 400 })}>
+            새 캐릭터로 시작할까요?
+          </h2>
+          <p id="new-friend-note" className={css({ fontSize: '15px', lineHeight: 1.6, wordBreak: 'keep-all' })}>
+            카카오톡이나 다른 브라우저로 들어온 적이 있다면 내 이름을 골라 주세요. 새로 시작하면 전에 남긴 사진과 퀘스트가 이어지지 않아요.
+          </p>
+          <PixelButton autoFocus onClick={() => setSure(false)}>
+            내 이름 찾기
+          </PixelButton>
+          <PixelButton variant="secondary" onClick={onClose}>
+            정말 처음이에요
+          </PixelButton>
+        </section>
+      </div>
     )
   return (
     <div className={css({ position: 'fixed', inset: 0, zIndex: 80, display: 'grid', placeItems: 'center', bg: 'rgba(22,13,7,0.78)', padding: '10px' })}>
@@ -79,12 +107,12 @@ export function ResumeList({
                 <span className={css({ display: 'block', fontSize: '14px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
                   {p.nickname}
                 </span>
-                <span className={css({ display: 'block', fontSize: '11px', color: 'fg.muted' })}>{p.has_pin ? '이어서 하기' : '번호 없음'}</span>
+                <span className={css({ display: 'block', fontSize: '12px', color: 'fg.muted' })}>{p.has_pin ? '이어서 하기' : '번호 없음'}</span>
               </button>
             </li>
           ))}
         </ul>
-        <PixelButton variant={first ? 'primary' : 'secondary'} onClick={onClose}>
+        <PixelButton variant={first ? 'primary' : 'secondary'} onClick={() => (first ? setSure(true) : onClose())}>
           {first ? '아니요, 처음이에요' : '닫기'}
         </PixelButton>
       </section>

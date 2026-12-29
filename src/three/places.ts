@@ -11,7 +11,7 @@ export const CLOSEUP: Partial<Record<SpotId, { x: number; z: number; face: numbe
   fire: { x: 2, z: -1.85, face: 0, eye: [0, 2.5, 5.9], look: [0, 1.3, -1.6] },
   sheep: { x: -3.4, z: 14.6, face: -2.35, eye: [-1.7, 2.7, 19.4], look: [-3.5, 2, 13] },
   arcade: { x: 6.3, z: -2.9, face: 2.75, eye: [8.3, 2.5, 1.6], look: [8.3, 1.55, -5.6] },
-  tent: { x: -0.4, z: -5.9, face: 0.5, eye: [1, 2.7, 2.1], look: [0.6, 2, -9] },
+  tent: { x: -0.4, z: -5.9, face: 0.5, eye: [0.9, 2.6, -1.3], look: [0.6, 2, -9] },
   info: { x: 0.3, z: 12.6, face: 0, eye: [0.3, 2.6, 19.6], look: [0.3, 0.75, 10.4] },
   photo: { x: -8.1, z: -1.7, face: 0.3, eye: [-8.3, 2.1, 3.2], look: [-6.1, 1.6, -2.6] },
   bell: { x: 5.6, z: 13.5, face: 1.2, eye: [8.6, 2.6, 20.4], look: [6.7, 1.95, 13.4] },

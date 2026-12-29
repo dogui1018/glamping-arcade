@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { css } from 'styled-system/css'
-import { FullscreenButton, IconButton, PixelButton, frameStyle, toast } from '@/components/ui'
+import { asApp, FullscreenButton, IconButton, PixelButton, frameStyle, toast, useRoomIcon } from '@/components/ui'
 import { RotateOverlay } from '@/components/game/RotateOverlay'
 import {
   BAGS,
@@ -44,6 +44,7 @@ import { Portrait } from './Portrait'
  * 왼쪽 무대에 내 3D 캐릭터가 서 있어요. 남자/여자를 고르고, 오른쪽에서 머리·모자·옷·가방과 색을 바꿔요.
  */
 export function PartyScreen({ code }: { code: string }) {
+  useRoomIcon(code)
   const hydrated = useSessionHydrated()
   if (!hydrated) return null
   return <PartyEditor code={code} />
@@ -77,12 +78,21 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'bag', label: '가방·목걸이' },
 ]
 
+/** 앱을 켰을 때 처음 열린 주소가 꾸미기 화면인지. 캠핑장에서 꾸미러 온 것과 구별해요 */
+let firstScreen = typeof window !== 'undefined' && new URL(performance.getEntriesByType('navigation')[0]?.name ?? '/', location.origin).pathname.endsWith('/join')
+
 function PartyEditor({ code }: { code: string }) {
   const router = useRouter()
   const saved = useSession((s) => s.profile)
   const setProfile = useSession((s) => s.setProfile)
   // 캠핑장에 있다가 꾸미러 온 거면 뒤로 가기는 캠핑장으로
   const joined = useSession((s) => !!s.rooms[code] && !!s.profile?.nickname && isPartyId(s.profile.character))
+  // 홈 화면 아이콘이 꾸미기 화면을 기억하고 있어도, 이미 들어온 친구는 캠핑장으로 바로 가요
+  useEffect(() => {
+    if (firstScreen && joined && asApp()) router.replace(`/r/${code}`)
+    firstScreen = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [gender, setGender] = useState<Gender>(isPartyId(saved?.character) ? genderOf(saved.character) : '남')
   // 남자와 여자 모습을 따로 기억해서, 바꿨다가 돌아와도 꾸민 게 남아 있어요
   const [looks, setLooks] = useState<Record<Gender, Look>>(() => {
@@ -177,7 +187,7 @@ function PartyEditor({ code }: { code: string }) {
     >
       {/* 위쪽 줄 */}
       <header className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingBottom: '1' })}>
-        <IconButton icon="back" label={joined ? '캠핑장으로 돌아가기' : '처음으로'} size={34} onClick={() => router.push(joined ? `/r/${code}` : '/')} />
+        <IconButton icon="back" label={joined ? '캠핑장으로 돌아가기' : '처음으로'} size={38} onClick={() => router.push(joined ? `/r/${code}` : '/')} />
         <h1 className={css({ srOnly: true })}>캐릭터 꾸미기</h1>
         <input
           aria-label="내 이름 (닉네임)"
@@ -190,7 +200,7 @@ function PartyEditor({ code }: { code: string }) {
             minWidth: 0,
             borderRadius: '6px',
             paddingInline: '3',
-            height: '36px',
+            height: '40px',
             maxWidth: '340px',
             marginRight: 'auto',
             fontSize: '16px',
@@ -210,8 +220,8 @@ function PartyEditor({ code }: { code: string }) {
             내 번호
           </button>
         )}
-        <FullscreenButton style={{ height: 32, fontSize: 12 }} />
-        <PixelButton onClick={confirm} className={css({ height: '36px', fontSize: '15px', paddingInline: '18px', paddingBlock: '0', flexShrink: 0, whiteSpace: 'nowrap' })}>
+        <FullscreenButton style={{ height: 34 }} />
+        <PixelButton onClick={confirm} className={css({ height: '40px', fontSize: '15px', paddingInline: '18px', paddingBlock: '0', flexShrink: 0, whiteSpace: 'nowrap' })}>
           {joined ? '캠핑장으로' : '입장하기'}
         </PixelButton>
       </header>
@@ -293,7 +303,7 @@ function PartyEditor({ code }: { code: string }) {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 className={css({
-                  paddingBlock: '6px',
+                  height: '38px',
                   borderRadius: '7px',
                   whiteSpace: 'nowrap',
                   fontWeight: 700,
@@ -432,20 +442,22 @@ function PartyEditor({ code }: { code: string }) {
 }
 
 const smallBtn = css({
+  position: 'relative',
   paddingInline: '13px',
-  height: '32px',
+  height: '34px',
   color: '#FFF6E2',
   fontFamily: 'title',
-  fontSize: '12px',
+  fontSize: '13px',
   cursor: 'pointer',
   flexShrink: 0,
   _active: { transform: 'translateY(2px)' },
+  _after: { content: '""', position: 'absolute', inset: '-6px -3px' }, // 보이는 것보다 넓게 눌려요
 })
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className={css({ display: 'flex', flexDirection: 'column', gap: '1' })}>
-      <span className={css({ fontSize: '12px', fontWeight: 600 })} style={{ color: C.muted }}>
+      <span className={css({ fontSize: '13px', fontWeight: 600 })} style={{ color: C.muted }}>
         {label}
       </span>
       {children}
@@ -503,7 +515,7 @@ function Picks<T extends string>({
                 cursor: 'pointer',
                 wordBreak: 'keep-all',
               })}
-              style={on ? { background: C.highest, color: C.accent, border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
+              style={on ? { background: C.highest, color: '#A23A12', border: `2px solid ${C.accent}` } : { background: C.low, color: C.text, border: `2px solid ${C.outline}` }}
             >
               <span
                 className={css({
@@ -555,8 +567,8 @@ const TOP2: Partial<Record<Look['top'], string>> = {
 /** 색 고르기: 원래 색과 견본. 고른 부위만 바뀌어요 */
 function Swatches({ label, value, onChange }: { label: string; value: ColorId; onChange: (v: ColorId) => void }) {
   const dot = css({
-    width: '30px',
-    height: '30px',
+    width: '36px',
+    height: '36px',
     borderRadius: '50%',
     cursor: 'pointer',
     flexShrink: 0,
@@ -565,14 +577,14 @@ function Swatches({ label, value, onChange }: { label: string; value: ColorId; o
   })
   return (
     <Field label={`${label}: ${value ? PALETTE[value].label : '원래 색'}`}>
-      <div role="radiogroup" aria-label={label} className={css({ display: 'flex', flexWrap: 'wrap', gap: '7px', alignItems: 'center' })}>
+      <div role="radiogroup" aria-label={label} className={css({ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' })}>
         <button
           type="button"
           role="radio"
           aria-checked={!value}
           onClick={() => onChange('')}
-          className={css({ height: '30px', paddingInline: '10px', borderRadius: '15px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' })}
-          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: C.accent, color: C.onAccent, border: '2px solid #FFD9A0' }}
+          className={css({ height: '36px', paddingInline: '12px', borderRadius: '18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' })}
+          style={value ? { background: C.high, color: C.text, border: `2px solid ${C.outline}` } : { background: '#B23F18', color: C.onAccent, border: '2px solid #FFD9A0' }}
         >
           원래 색
         </button>

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession, useSessionHydrated } from '@/stores/session'
 import { css } from 'styled-system/css'
-import { PixelButton, SceneScreen, toast } from '@/components/ui'
+import { PixelButton, SceneScreen, toast, useRoomIcon } from '@/components/ui'
 import { gameStore, useGameStore } from '@/game/store'
 import { isPartyId } from '@/characters/look'
 import { memoryStore, useMemories } from '@/memories/local'
@@ -24,6 +24,7 @@ import { RotateOverlay } from './RotateOverlay'
 
 /** W-01 게임 화면: 3D 캠프 위에 React 조작 UI를 겹쳐요. */
 export function GameScreen({ code }: { code: string }) {
+  useRoomIcon(code)
   const hydrated = useSessionHydrated()
   const profile = useSession((s) => s.profile)
   const router = useRouter()

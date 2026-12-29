@@ -127,7 +127,7 @@ export function QuestCards({ code }: { code: string }) {
               <Pouch color={q.color} full={p.n / p.goal} />
               <div className={css({ flex: 1, minWidth: 0 })}>
                 <p className={css({ fontSize: '14px', fontWeight: 700 })}>{q.id === 'bless' ? `친구 ${p.goal}명에게 덕담 쓰기` : q.todo}</p>
-                <p className={css({ fontSize: '11px', color: 'fg.muted' })}>{p.done ? `받은 선물: ${q.reward}` : `${q.where} · 선물: ${q.reward}`}</p>
+                <p className={css({ fontSize: '13px', color: 'fg.muted' })}>{p.done ? `받은 선물: ${q.reward}` : `${q.where} · 선물: ${q.reward}`}</p>
               </div>
               <strong className={css({ fontFamily: 'title', fontSize: '15px', whiteSpace: 'nowrap' })} style={{ color: p.done ? '#FFC55C' : undefined }}>
                 {p.done ? '완료!' : `${p.n}/${p.goal}`}
@@ -255,10 +255,10 @@ function BlessHud({ code, onBack }: { code: string; onBack: () => void }) {
                         crop="head"
                         className={css({ height: '42px', width: '42px', marginInline: 'auto', display: 'block' })}
                       />
-                      <span className={css({ display: 'block', fontSize: '12px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
+                      <span className={css({ display: 'block', fontSize: '13px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
                         {f.nickname}
                       </span>
-                      <span className={css({ display: 'block', fontSize: '10px', opacity: 0.85 })}>{wrote[f.id] ? '봉인함' : '아직'}</span>
+                      <span className={css({ display: 'block', fontSize: '12px', opacity: 0.9 })}>{wrote[f.id] ? '봉인함' : '아직'}</span>
                     </button>
                   )
                 })}

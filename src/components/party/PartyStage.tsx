@@ -7,13 +7,15 @@ import type { Stage } from '@/three/stage'
 
 const btn = css({
   paddingInline: '10px',
-  paddingBlock: '1',
+  position: 'relative',
+  height: '34px',
+  _after: { content: '""', position: 'absolute', inset: '-5px -2px' }, // 보이는 것보다 넓게 눌려요
   borderRadius: '8px',
   fontSize: '12px',
   fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
-  '@media (max-width: 760px)': { paddingInline: '6px', fontSize: '11px' },
+  '@media (max-width: 760px)': { paddingInline: '7px' },
   bg: 'rgba(74,46,28,0.92)',
   color: '#FFF4DC',
   border: '1.5px solid #D9A75F',

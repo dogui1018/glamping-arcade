@@ -1,3 +1,4 @@
+import { keptSound } from './ahead'
 import { FINALE, type Film } from './film'
 
 /** 영화 음악. 16초짜리 조각을 마디에 맞춰 이어 틀고, 마무리에서 끝 곡으로 넘어가요. (scripts/make_movie_music.py) */
@@ -23,9 +24,9 @@ const buffers = new Map<Name, Promise<AudioBuffer>>()
 function load(ac: AudioContext, name: Name) {
   let p = buffers.get(name)
   if (!p) {
-    p = fetch(name === 'night' ? '/sound/night.mp3' : `/movie/${name}.mp3`)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`음악 응답 ${r.status}`))))
-      .then((b) => ac.decodeAudioData(b))
+    const url = name === 'night' ? '/sound/night.mp3' : `/movie/${name}.mp3`
+    const ready = keptSound(url)
+    p = (ready ? Promise.resolve(ready) : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`음악 응답 ${r.status}`))))).then((b) => ac.decodeAudioData(b))
     buffers.set(name, p)
     p.catch(() => buffers.delete(name))
   }
