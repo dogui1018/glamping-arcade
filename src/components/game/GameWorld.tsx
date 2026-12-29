@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAhead } from '@/movie/ahead'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css'
 import { PARTY_IDS, defaultLook, isPartyId, normalizeLook, type Look } from '@/characters/look'
@@ -302,6 +303,9 @@ export function GameWorld({ code, me }: { code: string; me: Profile }) {
 
   const wishes = useWishes((s) => s.list)
   useEffect(() => world?.setWishes(wishes), [world, wishes])
+
+  // 엔딩 영화에 쓸 노래와 동작을 미리 받아 둬요
+  useEffect(() => (world ? fetchAhead() : undefined), [world])
 
   // 소리: 첫 터치나 키 입력 때 켜져요
   const soundOn = useSession((s) => s.soundOn)

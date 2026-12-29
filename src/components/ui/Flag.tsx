@@ -37,7 +37,7 @@ export function Flag({ icon, text, label, color, className, ...rest }: Props) {
       </svg>
       <span className={css({ position: 'absolute', insetInline: 0, top: '11px', display: 'grid', justifyItems: 'center', gap: '1px' })}>
         <Icon name={icon} size={19} />
-        <span className={css({ fontFamily: 'title', fontSize: '11px', lineHeight: '13px', textShadow: '0 1px 1px rgba(50,20,6,0.5)' })}>{text}</span>
+        <span className={css({ fontFamily: 'title', fontSize: '12px', lineHeight: '14px', textShadow: '0 1px 1px rgba(50,20,6,0.5)' })}>{text}</span>
       </span>
     </button>
   )

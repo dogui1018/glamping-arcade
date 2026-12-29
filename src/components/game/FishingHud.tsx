@@ -165,8 +165,8 @@ function DexBook({ onClose }: { onClose: () => void }) {
     >
       <header className={css({ display: 'flex', alignItems: 'baseline', gap: '10px' })}>
         <strong className={css({ fontFamily: 'title', fontSize: '18px' })}>낚시 도감</strong>
-        <span className={css({ fontSize: '12px' })}>{n === CATCH.length ? '모두 모았어요! 물고기 모자를 받았어요' : `${CATCH.length - n}개 더 모으면 물고기 모자를 받아요`}</span>
-        {passes > 0 && <span className={css({ marginLeft: 'auto', fontSize: '12px', fontWeight: 700, color: '#B0403A' })}>벌칙 면제권 {passes}장</span>}
+        <span className={css({ fontSize: '13px' })}>{n === CATCH.length ? '모두 모았어요! 물고기 모자를 받았어요' : `${CATCH.length - n}개 더 모으면 물고기 모자를 받아요`}</span>
+        {passes > 0 && <span className={css({ marginLeft: 'auto', fontSize: '13px', fontWeight: 700, color: '#B0403A' })}>벌칙 면제권 {passes}장</span>}
       </header>
       <ul
         className={css({
@@ -201,8 +201,8 @@ function DexBook({ onClose }: { onClose: () => void }) {
                   />
                 )}
               </span>
-              <span className={css({ fontSize: '11px', fontWeight: 700, lineHeight: '14px', wordBreak: 'keep-all' })}>{has ? c.name : '???'}</span>
-              <span className={css({ fontSize: '10px', lineHeight: '13px', opacity: 0.8 })}>{has ? (best ? `최고 ${best}cm` : '잡음') : '아직'}</span>
+              <span className={css({ fontSize: '12px', fontWeight: 700, lineHeight: '15px', wordBreak: 'keep-all' })}>{has ? c.name : '???'}</span>
+              <span className={css({ fontSize: '12px', lineHeight: '15px', opacity: 0.85 })}>{has ? (best ? `최고 ${best}cm` : '잡음') : '아직'}</span>
             </li>
           )
         })}

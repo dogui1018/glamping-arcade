@@ -12,7 +12,7 @@ const watch = (cb: () => void) => {
   return () => document.removeEventListener('fullscreenchange', cb)
 }
 /** 홈 화면 아이콘으로 열었는지. 이때는 이미 주소창 없이 꽉 차 있어요 */
-const asApp = () =>
+export const asApp = () =>
   matchMedia('(display-mode: standalone)').matches ||
   (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement) ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true

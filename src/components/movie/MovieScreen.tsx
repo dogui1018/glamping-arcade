@@ -99,6 +99,7 @@ export function MovieScreen({ input, onClose, onAlbum }: Props) {
       const f = film.current
       if (!c.on || !f) return
       const at = performance.now()
+      if (at - c.last < 10) return // 1초에 60번이면 충분해요
       const t = c.t + (at - c.last) / 1000
       c.last = at
       void f.prepare(t)

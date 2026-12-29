@@ -482,8 +482,14 @@ export async function createWorld(el: HTMLElement, name: string, look: Look): Pr
     frames = 0
   }
 
+  // 그림자는 두 번에 한 번만 다시 그려요. 폰이 하는 일의 3분의 1이 그림자라서 발열이 많이 줄어요
+  renderer.shadowMap.autoUpdate = false
+  let beat = 0
   const frame = () => {
     const now = performance.now()
+    // 1초에 120번 그리는 폰에서도 60번만 그려요. 눈에는 거의 같고 배터리와 발열은 절반이에요
+    if (now - last < 10) return
+    renderer.shadowMap.needsUpdate = !!stage || beat++ % 2 === 0 || now - last > 25
     const dt = Math.min(0.05, (now - last) / 1000)
     // 느린 폰에서는 실제로 더 천천히 걸어요. 친구들에게도 그 속도로 알려줘요.
     pace = dt / Math.max(0.001, (now - last) / 1000)

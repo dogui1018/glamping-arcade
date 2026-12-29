@@ -122,7 +122,7 @@ export function QuestTracker({ code }: { code: string }) {
               top: '16px',
               textAlign: 'center',
               fontFamily: 'title',
-              fontSize: '11px',
+              fontSize: '12px',
               lineHeight: '14px',
               color: '#FFF8E6',
               textShadow: '1px 1px 0 #46281A, -1px 1px 0 #46281A, 1px -1px 0 #46281A, -1px -1px 0 #46281A, 0 2px 2px #46281A',

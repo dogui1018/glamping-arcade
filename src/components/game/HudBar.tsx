@@ -54,7 +54,7 @@ export function HudBar({ code, sealed, waiting }: { code: string; sealed: number
             })}
           >
             <span className={css({ fontSize: '15px', color: '#46281A', maxWidth: '116px', overflow: 'hidden', textOverflow: 'ellipsis' })}>{nickname}</span>
-            <span className={css({ fontSize: '11px', color: '#7A5433' })}>{code} 캠프</span>
+            <span className={css({ fontSize: '12px', color: '#7A5433' })}>{code} 캠프</span>
           </div>
         </div>
         <div className={css({ display: 'flex', gap: '6px', paddingLeft: '26px' })}>

@@ -51,6 +51,7 @@ export function Joystick() {
 
   return (
     <div
+      role="group"
       aria-label="이동 조이스틱"
       className={css({ position: 'absolute', left: 0, bottom: 0, width: '45%', height: '70%', touchAction: 'none', zIndex: 20 })}
       onPointerDown={(e) => {
